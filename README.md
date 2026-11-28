@@ -211,6 +211,24 @@ it does not add a JUnit results viewer. GitLab's `artifacts:reports:junit`
 enables its [pipeline and merge-request test reports](https://docs.gitlab.com/ci/testing/unit_test_reports/).
 These reports describe file-level lint results, not executable-line test coverage.
 
+## Continuous integration
+
+[GitHub Actions CI](.github/workflows/ci.yml) runs on pushes, pull requests and
+manual dispatch. It installs uv before the Python commands and tests all 12
+combinations of Python 3.11–3.14 and Linux, Windows and macOS.
+
+Each job installs the package with its development dependencies, runs pytest,
+then inspects the application code and tests with Wuff. Ruff is pinned to
+0.15.1 in CI so diagnostic assertions are reproducible; this does not change
+the package's supported Ruff range. Intentional failures in `tests/failures`
+are excluded from the CI lint scan and remain covered by the integration tests.
+JUnit test/lint reports and coverage XML are retained for 14 days, including
+when checks fail.
+
+After all test jobs pass, one build job creates the wheel and source archive,
+installs the wheel and checks `wuff --version`. The distributions are retained
+as downloadable artifacts for 14 days. The workflow does not publish packages.
+
 ## Develop
 
 To inspect Wuff's application code and tests, run `wuff src/dullcheck tests`.

@@ -1,9 +1,21 @@
 name: CI
 
-on: [push, pull_request]
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   test:
+    name: Tests (${{ matrix.os }}, Python ${{ matrix.python }})
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -11,25 +23,57 @@ jobs:
         python: ["3.11", "3.12", "3.13", "3.14"]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
       - name: Install uv and set up Python
         uses: astral-sh/setup-uv@v10.4.0
         with:
           version: "0.13.10"
           python-version: ${{ matrix.python }}
           activate-environment: true
-      - run: uv pip install ".[dev,test]"
-      - run: pytest
+      - name: Install package and test dependencies
+        id: install
+        run: uv pip install ".[dev]" "ruff==0.15.1"
+      - name: Run pytest with JUnit and coverage reports
+        run: python -m pytest
       - name: Inspect source with Wuff
-        if: success() || failure()
-        run: wuff src/dullcheck tests
-      - run: uv build --wheel --out-dir dist
-      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: wuff src/dullcheck tests --extend-exclude tests/failures --force-exclude
+      - name: Upload test and lint reports
+        uses: actions/upload-artifact@v7.0.2
         if: always()
         with:
           name: results-${{ matrix.os }}-${{ matrix.python }}
+          retention-days: 14
           path: |
             TEST-pytest.xml
             TEST-ruff.xml
             coverage.xml
+
+  build:
+    name: Build distributions
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: Install uv and set up Python
+        uses: astral-sh/setup-uv@v10.4.0
+        with:
+          version: "0.13.10"
+          python-version: "3.14"
+          activate-environment: true
+      - name: Build wheel and source distribution
+        run: uv build
+      - name: Install the built wheel
+        run: uv pip install dist/*.whl "ruff==0.15.1"
+      - name: Check the installed command
+        run: wuff --version
+      - name: Upload distributions
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: distributions
+          retention-days: 14
+          path: |
             dist/*.whl
+            dist/*.tar.gz
+          if-no-files-found: error
