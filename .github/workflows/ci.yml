@@ -1,0 +1,35 @@
+name: CI
+
+on: [push, pull_request]
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        python: ["3.11", "3.12", "3.13", "3.14"]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install uv and set up Python
+        uses: astral-sh/setup-uv@v10.4.0
+        with:
+          version: "0.13.10"
+          python-version: ${{ matrix.python }}
+          activate-environment: true
+      - run: uv pip install ".[dev,test]"
+      - run: pytest
+      - name: Inspect source with Wuff
+        if: success() || failure()
+        run: wuff src/dullcheck tests
+      - run: uv build --wheel --out-dir dist
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: results-${{ matrix.os }}-${{ matrix.python }}
+          path: |
+            TEST-pytest.xml
+            TEST-ruff.xml
+            coverage.xml
+            dist/*.whl

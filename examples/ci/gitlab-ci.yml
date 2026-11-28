@@ -1,0 +1,18 @@
+# Copy to .gitlab-ci.yml in this source repository.
+image: python:3.14
+
+stages:
+  - test
+
+wuff:
+  stage: test
+  before_script:
+    - python -m pip install . ruff==0.15.1
+  script:
+    - wuff .
+  artifacts:
+    when: always
+    paths:
+      - TEST-ruff.xml
+    reports:
+      junit: TEST-ruff.xml
