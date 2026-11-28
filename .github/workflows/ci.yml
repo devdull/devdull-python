@@ -8,6 +8,9 @@ on:
 permissions:
   contents: read
 
+env:
+  PYTHONUTF8: "1"
+
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -33,11 +36,14 @@ jobs:
       - name: Install package and test dependencies
         id: install
         run: uv pip install ".[dev]" "ruff==0.15.1"
-      - name: Run pytest with JUnit and coverage reports
-        run: python -m pytest
+      - name: Run unit tests
+        run: python -m pytest -m unit --junitxml=TEST-unit.xml
+      - name: Run integration tests
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: python -m pytest -m integration --junitxml=TEST-integration.xml --cov-append
       - name: Inspect source with Wuff
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: wuff src/dullcheck tests --extend-exclude tests/failures --force-exclude
+        run: wuff src/dullcheck tests/unit tests/integration
       - name: Upload test and lint reports
         uses: actions/upload-artifact@v7.0.2
         if: always()
@@ -45,7 +51,8 @@ jobs:
           name: results-${{ matrix.os }}-${{ matrix.python }}
           retention-days: 14
           path: |
-            TEST-pytest.xml
+            TEST-unit.xml
+            TEST-integration.xml
             TEST-ruff.xml
             coverage.xml
 

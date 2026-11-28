@@ -6,6 +6,9 @@ from dullcheck.wuff.runner import CommandRun, Scan
 from dullcheck.wuff.session import format_command, print_session
 
 
+pytestmark = pytest.mark.unit
+
+
 @pytest.mark.parametrize("arguments,expected_config", [
     ([], "automatic per-file discovery by Ruff"),
     (["--isolated"], "isolated (configuration files ignored)"),

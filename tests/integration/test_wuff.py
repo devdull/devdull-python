@@ -7,6 +7,11 @@ import xml.etree.ElementTree as ET
 
 import pytest
 
+from dullcheck.wuff.constants import TEXT_ENCODING
+
+
+pytestmark = pytest.mark.integration
+
 
 def test_ruff_is_installed():
     assert shutil.which("ruff") is not None, "Install external Ruff for integration tests"
@@ -59,9 +64,11 @@ def test_default_output_lists_all_analysed_files(tmp_path, bad_source, exit_code
 
 
 def run_wuff(directory, *args, env=None):
+    environment = dict(os.environ if env is None else env)
+    environment["PYTHONIOENCODING"] = TEXT_ENCODING
     return subprocess.run(
         [sys.executable, "-m", "dullcheck.wuff", *args], cwd=directory,
-        capture_output=True, text=True, env=env,
+        capture_output=True, text=True, encoding=TEXT_ENCODING, env=environment,
     )
 
 
@@ -90,17 +97,38 @@ def test_direct_ruff_options_keep_their_values_and_scan_scope(tmp_path, argument
     assert (target / "bad.py").read_text() == original
 
 
-def test_ruff_owns_direct_option_validation(tmp_path):
+@pytest.mark.parametrize("inherited_encoding", [None, "cp1252", "ascii"])
+def test_ruff_owns_direct_option_validation(tmp_path, inherited_encoding):
     (tmp_path / "good.py").write_text("value = 1\n")
     expected = subprocess.run(
         [shutil.which("ruff"), "check", ".", "--ignore", "F841§", "--isolated"],
-        cwd=tmp_path, capture_output=True, text=True,
+        cwd=tmp_path, capture_output=True, text=True, encoding=TEXT_ENCODING,
     )
-    completed = run_wuff(tmp_path, ".", "--ignore", "F841§", "--isolated")
+    environment = os.environ.copy()
+    if inherited_encoding:
+        environment["PYTHONIOENCODING"] = inherited_encoding
+    completed = run_wuff(tmp_path, ".", "--ignore", "F841§", "--isolated", env=environment)
     assert completed.returncode == expected.returncode == 2
     assert "F841§" in completed.stderr
     assert expected.stderr.strip() in completed.stderr
+    assert "\ufffd" not in completed.stderr
     assert "Invalid Wuff arguments" not in completed.stderr
+
+
+def test_unicode_paths_survive_piped_output_with_legacy_encoding(tmp_path):
+    folder = tmp_path / "café_雪"
+    folder.mkdir()
+    source = folder / "unused_café.py"
+    source.write_text("import os\n", encoding=TEXT_ENCODING)
+    environment = {**os.environ, "PYTHONIOENCODING": "ascii"}
+    completed = run_wuff(folder, "--isolated", env=environment)
+    assert completed.returncode == 1, completed.stderr
+    assert str(source.resolve()) in completed.stdout
+    assert "\ufffd" not in completed.stdout
+    report = ET.parse(folder / "TEST-ruff.xml").getroot()
+    failure = report.find(".//testcase[@name='unused_café.py']/failure")
+    assert failure is not None
+    assert source.samefile(json.loads(failure.text)[0]["filename"])
 
 
 def test_ruff_output_format_is_not_abbreviated_to_wuff_output(tmp_path):
@@ -120,7 +148,7 @@ def test_failures_section_preserves_native_ruff_rendering(tmp_path):
     source.write_text(original)
     expected = subprocess.run(
         [shutil.which("ruff"), "check", "--isolated", "--no-fix", "--no-fix-only", "--output-format", "full", "."],
-        cwd=tmp_path, text=True, capture_output=True,
+        cwd=tmp_path, text=True, capture_output=True, encoding=TEXT_ENCODING,
     )
     completed = run_wuff(tmp_path, "--", "--isolated")
     assert completed.returncode == expected.returncode == 1
@@ -248,6 +276,10 @@ def test_invalid_config_is_error(tmp_path):
     completed = run_wuff(tmp_path)
     assert completed.returncode == 2
     assert ET.parse(tmp_path / "TEST-ruff.xml").find(".//error") is not None
+    assert "ERRORS" in completed.stdout
+    assert "1 error" in completed.stdout
+    assert "PASSED" not in completed.stdout
+    assert "exit status 2" in completed.stderr
 
 
 def test_explicit_path_with_spaces_and_custom_config(tmp_path):
@@ -277,7 +309,7 @@ def test_indentation_error_fails_file_with_raw_ruff_results(tmp_path):
     (tmp_path / "good.py").write_text("value = 1\n")
     ruff = subprocess.run(
         [shutil.which("ruff"), "check", "--no-fix", "--no-fix-only", "--output-format", "json", str(tmp_path)],
-        capture_output=True, text=True,
+        capture_output=True, text=True, encoding=TEXT_ENCODING,
     )
     assert ruff.returncode == 1, ruff.stderr
     completed = run_wuff(tmp_path)

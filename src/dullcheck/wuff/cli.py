@@ -20,11 +20,14 @@ from dullcheck.wuff.session import print_session
 
 SUCCESS_STATUS = "PASSED"
 FAILURE_STATUS = "FAILED"
+SKIPPED_STATUS = "SKIPPED"
 TERMINAL_WIDTH = 80
 FAILURES_TITLE = "FAILURES"
+ERRORS_TITLE = "ERRORS"
 SHORT_SUMMARY_TITLE = "short test summary info"
 SUCCESS_COLOUR = "\033[32m"
 FAILURE_COLOUR = "\033[31m"
+SKIPPED_COLOUR = "\033[33m"
 RESET_COLOUR = "\033[0m"
 NO_COLOUR_ENV = "NO_COLOR"
 FIXABILITY_PREFIXES = ("[*] ", "No fixes available")
@@ -87,26 +90,38 @@ def _run(args: Arguments, options: list[str]) -> int:
     print_session(result, options, output)
     if error:
         print(f"{COMMAND_NAME}: {error}", file=sys.stderr)
-        return 2
-    _print_summary(result, output, time.perf_counter() - started)
-    return int(bool(result.diagnostics))
+    _print_summary(result, output, time.perf_counter() - started, error=error)
+    return 2 if error else int(bool(result.diagnostics))
 
 
-def _print_summary(result: Scan, output: Path, elapsed: float = 0.0) -> None:
+def _print_summary(result: Scan, output: Path, elapsed: float = 0.0, error: str | None = None) -> None:
     grouped = group_diagnostics(result.diagnostics)
     files = sorted(set(result.files) | set(grouped))
     use_colour = sys.stdout.isatty() and NO_COLOUR_ENV not in os.environ
     for index, filename in enumerate(files, start=1):
-        status = _styled(SUCCESS_STATUS, False, use_colour)
-        if grouped[filename]:
-            status = _styled(FAILURE_STATUS, True, use_colour)
+        status = _file_status(grouped[filename], error, use_colour)
         print(f"{filename} {status} [{index * 100 // len(files):3d}%]")
     failed = {filename: grouped[filename] for filename in files if grouped[filename]}
     if failed:
         _print_failures(failed, use_colour, result.console_output)
+    _print_errors(error, use_colour)
     print(f" generated JUnit XML file: {output.resolve()} ".center(TERMINAL_WIDTH, "-"))
-    _print_totals(len(files), len(failed), len(result.diagnostics), elapsed, use_colour)
+    _print_totals(len(files), len(failed), len(result.diagnostics), elapsed, use_colour, error=bool(error))
     _print_fixability_summary(result.console_output, use_colour)
+
+
+def _file_status(violations: list[dict[str, Any]], error: str | None, use_colour: bool) -> str:
+    if violations:
+        return _styled(FAILURE_STATUS, True, use_colour)
+    if error:
+        return f"{SKIPPED_COLOUR}{SKIPPED_STATUS}{RESET_COLOUR}" if use_colour else SKIPPED_STATUS
+    return _styled(SUCCESS_STATUS, False, use_colour)
+
+
+def _print_errors(error: str | None, use_colour: bool) -> None:
+    if error:
+        print("\n" + f" {ERRORS_TITLE} ".center(TERMINAL_WIDTH, "="))
+        print(_styled(f"{COMMAND_NAME}: {error}", True, use_colour))
 
 
 def _print_fixability_summary(console_output: str, use_colour: bool) -> None:
@@ -161,15 +176,19 @@ def _print_diagnostic_messages(failed: dict[str, list[dict[str, Any]]]) -> None:
             print(f"  {format_diagnostic(diagnostic)}")
 
 
-def _print_totals(total: int, failed: int, diagnostics: int, elapsed: float, use_colour: bool) -> None:
+def _print_totals(total: int, failed: int, diagnostics: int, elapsed: float, use_colour: bool, *, error: bool = False) -> None:
+    incomplete = total - failed if error else 0
     outcomes = [
         f"{count} {label}"
-        for count, label in ((failed, "failed"), (total - failed, "passed"))
+        for count, label in (
+            (failed, "failed"), (total - failed - incomplete, "passed"),
+            (incomplete, "skipped"), (int(error), "error"),
+        )
         if count
     ]
     summary = ", ".join(outcomes) or "no tests ran"
     banner = f" {summary} in {elapsed:.2f}s ({total} files, {diagnostics} diagnostics) ".center(TERMINAL_WIDTH, "=")
-    print(_styled(banner, bool(failed), use_colour))
+    print(_styled(banner, bool(failed) or error, use_colour))
 
 
 def _failure_message(exc: Exception) -> str:

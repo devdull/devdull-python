@@ -161,6 +161,11 @@ has one failure containing its complete JSON diagnostics; the summary includes
 codes, messages and starting row/column. Report paths use forward slashes and
 are relative to the working directory where possible.
 
+When a Ruff command fails to execute successfully, Wuff prints an `ERRORS`
+section with Ruff's explanation and a final error summary, then exits with code
+2. Discovered files without diagnostics are shown as `SKIPPED` because the scan
+did not complete.
+
 Invalid Wuff arguments or a non-XML destination produce an error in the default
 `TEST-ruff.xml`. If the report cannot be written, or its destination is a scanned
 source file, Wuff returns 2 and reports the problem on stderr. A report cannot be
@@ -217,13 +222,15 @@ These reports describe file-level lint results, not executable-line test coverag
 manual dispatch. It installs uv before the Python commands and tests all 12
 combinations of Python 3.11–3.14 and Linux, Windows and macOS.
 
-Each job installs the package with its development dependencies, runs pytest,
-then inspects the application code and tests with Wuff. Ruff is pinned to
+Each job installs the package with its development dependencies, runs unit and
+integration tests as separate steps, then inspects the application code and tests
+with Wuff. Ruff is pinned to
 0.15.1 in CI so diagnostic assertions are reproducible; this does not change
 the package's supported Ruff range. Intentional failures in `tests/failures`
 are excluded from the CI lint scan and remain covered by the integration tests.
-JUnit test/lint reports and coverage XML are retained for 14 days, including
-when checks fail.
+`TEST-unit.xml`, `TEST-integration.xml`, `TEST-ruff.xml` and coverage XML are
+retained for 14 days, including when checks fail. Integration coverage is appended
+to unit coverage so `coverage.xml` includes both suites.
 
 After all test jobs pass, one build job creates the wheel and source archive,
 installs the wheel and checks `wuff --version`. The distributions are retained
@@ -231,15 +238,16 @@ as downloadable artifacts for 14 days. The workflow does not publish packages.
 
 ## Develop
 
-To inspect Wuff's application code and tests, run `wuff src/dullcheck tests`.
-The deliberately failing manual samples in [src/failures](src/failures/README.md)
-are inspected separately with `wuff src/failures`; scanning all of `src` includes
+To inspect Wuff's application code and tests, run
+`wuff src/dullcheck tests/unit tests/integration`.
+The deliberately failing manual samples in [tests/failures](tests/failures/README.md)
+are inspected separately with `wuff tests/failures`; scanning all of `tests` includes
 them and is expected to fail. CI selects application code and tests so deliberate
 sample failures do not fail its lint step. Syntax errors are lint failures:
 Wuff returns 1 and records Ruff's diagnostics in a failed per-file testcase in
 `TEST-ruff.xml`. The pytest suite tests Wuff's behaviour against fixtures; running
-pytest alone does not lint the repository. CI invokes both commands and retains
-both JUnit reports.
+pytest alone does not lint the repository. CI runs both suites and the Wuff scan,
+retaining a separate JUnit report for each.
 
 When deliberately breaking Wuff's own source, run a working, non-editable
 installation of Wuff to inspect the working tree. An editable installation that
@@ -253,13 +261,27 @@ recommendations and pytest discovery settings are provided in `.vscode`.
 
 ```sh
 python -m pytest
+python -m pytest -m unit --junitxml=TEST-unit.xml
+python -m pytest -m integration --junitxml=TEST-integration.xml --cov-append
 python -m pip wheel --no-deps --wheel-dir dist .
 ```
 
-pytest produces `TEST-pytest.xml` and `coverage.xml`. Runner unit tests use
-pytest-subprocess to simulate Ruff commands and verify their invocation.
-Integration tests execute
-real Ruff against temporary projects. A prerequisite test fails if Ruff is absent. CI
+`python -m pytest` runs both suites and produces `TEST-pytest.xml` and
+`coverage.xml`. Test modules carry registered `unit` or `integration` pytest
+markers, so `pytest -m unit` and `pytest -m integration` select the appropriate
+tests. Strict marker checking catches misspelled or unregistered markers.
+The suite commands above can be run separately; use
+`--cov-append` on the second run to retain the first suite's coverage.
+
+| Directory | Scope |
+| --- | --- |
+| `tests/unit` | Library behaviour, with Ruff lookup mocked and all unregistered subprocesses blocked by pytest-subprocess |
+| `tests/integration` | Real Wuff/Ruff processes against temporary projects and copies of the checked-in failure samples; verifies zero, single and multiple diagnostics against Ruff's JSON output |
+| `tests/failures` | Deliberately failing manual samples, outside pytest's default test paths |
+
+Unit tests do not require a Ruff executable. Tests of the runner register fake
+process responses; unregistered external commands fail the test. Integration
+tests preserve real process execution. CI
 installs Ruff explicitly and tests all combinations of Python 3.11–3.14 and
 Linux, Windows and macOS. Wuff's code is split across `cli.py` (TAP and exit
 codes), `runner.py` (Ruff execution) and `reporting.py` (JUnit translation).

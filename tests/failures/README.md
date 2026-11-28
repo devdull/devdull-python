@@ -1,4 +1,4 @@
-# Manual Wuff failure samples
+# Wuff failure samples
 
 These files are deliberately broken lint inputs. Do not import or execute them,
 and do not apply automatic fixes: their violations are the test data. The
@@ -7,7 +7,7 @@ existing `invalid_syntax.py` sample is preserved.
 Run from the repository root using a working installed Wuff:
 
 ```sh
-wuff src/failures -o TEST-wuff-examples.xml -- --isolated
+wuff tests/failures -o TEST-wuff-examples.xml -- --isolated
 ```
 
 Expected with Ruff 0.15.1: exit code **1**, **13** file testcases, **11** failures
@@ -38,7 +38,7 @@ The XML report retains the complete raw diagnostic objects.
 Enable the optional line-length check:
 
 ```sh
-wuff src/failures -o TEST-wuff-examples.xml -- --isolated --extend-select E501
+wuff tests/failures -o TEST-wuff-examples.xml -- --isolated --extend-select E501
 ```
 
 Expected: **12** failed files and **1** passing file. The caller can change the
@@ -47,13 +47,13 @@ threshold with `--config 'line-length=120'`; Wuff sets no lint policy itself.
 Verify caller-owned exclusions:
 
 ```sh
-wuff src/failures -o TEST-wuff-examples.xml -- --isolated --exclude invalid_syntax.py
+wuff tests/failures -o TEST-wuff-examples.xml -- --isolated --exclude invalid_syntax.py
 ```
 
 The excluded file should have no testcase. Verify fix prevention with:
 
 ```sh
-wuff src/failures -o TEST-wuff-examples.xml -- --isolated --fix
+wuff tests/failures -o TEST-wuff-examples.xml -- --isolated --fix
 ```
 
 Expected: exit code **2**, all **13** files marked skipped, plus one tooling-error
@@ -62,3 +62,25 @@ testcase explaining that `--fix` is rejected. Source files must remain unchanged
 `--isolated` is an explicit caller choice here, making these examples independent
 of local Ruff configuration. To exercise your own project's configuration, omit
 it. Rule selections or Ruff version changes can change the expected counts.
+
+
+## Automated integration patterns
+
+`tests/integration/test_failure_patterns.py` copies these samples to a temporary
+folder and invokes real Ruff and Wuff with the same caller options. It verifies:
+
+- Zero diagnostics produce one passing file testcase.
+- A single diagnostic produces one failed file testcase.
+- Multiple diagnostics remain grouped under one failed file testcase, preserving
+  Ruff's complete JSON objects, including codes, messages and locations.
+- Ignoring a rule can turn a failing sample into a pass; enabling E501 can turn
+  `long_line.py` into a failure.
+- Scanning the entire collection produces 13 file results, 11 failures, 2 passes
+  and 15 diagnostics under the pinned CI Ruff version (0.15.1).
+- Source bytes remain unchanged.
+
+Run these patterns independently:
+
+```sh
+python -m pytest tests/integration/test_failure_patterns.py
+```

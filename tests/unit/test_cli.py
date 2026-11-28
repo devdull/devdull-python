@@ -1,3 +1,4 @@
+import json
 import xml.etree.ElementTree as ET
 import subprocess
 from pathlib import Path
@@ -9,6 +10,9 @@ from dullcheck.wuff import __version__
 from dullcheck.wuff.runner import Scan
 
 
+pytestmark = pytest.mark.unit
+
+
 @pytest.mark.parametrize("argument", ["--help", "--version"])
 def test_informational_commands(tmp_path, monkeypatch, argument):
     monkeypatch.chdir(tmp_path)
@@ -16,9 +20,9 @@ def test_informational_commands(tmp_path, monkeypatch, argument):
     assert not (tmp_path / "TEST-ruff.xml").exists()
 
 
-def test_bad_arguments_write_error_report(tmp_path, monkeypatch):
+def test_missing_output_value_writes_error_report(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
-    assert main(["--unknown"]) == 2
+    assert main(["--output"]) == 2
     assert ET.parse("TEST-ruff.xml").find(".//error") is not None
 
 
@@ -103,6 +107,44 @@ def test_process_failure_details_reach_stderr_and_junit(tmp_path, monkeypatch, c
     assert "Invalid config: example.toml" in error.text
     assert "exit status 2" in error.text
     assert "Invalid config: example.toml" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("stage", ["show files", "json", "full"])
+def test_failed_ruff_command_has_completion_summary(fp, tmp_path, monkeypatch, capsys, stage):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr("dullcheck.wuff.runner.shutil.which", lambda _: "ruff")
+    bad, good = str(tmp_path / "bad.py"), str(tmp_path / "good.py")
+    common = ["ruff", "check", "--no-fix", "--no-fix-only"]
+    commands = {
+        "show files": [*common, "--show-files"],
+        "json": [*common, "--output-format", "json"],
+        "full": [*common, "--output-format", "full"],
+    }
+    diagnostic = {
+        "filename": bad, "code": "F821", "message": "Undefined name",
+        "location": {"row": 1, "column": 1},
+        "end_location": {"row": 1, "column": 8},
+    }
+    if stage != "show files":
+        fp.register(commands["show files"], stdout=f"{bad}\n{good}\n")
+    if stage == "full":
+        fp.register(commands["json"], stdout=json.dumps([diagnostic]), returncode=1)
+    fp.register(commands[stage], stderr="Ruff could not complete", returncode=2)
+    fp.register(["ruff", "--version"], stdout="ruff 0.15.1\n")
+
+    assert main([]) == 2
+    captured = capsys.readouterr()
+    assert "ERRORS" in captured.out
+    assert "Ruff could not complete" in captured.out
+    assert "1 error" in captured.out
+    assert "PASSED" not in captured.out
+    assert "generated JUnit XML file:" in captured.out
+    assert "Ruff could not complete" in captured.err
+    report = ET.parse("TEST-ruff.xml")
+    assert report.getroot().get("errors") == "1"
+    if stage != "show files":
+        assert f"{good} SKIPPED" in captured.out
+        assert report.find(".//skipped") is not None
 
 
 def test_discovery_path_error_still_produces_report(tmp_path, monkeypatch):

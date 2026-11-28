@@ -31,7 +31,12 @@ namespaces = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+markers = [
+    "unit: tests library behaviour without real external processes",
+    "integration: tests real Wuff and Ruff processes against sample code",
+]
 addopts = [
+    "--strict-markers",
     "--junitxml=TEST-pytest.xml",
     "--cov=dullcheck.wuff",
     "--cov-report=term-missing",

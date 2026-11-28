@@ -1,8 +1,13 @@
 import json
 import xml.etree.ElementTree as ET
 
+import pytest
+
 from dullcheck.wuff.reporting import write_report
 from dullcheck.wuff.runner import Scan
+
+
+pytestmark = pytest.mark.unit
 
 
 def diagnostic(filename, message="a < b & c\x00"):

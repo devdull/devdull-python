@@ -7,6 +7,9 @@ import pytest
 from dullcheck.wuff.runner import Scan, ruff_version, scan, validate_options
 
 
+pytestmark = pytest.mark.unit
+
+
 @pytest.fixture
 def ruff_commands(monkeypatch):
     monkeypatch.setattr("dullcheck.wuff.runner.shutil.which", lambda _: "ruff")
