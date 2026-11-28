@@ -1,5 +1,9 @@
 # Wuff
 
+Licensed under the [MIT License](LICENSE), copyright 2026 Martin Palmer.
+Modification and redistribution are permitted provided the copyright and license
+notice are retained.
+
 Wuff 0.1.0 (`dullcheck.wuff`) is a reporting adapter for an externally installed Ruff. It runs
 Ruff's native file discovery and JSON checks, then produces one JUnit testcase
 per discovered file, including files with no violations. All diagnostics for a
@@ -51,6 +55,14 @@ wuff src --config project-ruff.toml       # caller-owned configuration
 wuff src --select F,E --exclude vendor
 wuff ./tests/failures/ --ignore F841
 wuff --config 'line-length=100'
+```
+
+`build/` and `dist/` are ignored by this repository and excluded from normal
+Ruff discovery. To enforce their exclusion even when paths are passed explicitly,
+use the caller-owned options:
+
+```sh
+wuff . --extend-exclude build,dist --force-exclude
 ```
 
 Pass paths and Ruff options directly, just as with `ruff check`; no `--`
