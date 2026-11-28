@@ -1,6 +1,5 @@
 import json
 import xml.etree.ElementTree as ET
-import subprocess
 from pathlib import Path
 
 import pytest
@@ -11,13 +10,6 @@ from dullcheck.wuff.runner import Scan
 
 
 pytestmark = pytest.mark.unit
-
-
-@pytest.mark.parametrize("argument", ["--help", "--version"])
-def test_informational_commands(tmp_path, monkeypatch, argument):
-    monkeypatch.chdir(tmp_path)
-    assert main([argument]) == 0
-    assert not (tmp_path / "TEST-ruff.xml").exists()
 
 
 @pytest.mark.parametrize("argument", ["-o", "--output"])
@@ -93,12 +85,15 @@ def test_version_succeeds_without_ruff(fp, tmp_path, monkeypatch, capsys):
     assert main(["--version"]) == 0
     assert capsys.readouterr().out == f"wuff {__version__}\n"
     assert not fp.calls
+    assert not (tmp_path / "TEST-ruff.xml").exists()
 
 
-def test_help_does_not_run_ruff(fp, tmp_path, monkeypatch):
+def test_help_does_not_run_ruff_or_write_report(fp, tmp_path, monkeypatch, capsys):
     monkeypatch.chdir(tmp_path)
     assert main(["--help"]) == 0
     assert not fp.calls
+    assert "Destination JUnit report." in capsys.readouterr().out
+    assert not (tmp_path / "TEST-ruff.xml").exists()
 
 
 def test_missing_tool_writes_selected_report(tmp_path, monkeypatch):
@@ -123,18 +118,6 @@ def test_tooling_error(tmp_path, monkeypatch):
     monkeypatch.setattr("dullcheck.wuff.cli.scan", fail)
     assert main([]) == 2
     assert ET.parse("TEST-ruff.xml").find(".//error").get("message") == "boom"
-
-
-def test_process_failure_details_reach_stderr_and_junit(tmp_path, monkeypatch, capsys):
-    monkeypatch.chdir(tmp_path)
-    def fail(*args):
-        raise subprocess.CalledProcessError(2, ["ruff", "check"], stderr="Invalid config: example.toml")
-    monkeypatch.setattr("dullcheck.wuff.cli.scan", fail)
-    assert main([]) == 2
-    error = ET.parse("TEST-ruff.xml").find(".//error")
-    assert "Invalid config: example.toml" in error.text
-    assert "exit status 2" in error.text
-    assert "Invalid config: example.toml" in capsys.readouterr().err
 
 
 @pytest.mark.parametrize("stage", ["show files", "json", "full"])
@@ -170,18 +153,11 @@ def test_failed_ruff_command_has_completion_summary(fp, tmp_path, monkeypatch, c
     assert "Ruff could not complete" in captured.err
     report = ET.parse("TEST-ruff.xml")
     assert report.getroot().get("errors") == "1"
+    assert "Ruff could not complete" in report.find(".//error").text
+    assert "exit status 2" in report.find(".//error").text
     if stage != "show files":
         assert f"{good} SKIPPED" in captured.out
         assert report.find(".//skipped") is not None
-
-
-def test_discovery_path_error_still_produces_report(tmp_path, monkeypatch):
-    monkeypatch.chdir(tmp_path)
-    def fail(*args):
-        raise PermissionError("Cannot resolve discovered path")
-    monkeypatch.setattr("dullcheck.wuff.cli.scan", fail)
-    assert main([]) == 2
-    assert "Cannot resolve discovered path" in ET.parse("TEST-ruff.xml").find(".//error").text
 
 
 def test_programming_errors_are_not_hidden(tmp_path, monkeypatch):

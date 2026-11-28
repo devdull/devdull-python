@@ -33,8 +33,11 @@ EXPECTED_CODES = {
     "invalid_syntax.py": ("invalid-syntax", "invalid-syntax"),
 }
 SAMPLE_CASES = [
-    pytest.param(filename, (), codes, id=f"{len(codes)}_diagnostics_{Path(filename).stem}")
-    for filename, codes in EXPECTED_CODES.items()
+    pytest.param(filename, (), EXPECTED_CODES[filename],
+                 id=f"{len(EXPECTED_CODES[filename])}_diagnostics_{Path(filename).stem}")
+    # The directory test below checks every fixture and rule code together.
+    # Individual invocations exercise the distinct per-file result shapes.
+    for filename in ("passing.py", "unused_import.py", "multiple_violations.py", "invalid_syntax.py")
 ] + [
     pytest.param("unused_variable.py", ("--ignore", "F841"), (), id="ignored_rule_zero_diagnostics"),
     pytest.param("long_line.py", ("--extend-select", "E501"), ("E501",), id="enabled_rule_one_diagnostic"),

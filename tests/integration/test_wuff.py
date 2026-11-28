@@ -292,14 +292,10 @@ def test_explicit_path_with_spaces_and_custom_config(tmp_path):
     assert ET.parse(tmp_path / "reports/TEST-custom.xml").getroot().get("tests") == "1"
 
 
-def test_syntax_error_and_empty_directory(tmp_path):
+def test_empty_directory_produces_zero_test_report(tmp_path):
     completed = run_wuff(tmp_path)
     assert completed.returncode == 0, completed.stderr
     assert ET.parse(tmp_path / "TEST-ruff.xml").getroot().get("tests") == "0"
-    (tmp_path / "broken.py").write_text("def x(:\n")
-    completed = run_wuff(tmp_path)
-    assert completed.returncode == 1, completed.stderr
-    assert ET.parse(tmp_path / "TEST-ruff.xml").getroot().get("failures") == "1"
 
 
 def test_indentation_error_fails_file_with_raw_ruff_results(tmp_path):
