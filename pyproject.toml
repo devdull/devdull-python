@@ -10,7 +10,7 @@ readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.11,<3.15"
-dependencies = ["typed-argument-parser>=1.6.0", "pytest>=8.4.0", "ruff>=0.2.0"]
+dependencies = ["pytest>=8.4.0", "ruff>=0.2.0"]
 classifiers = [
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
@@ -20,7 +20,14 @@ classifiers = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest==9.2.0", "pytest-cov==7.1.0", "pytest-subprocess==1.6.0"]
+dev = [
+    "mypy==2.4.1",
+    "pylint==4.1.4",
+    "pytest==9.2.0",
+    "pytest-cov==7.1.0",
+    "pytest-subprocess==1.6.0",
+    "ruff==0.15.1",
+]
 [project.scripts]
 wuff = "dullcheck.wuff.cli:main"
 
@@ -42,3 +49,13 @@ addopts = [
     "--cov-report=term-missing",
     "--cov-report=xml:coverage.xml",
 ]
+
+[tool.mypy]
+files = ["src/dullcheck"]
+mypy_path = "$MYPY_CONFIG_FILE_DIR/src"
+explicit_package_bases = true
+strict = true
+
+[tool.pylint.main]
+recursive = true
+source-roots = ["src"]

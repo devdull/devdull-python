@@ -1,25 +1,26 @@
 """Describe the actual scan environment and Ruff invocations."""
 
 import os
-from pathlib import Path
 import platform
 import shlex
 import subprocess
 import sys
+from pathlib import Path
 
 from dullcheck.wuff import __version__
+from dullcheck.wuff.constants import (
+    CONFIG_OPTION,
+    ISOLATED_OPTION,
+    REPORT_FORMAT,
+    SESSION_TITLE,
+    TERMINAL_WIDTH,
+)
 from dullcheck.wuff.runner import Scan, ruff_version
-
-SESSION_TITLE = "Wuff session starts"
-SESSION_WIDTH = 80
-CONFIG_OPTION = "--config"
-ISOLATED_OPTION = "--isolated"
-REPORT_FORMAT = "JUnit XML"
 
 
 def print_session(result: Scan, arguments: list[str], output: Path) -> None:
     """Show observed metadata without recreating Ruff's configuration resolver."""
-    print(f" {SESSION_TITLE} ".center(SESSION_WIDTH, "="))
+    print(f" {SESSION_TITLE} ".center(TERMINAL_WIDTH, "="))
     print(
         f"platform {sys.platform} -- Python {platform.python_version()}, "
         f"wuff-{__version__}, {ruff_version() or 'ruff unavailable'} -- {sys.executable}"
@@ -36,7 +37,9 @@ def print_session(result: Scan, arguments: list[str], output: Path) -> None:
     for name, value in metadata.items():
         print(f"{name}: {value}")
     for command in result.commands:
-        print(f"ruff [{command.name}] ({command.elapsed:.1f} s): {format_command(command.arguments)}")
+        print(
+            f"ruff [{command.name}] ({command.elapsed:.1f} s): {format_command(command.arguments)}"
+        )
     print(f"collected {len(set(result.files))} files\n")
 
 

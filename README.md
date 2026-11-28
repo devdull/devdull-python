@@ -41,8 +41,9 @@ python -m pip install -e ".[dev]"
 ruff --version
 ```
 
-The build backend, TAP, pytest, pytest-cov and pytest-subprocess have exact pins in `pyproject.toml`.
-Their transitive dependencies are resolved by the installer.
+Command-line parsing uses Python's standard-library `argparse`; no additional
+parser dependency is required. Runtime dependency minimums and development pins
+are declared in `pyproject.toml`; transitive dependencies are resolved by the installer.
 
 ## Use
 
@@ -68,7 +69,7 @@ wuff . --extend-exclude build,dist --force-exclude
 Pass paths and Ruff options directly, just as with `ruff check`; no `--`
 separator is required. Wuff consumes its own `-o` / `--output`, `--help` and
 `--version` options and forwards the remaining arguments in their original order.
-TAP does not interpret Ruff's option values as paths or accept abbreviated Wuff
+The parser does not interpret Ruff's option values as paths or accept abbreviated Wuff
 options. Ruff validates its own option names and values.
 The earlier `wuff src -- --ignore F841` form remains supported; arguments after
 the optional separator are forwarded without being interpreted as Wuff options.
@@ -263,6 +264,10 @@ recommendations and pytest discovery settings are provided in `.vscode`.
 python -m pytest
 python -m pytest -m unit --junitxml=TEST-unit.xml
 python -m pytest -m integration --junitxml=TEST-integration.xml --cov-append
+python -m mypy --junit-xml TEST-mypy.xml
+python -m pylint src/dullcheck/wuff --output-format=text,junit:TEST-pylint.xml
+python -m ruff check src/dullcheck tests/unit tests/integration --no-fix --no-fix-only --output-format junit --output-file TEST-ruff-native.xml
+wuff src/dullcheck tests/unit tests/integration
 python -m pip wheel --no-deps --wheel-dir dist .
 ```
 
@@ -272,6 +277,24 @@ markers, so `pytest -m unit` and `pytest -m integration` select the appropriate
 tests. Strict marker checking catches misspelled or unregistered markers.
 The suite commands above can be run separately; use
 `--cov-append` on the second run to retain the first suite's coverage.
+
+Install `.[dev]` to get pinned mypy, Pylint, Ruff and test tools. CI runs strict
+mypy and Pylint against the application, and Ruff against the application and
+test suites. Mypy resolves the local `dullcheck` namespace from `src`; deliberately
+invalid samples in `tests/failures` are excluded from these checks.
+
+Every matrix job runs all six validators even if an earlier validator fails:
+mypy, Pylint, native Ruff, unit tests, integration tests and Wuff. Their exit
+codes remain failures; there is no `continue-on-error`. Each writes a distinct
+JUnit report. Native Ruff uses `TEST-ruff-native.xml`, while Wuff retains its
+per-file report at `TEST-ruff.xml`.
+
+Each validator runs as a separate GitHub Actions step. The native JUnit reports
+and coverage file are uploaded together in each matrix job's `results-*`
+artifact, including when validation fails. The final `Validation` job requires
+all matrix jobs to succeed; distribution builds depend on that gate. To require
+validation before merging, select `Validation` as a required status check in the
+repository's branch rules.
 
 | Directory | Scope |
 | --- | --- |
@@ -283,5 +306,5 @@ Unit tests do not require a Ruff executable. Tests of the runner register fake
 process responses; unregistered external commands fail the test. Integration
 tests preserve real process execution. CI
 installs Ruff explicitly and tests all combinations of Python 3.11–3.14 and
-Linux, Windows and macOS. Wuff's code is split across `cli.py` (TAP and exit
+Linux, Windows and macOS. Wuff's code is split across `cli.py` (`argparse` and exit
 codes), `runner.py` (Ruff execution) and `reporting.py` (JUnit translation).

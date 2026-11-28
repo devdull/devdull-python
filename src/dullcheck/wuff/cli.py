@@ -1,67 +1,79 @@
-"""Typed Argument Parser front end for Wuff."""
+"""Standard-library command-line front end for Wuff."""
 
-from pathlib import Path
+import argparse
 import os
 import subprocess
 import sys
 import time
+from pathlib import Path
 from typing import Any
-
-from tap import Tap
 
 from dullcheck.wuff import __version__
 from dullcheck.wuff.constants import (
-    ARGUMENT_SEPARATOR, COMMAND_NAME, DEFAULT_REPORT,
-    DIAGNOSTIC_FILENAME, REPORT_SUFFIX, VERSION_OPTION,
+    ARGUMENT_SEPARATOR,
+    COMMAND_NAME,
+    DEFAULT_REPORT,
+    DIAGNOSTIC_FILENAME,
+    ERRORS_TITLE,
+    FAILURE_COLOUR,
+    FAILURE_STATUS,
+    FAILURES_TITLE,
+    FIX_INFORMATION_PREFIXES,
+    FIXABILITY_PREFIXES,
+    NO_COLOUR_ENV,
+    REPORT_SUFFIX,
+    RESET_COLOUR,
+    RUFF_DIAGNOSTICS_LABEL,
+    RUFF_FIX_COMMAND,
+    RUFF_FIX_GUIDANCE_LABEL,
+    RUFF_UNSAFE_FIX_COMMAND,
+    SHORT_SUMMARY_TITLE,
+    SKIPPED_COLOUR,
+    SKIPPED_STATUS,
+    SUCCESS_COLOUR,
+    SUCCESS_STATUS,
+    TERMINAL_WIDTH,
+    VERSION_OPTION,
 )
 from dullcheck.wuff.reporting import format_diagnostic, group_diagnostics, write_report
 from dullcheck.wuff.runner import Scan, ruff_version, scan
 from dullcheck.wuff.session import print_session
 
-SUCCESS_STATUS = "PASSED"
-FAILURE_STATUS = "FAILED"
-SKIPPED_STATUS = "SKIPPED"
-TERMINAL_WIDTH = 80
-FAILURES_TITLE = "FAILURES"
-ERRORS_TITLE = "ERRORS"
-SHORT_SUMMARY_TITLE = "short test summary info"
-SUCCESS_COLOUR = "\033[32m"
-FAILURE_COLOUR = "\033[31m"
-SKIPPED_COLOUR = "\033[33m"
-RESET_COLOUR = "\033[0m"
-NO_COLOUR_ENV = "NO_COLOR"
-FIXABILITY_PREFIXES = ("[*] ", "No fixes available")
-FIX_INFORMATION_PREFIXES = (*FIXABILITY_PREFIXES, "help:")
-RUFF_DIAGNOSTICS_LABEL = "Ruff diagnostics (fix suggestions apply to ruff check; Wuff is read-only):"
-RUFF_FIX_GUIDANCE_LABEL = "Ruff fix guidance (run fix options with ruff check; Wuff is read-only):"
-RUFF_FIX_COMMAND = "ruff check --fix"
-RUFF_UNSAFE_FIX_COMMAND = "ruff check --fix --unsafe-fixes"
-
-
-class Arguments(Tap):
-    output: str = DEFAULT_REPORT  # Destination JUnit report.
-    version: bool = False  # Show Wuff and available Ruff versions.
-
-    def configure(self) -> None:
-        self.add_argument("-o", "--output")
-        self.add_argument(VERSION_OPTION, action="store_true")
-
 
 def main(argv: list[str] | None = None) -> int:
+    """Parse Wuff options, forward Ruff arguments and return the process status."""
     argv = list(sys.argv[1:] if argv is None else argv)
-    boundary = argv.index(ARGUMENT_SEPARATOR) if ARGUMENT_SEPARATOR in argv else len(argv)
-    parser = Arguments(
-        description="Inspect code read-only and report Ruff diagnostics per file as JUnit. Users make source changes. Paths and Ruff options are forwarded unchanged; the default path is the current directory.",
+    boundary = (
+        argv.index(ARGUMENT_SEPARATOR) if ARGUMENT_SEPARATOR in argv else len(argv)
+    )
+    parser = argparse.ArgumentParser(
+        description=(
+            "Inspect code read-only and report Ruff diagnostics per file as JUnit. "
+            "Users make source changes. Paths and Ruff options are forwarded "
+            "unchanged; the default path is the current directory."
+        ),
         usage="%(prog)s [-o OUTPUT] [--version] [-h] [RUFF_ARGUMENTS ...]",
         allow_abbrev=False,
     )
+    parser.add_argument(
+        "-o", "--output", default=DEFAULT_REPORT, help="Destination JUnit report."
+    )
+    parser.add_argument(
+        VERSION_OPTION,
+        action="store_true",
+        help="Show Wuff and available Ruff versions.",
+    )
     try:
-        args = parser.parse_args(argv[:boundary], known_only=True)
+        args, extra_args = parser.parse_known_args(argv[:boundary])
     except SystemExit as exc:
         if exc.code == 0:
             return 0
         # Parsing failed before a reliable output path could be determined.
-        _publish(Path(DEFAULT_REPORT), Scan(), "Invalid Wuff arguments; see command-line usage.")
+        _publish(
+            Path(DEFAULT_REPORT),
+            Scan(),
+            "Invalid Wuff arguments; see command-line usage.",
+        )
         return 2
     if args.version:
         print(f"{COMMAND_NAME} {__version__}")
@@ -69,10 +81,10 @@ def main(argv: list[str] | None = None) -> int:
         if installed_ruff_version:
             print(installed_ruff_version)
         return 0
-    return _run(args, [*parser.extra_args, *argv[boundary + 1:]])
+    return _run(args, [*extra_args, *argv[boundary + 1 :]])
 
 
-def _run(args: Arguments, options: list[str]) -> int:
+def _run(args: argparse.Namespace, options: list[str]) -> int:
     """Scan once, then publish the complete or partial result."""
     started = time.perf_counter()
     result = Scan()
@@ -81,7 +93,10 @@ def _run(args: Arguments, options: list[str]) -> int:
     try:
         if output.resolve().suffix.lower() != REPORT_SUFFIX:
             output = Path(DEFAULT_REPORT)
-            raise ValueError(f"The report destination must be an {REPORT_SUFFIX} file; wrote the error to {DEFAULT_REPORT}.")
+            raise ValueError(
+                f"The report destination must be an {REPORT_SUFFIX} file; "
+                f"wrote the error to {DEFAULT_REPORT}."
+            )
         scan([], options, result)
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
         error = _failure_message(exc)
@@ -94,7 +109,9 @@ def _run(args: Arguments, options: list[str]) -> int:
     return 2 if error else int(bool(result.diagnostics))
 
 
-def _print_summary(result: Scan, output: Path, elapsed: float = 0.0, error: str | None = None) -> None:
+def _print_summary(
+    result: Scan, output: Path, elapsed: float = 0.0, error: str | None = None
+) -> None:
     grouped = group_diagnostics(result.diagnostics)
     files = sorted(set(result.files) | set(grouped))
     use_colour = sys.stdout.isatty() and NO_COLOUR_ENV not in os.environ
@@ -106,15 +123,21 @@ def _print_summary(result: Scan, output: Path, elapsed: float = 0.0, error: str 
         _print_failures(failed, use_colour, result.console_output)
     _print_errors(error, use_colour)
     print(f" generated JUnit XML file: {output.resolve()} ".center(TERMINAL_WIDTH, "-"))
-    _print_totals(len(files), len(failed), len(result.diagnostics), elapsed, use_colour, error=bool(error))
+    _print_totals(result, elapsed, use_colour, error=bool(error))
     _print_fixability_summary(result.console_output, use_colour)
 
 
-def _file_status(violations: list[dict[str, Any]], error: str | None, use_colour: bool) -> str:
+def _file_status(
+    violations: list[dict[str, Any]], error: str | None, use_colour: bool
+) -> str:
     if violations:
         return _styled(FAILURE_STATUS, True, use_colour)
     if error:
-        return f"{SKIPPED_COLOUR}{SKIPPED_STATUS}{RESET_COLOUR}" if use_colour else SKIPPED_STATUS
+        return (
+            f"{SKIPPED_COLOUR}{SKIPPED_STATUS}{RESET_COLOUR}"
+            if use_colour
+            else SKIPPED_STATUS
+        )
     return _styled(SUCCESS_STATUS, False, use_colour)
 
 
@@ -126,7 +149,11 @@ def _print_errors(error: str | None, use_colour: bool) -> None:
 
 def _print_fixability_summary(console_output: str, use_colour: bool) -> None:
     """Repeat Ruff's own fixability guidance beneath the session totals."""
-    lines = [_fix_commands(line) for line in console_output.splitlines() if line.startswith(FIXABILITY_PREFIXES)]
+    lines = [
+        _fix_commands(line)
+        for line in console_output.splitlines()
+        if line.startswith(FIXABILITY_PREFIXES)
+    ]
     if lines:
         print(_styled("\n".join([RUFF_FIX_GUIDANCE_LABEL, *lines]), False, use_colour))
 
@@ -138,7 +165,9 @@ def _styled(text: str, failed: bool, use_colour: bool) -> str:
     return f"{colour}{text}{RESET_COLOUR}"
 
 
-def _print_failures(failed: dict[str, list[dict[str, Any]]], use_colour: bool, console_output: str) -> None:
+def _print_failures(
+    failed: dict[str, list[dict[str, Any]]], use_colour: bool, console_output: str
+) -> None:
     print("\n" + f" {FAILURES_TITLE} ".center(TERMINAL_WIDTH, "="))
     if console_output:
         print(RUFF_DIAGNOSTICS_LABEL)
@@ -176,18 +205,28 @@ def _print_diagnostic_messages(failed: dict[str, list[dict[str, Any]]]) -> None:
             print(f"  {format_diagnostic(diagnostic)}")
 
 
-def _print_totals(total: int, failed: int, diagnostics: int, elapsed: float, use_colour: bool, *, error: bool = False) -> None:
+def _print_totals(
+    result: Scan, elapsed: float, use_colour: bool, *, error: bool = False
+) -> None:
+    grouped = group_diagnostics(result.diagnostics)
+    total = len(set(result.files) | set(grouped))
+    failed = len(grouped)
+    diagnostics = len(result.diagnostics)
     incomplete = total - failed if error else 0
     outcomes = [
         f"{count} {label}"
         for count, label in (
-            (failed, "failed"), (total - failed - incomplete, "passed"),
-            (incomplete, "skipped"), (int(error), "error"),
+            (failed, "failed"),
+            (total - failed - incomplete, "passed"),
+            (incomplete, "skipped"),
+            (int(error), "error"),
         )
         if count
     ]
     summary = ", ".join(outcomes) or "no tests ran"
-    banner = f" {summary} in {elapsed:.2f}s ({total} files, {diagnostics} diagnostics) ".center(TERMINAL_WIDTH, "=")
+    banner = f" {summary} in {elapsed:.2f}s ({total} files, {diagnostics} diagnostics) ".center(
+        TERMINAL_WIDTH, "="
+    )
     print(_styled(banner, bool(failed) or error, use_colour))
 
 
@@ -207,7 +246,11 @@ def _publish(output: Path, result: Scan, error: str | None) -> bool:
             str(Path(d[DIAGNOSTIC_FILENAME]).resolve()) for d in result.diagnostics
         }
         if str(output.resolve()) in source_paths:
-            print(f"{COMMAND_NAME}: report destination is a scanned source file; refusing to overwrite it.", file=sys.stderr)
+            print(
+                f"{COMMAND_NAME}: report destination is a scanned source file; "
+                "refusing to overwrite it.",
+                file=sys.stderr,
+            )
             return False
         write_report(output, result, error)
     except (OSError, ValueError) as exc:

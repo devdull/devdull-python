@@ -35,8 +35,18 @@ jobs:
           activate-environment: true
       - name: Install package and test dependencies
         id: install
-        run: uv pip install ".[dev]" "ruff==0.15.1"
+        run: uv pip install ".[dev]"
+      - name: Check types with mypy
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: python -m mypy --junit-xml TEST-mypy.xml
+      - name: Check source with Pylint
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: python -m pylint src/dullcheck/wuff --output-format=text,junit:TEST-pylint.xml
+      - name: Check source and tests with Ruff
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: python -m ruff check src/dullcheck tests/unit tests/integration --no-fix --no-fix-only --output-format junit --output-file TEST-ruff-native.xml
       - name: Run unit tests
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: python -m pytest -m unit --junitxml=TEST-unit.xml
       - name: Run integration tests
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
@@ -54,11 +64,25 @@ jobs:
             TEST-unit.xml
             TEST-integration.xml
             TEST-ruff.xml
+            TEST-mypy.xml
+            TEST-pylint.xml
+            TEST-ruff-native.xml
             coverage.xml
+
+  validation:
+    name: Validation
+    needs: test
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require every matrix check to pass
+        env:
+          TEST_RESULT: ${{ needs.test.result }}
+        run: test "$TEST_RESULT" = success
 
   build:
     name: Build distributions
-    needs: test
+    needs: [test, validation]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

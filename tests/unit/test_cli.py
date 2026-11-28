@@ -20,9 +20,10 @@ def test_informational_commands(tmp_path, monkeypatch, argument):
     assert not (tmp_path / "TEST-ruff.xml").exists()
 
 
-def test_missing_output_value_writes_error_report(tmp_path, monkeypatch):
+@pytest.mark.parametrize("argument", ["-o", "--output"])
+def test_missing_output_value_writes_error_report(tmp_path, monkeypatch, argument):
     monkeypatch.chdir(tmp_path)
-    assert main(["--output"]) == 2
+    assert main([argument]) == 2
     assert ET.parse("TEST-ruff.xml").find(".//error") is not None
 
 
@@ -42,6 +43,33 @@ def test_forwarded_arguments_preserve_paths_values_and_order(tmp_path, monkeypat
     arguments = ["--future-option", "value", "src", "--config", "custom.toml", "tests", "--config", "lint.ignore=['F841']"]
     assert main([*arguments, "-o", "report.xml"]) == 0
     assert captured == [([], arguments)]
+
+
+@pytest.mark.parametrize("output_args", [
+    ["-o", "report.xml"], ["--output", "report.xml"],
+    ["--output=report.xml"], ["-oreport.xml"],
+])
+def test_output_option_forms_preserve_ruff_arguments(tmp_path, monkeypatch, output_args):
+    monkeypatch.chdir(tmp_path)
+    captured = []
+    monkeypatch.setattr("dullcheck.wuff.cli.scan", lambda paths, options, result: captured.append(options))
+    assert main(["src", *output_args, "--ignore", "F841"]) == 0
+    assert captured == [["src", "--ignore", "F841"]]
+    assert (tmp_path / "report.xml").is_file()
+
+
+@pytest.mark.parametrize("arguments", [
+    ["--out", "ruff-value"], ["--output-format", "json"],
+    ["--output-file=ruff.txt"], ["--ver"],
+    ["--", "--output", "ruff.txt", "--version", "--help"],
+])
+def test_ruff_options_are_not_consumed_as_wuff_options(tmp_path, monkeypatch, arguments):
+    monkeypatch.chdir(tmp_path)
+    captured = []
+    monkeypatch.setattr("dullcheck.wuff.cli.scan", lambda paths, options, result: captured.append(options))
+    assert main(arguments) == 0
+    assert captured == [arguments[1:] if arguments[0] == "--" else arguments]
+    assert (tmp_path / "TEST-ruff.xml").is_file()
 
 
 @pytest.mark.parametrize("stdout,returncode,expected", [
