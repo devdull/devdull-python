@@ -26,8 +26,7 @@ permissions:
 
 env:
   PYTHONUTF8: "1"
-  UV_VERSION: ${{ github.event.inputs.uv_version }}
-  PYTHON_VERSIONS: ${{ github.event.inputs.python_versions }}
+  UV_VERSION: ${{ github.event.inputs.uv_version || '0.13.10' }}
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
@@ -36,12 +35,13 @@ concurrency:
 jobs:
   test:
     name: Tests (${{ matrix.os }}, Python ${{ matrix.python }})
+    needs: resolve-build-metadata
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
-        python: ${{ fromJSON(github.event.inputs.python_versions) }}
+        python: ${{ fromJSON(needs.resolve-build-metadata.outputs.python_versions) }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7.0.1
@@ -97,17 +97,32 @@ jobs:
     name: Resolve build metadata from pyproject
     runs-on: ubuntu-latest
     outputs:
+      python_versions: ${{ steps.resolve.outputs.python_versions }}
       any_python_version: ${{ steps.resolve.outputs.any_python_version }}
       project_version: ${{ steps.resolve.outputs.project_version }}
     steps:
       - uses: actions/checkout@v7.0.1
       - name: Resolve Python and package versions from pyproject
         id: resolve
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_PYTHON_VERSIONS: ${{ github.event.inputs.python_versions }}
         run: |
           versions="$(grep -E '^\s*"Programming Language :: Python :: [0-9]+\.[0-9]+"' pyproject.toml | sed -E 's/.*Python :: ([0-9]+\.[0-9]+)".*/\1/')"
+          pyproject_python_versions="$(printf '%s\n' "$versions" | awk 'NF { printf "%s\"%s\"", sep, $1; sep="," } END { print "" }')"
+          pyproject_python_versions="[$pyproject_python_versions]"
           any_python_version="$(printf '%s\n' "$versions" | sort -V | tail -n1)"
           if [ -z "$any_python_version" ]; then
             echo "No Python classifiers found in pyproject.toml" >&2
+            exit 1
+          fi
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            python_versions="$INPUT_PYTHON_VERSIONS"
+          else
+            python_versions="$pyproject_python_versions"
+          fi
+          if [ -z "$python_versions" ]; then
+            echo "No Python versions resolved for build matrix" >&2
             exit 1
           fi
           project_version="$(awk '
@@ -123,6 +138,7 @@ jobs:
             echo "No project.version found in pyproject.toml" >&2
             exit 1
           fi
+          echo "python_versions=$python_versions" >> "$GITHUB_OUTPUT"
           echo "any_python_version=$any_python_version" >> "$GITHUB_OUTPUT"
           echo "project_version=$project_version" >> "$GITHUB_OUTPUT"
 
@@ -134,7 +150,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python: ${{ fromJSON(github.event.inputs.python_versions) }}
+        python: ${{ fromJSON(needs.resolve-build-metadata.outputs.python_versions) }}
     steps:
       - uses: actions/checkout@v7.0.1
       - name: Install uv and set up Python
