@@ -91,8 +91,9 @@ artifact built from the highest supported Python version declared in
 `pyproject.toml`.
 
 For manual runs (`workflow_dispatch`), set `create_release` to `true` to create
-or update a GitHub Release tagged `v<project.version>` and upload all built
-distributions.
+or update a GitHub Release tagged `v<project.version>`, upload all built
+distributions, and create Git tags per Python version in the form
+`v<project.version>-py3.xx`.
 
 ## Develop
 

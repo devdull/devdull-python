@@ -226,6 +226,26 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Create per-Python Git tags from pyproject version
+        env:
+          PROJECT_VERSION: ${{ needs.resolve-build-metadata.outputs.project_version }}
+          PYTHON_VERSIONS_JSON: ${{ needs.resolve-build-metadata.outputs.python_versions }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          python_versions="$(python -c 'import json, os; print("\n".join(json.loads(os.environ["PYTHON_VERSIONS_JSON"])))')"
+          for pyver in $python_versions; do
+            tag="v${PROJECT_VERSION}-py${pyver}"
+            if git ls-remote --tags --exit-code origin "refs/tags/${tag}" > /dev/null 2>&1; then
+              echo "Tag already exists on origin: ${tag}"
+              continue
+            fi
+            git tag -a "${tag}" -m "Release ${tag}" "${GITHUB_SHA}"
+            git push origin "refs/tags/${tag}"
+          done
       - name: Download all built distributions
         uses: actions/download-artifact@v6.0.0
         with:
