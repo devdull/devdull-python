@@ -26,8 +26,8 @@ permissions:
 
 env:
   PYTHONUTF8: "1"
-  UV_VERSION: ${{ github.event.inputs.uv_version || '0.13.10' }}
-  PYTHON_VERSIONS: ${{ github.event.inputs.python_versions || '["3.11","3.12","3.13","3.14"]' }}
+  UV_VERSION: ${{ github.event.inputs.uv_version }}
+  PYTHON_VERSIONS: ${{ github.event.inputs.python_versions }}
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
@@ -41,7 +41,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
-        python: ${{ fromJSON(env.PYTHON_VERSIONS) }}
+        python: ${{ fromJSON(github.event.inputs.python_versions) }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7.0.1
@@ -134,7 +134,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python: ${{ fromJSON(env.PYTHON_VERSIONS) }}
+        python: ${{ fromJSON(github.event.inputs.python_versions) }}
     steps:
       - uses: actions/checkout@v7.0.1
       - name: Install uv and set up Python
