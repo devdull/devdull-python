@@ -102,7 +102,6 @@ python -m pytest
 python -m mypy
 python -m pylint src/dullcheck/wuff
 python -m ruff check src/dullcheck tests/unit tests/integration
-pymarkdown scan README.md
 ```
 
 Tests are marked `unit` or `integration`; select either with `pytest -m unit`
