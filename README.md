@@ -1,4 +1,4 @@
-<img src="images/dullcheck-logo-primary-with-tagline.png" alt="DullCheck — Shift Left. Keep It Dull." width="480">
+<img src="images/dullcheck-logo-light-background.png" alt="DullCheck — Shift Left. Keep It Dull." width="480">
 
 # Wuff
 
