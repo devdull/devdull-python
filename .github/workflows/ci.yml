@@ -4,12 +4,30 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+    inputs:
+      uv_version:
+        description: uv version to install
+        required: false
+        default: "0.13.10"
+        type: string
+      python_versions:
+        description: JSON array of Python versions to test and build
+        required: false
+        default: '["3.11","3.12","3.13","3.14"]'
+        type: string
+      create_release:
+        description: Create or update a GitHub release with built distributions
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
 
 env:
   PYTHONUTF8: "1"
+  UV_VERSION: ${{ github.event.inputs.uv_version || '0.13.10' }}
+  PYTHON_VERSIONS: ${{ github.event.inputs.python_versions || '["3.11","3.12","3.13","3.14"]' }}
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
@@ -23,14 +41,14 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
-        python: ["3.11", "3.12", "3.13", "3.14"]
+        python: ${{ fromJSON(env.PYTHON_VERSIONS) }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7.0.1
       - name: Install uv and set up Python
         uses: astral-sh/setup-uv@v10.4.0
         with:
-          version: "0.13.10"
+          version: ${{ env.UV_VERSION }}
           python-version: ${{ matrix.python }}
           activate-environment: true
       - name: Install package and test dependencies
@@ -61,12 +79,7 @@ jobs:
           name: results-${{ matrix.os }}-${{ matrix.python }}
           retention-days: 14
           path: |
-            TEST-unit.xml
-            TEST-integration.xml
-            TEST-ruff.xml
-            TEST-mypy.xml
-            TEST-pylint.xml
-            TEST-ruff-native.xml
+            TEST-*.xml
             coverage.xml
 
   validation:
@@ -80,18 +93,55 @@ jobs:
           TEST_RESULT: ${{ needs.test.result }}
         run: test "$TEST_RESULT" = success
 
+  resolve-build-metadata:
+    name: Resolve build metadata from pyproject
+    runs-on: ubuntu-latest
+    outputs:
+      any_python_version: ${{ steps.resolve.outputs.any_python_version }}
+      project_version: ${{ steps.resolve.outputs.project_version }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: Resolve Python and package versions from pyproject
+        id: resolve
+        run: |
+          versions="$(grep -E '^\s*"Programming Language :: Python :: [0-9]+\.[0-9]+"' pyproject.toml | sed -E 's/.*Python :: ([0-9]+\.[0-9]+)".*/\1/')"
+          any_python_version="$(printf '%s\n' "$versions" | sort -V | tail -n1)"
+          if [ -z "$any_python_version" ]; then
+            echo "No Python classifiers found in pyproject.toml" >&2
+            exit 1
+          fi
+          project_version="$(awk '
+            /^\[project\]/ { in_project=1; next }
+            /^\[/ { in_project=0 }
+            in_project && $1 == "version" {
+              gsub(/"/, "", $3)
+              print $3
+              exit
+            }
+          ' pyproject.toml)"
+          if [ -z "$project_version" ]; then
+            echo "No project.version found in pyproject.toml" >&2
+            exit 1
+          fi
+          echo "any_python_version=$any_python_version" >> "$GITHUB_OUTPUT"
+          echo "project_version=$project_version" >> "$GITHUB_OUTPUT"
+
   build:
-    name: Build distributions
-    needs: [test, validation]
+    name: Build distributions (Python ${{ matrix.python }})
+    needs: [test, validation, resolve-build-metadata]
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ${{ fromJSON(env.PYTHON_VERSIONS) }}
     steps:
       - uses: actions/checkout@v7.0.1
       - name: Install uv and set up Python
         uses: astral-sh/setup-uv@v10.4.0
         with:
-          version: "0.13.10"
-          python-version: "3.14"
+          version: ${{ env.UV_VERSION }}
+          python-version: ${{ matrix.python }}
           activate-environment: true
       - name: Build wheel and source distribution
         run: uv build
@@ -99,12 +149,80 @@ jobs:
         run: uv pip install dist/*.whl "ruff==0.15.1"
       - name: Check the installed command
         run: wuff --version
+      - name: Add Python version suffix to distribution filenames
+        run: |
+          suffix="py${{ matrix.python }}"
+          mkdir -p dist-upload
+          for file in dist/*.whl; do
+            [ -f "$file" ] || continue
+            filename="$(basename "$file")"
+            stem="${filename%.whl}"
+            cp "$file" "dist-upload/${stem}-${suffix}.whl"
+          done
+          for file in dist/*.tar.gz; do
+            [ -f "$file" ] || continue
+            filename="$(basename "$file")"
+            stem="${filename%.tar.gz}"
+            cp "$file" "dist-upload/${stem}-${suffix}.tar.gz"
+          done
       - name: Upload distributions
         uses: actions/upload-artifact@v7.0.2
         with:
-          name: distributions
+          name: distributions-v${{ needs.resolve-build-metadata.outputs.project_version }}-${{ matrix.python }}
+          retention-days: 14
+          path: dist-upload/*
+          if-no-files-found: error
+
+  build-any:
+    name: Build unsuffixed distributions (Python ${{ needs.resolve-build-metadata.outputs.any_python_version }})
+    needs: [test, validation, resolve-build-metadata]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: Install uv and set up Python
+        uses: astral-sh/setup-uv@v10.4.0
+        with:
+          version: ${{ env.UV_VERSION }}
+          python-version: ${{ needs.resolve-build-metadata.outputs.any_python_version }}
+          activate-environment: true
+      - name: Build wheel and source distribution
+        run: uv build
+      - name: Install the built wheel
+        run: uv pip install dist/*.whl "ruff==0.15.1"
+      - name: Check the installed command
+        run: wuff --version
+      - name: Upload unsuffixed distributions
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: distributions-v${{ needs.resolve-build-metadata.outputs.project_version }}-any
           retention-days: 14
           path: |
             dist/*.whl
             dist/*.tar.gz
           if-no-files-found: error
+
+  release:
+    name: Publish GitHub release
+    needs: [build, build-any, resolve-build-metadata]
+    if: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.create_release == 'true' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download all built distributions
+        uses: actions/download-artifact@v6.0.0
+        with:
+          pattern: distributions-v${{ needs.resolve-build-metadata.outputs.project_version }}-*
+          path: release-artifacts
+          merge-multiple: true
+      - name: Create or update GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: v${{ needs.resolve-build-metadata.outputs.project_version }}
+        run: |
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" release-artifacts/* --clobber
+          else
+            gh release create "$TAG" release-artifacts/* --title "$TAG" --notes "Automated release from CI."
+          fi
