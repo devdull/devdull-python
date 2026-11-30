@@ -16,9 +16,9 @@ jobs:
           version: "0.13.10"
           python-version: "3.14"
           activate-environment: true
-      - run: uv pip install . ruff==0.15.1
+      - run: uv sync --all-packages --all-groups
       - name: Inspect code read-only
-        run: wuff .
+        run: uv run wuff .
       - name: Upload JUnit report
         uses: actions/upload-artifact@v4
         if: always()

@@ -1,25 +1,32 @@
-[build-system]
-requires = ["setuptools==84.2.1"]
-build-backend = "setuptools.build_meta"
-
-[project]
-name = "dullcheck.wuff"
-version = "0.1.0"
-description = "Ruff wrapper providing per-file JUnit test results"
-readme = "README.md"
-license = "MIT"
-license-files = ["LICENSE"]
-requires-python = ">=3.11,<3.15"
-dependencies = ["ruff>=0.2.0"]
-classifiers = [
-    "Programming Language :: Python :: 3.11",
-    "Programming Language :: Python :: 3.12",
-    "Programming Language :: Python :: 3.13",
-    "Programming Language :: Python :: 3.14",
-    "Operating System :: OS Independent",
+[tool.uv.workspace]
+members = [
+    "packages/wson",
+    "packages/dull",
+    "packages/wterra",
+    "packages/common",
+    "packages/pytest",
+    "packages/wamllnt",
+    "packages/wandit",
+    "packages/wuff",
+    "packages/wcodespell",
+    "packages/wymarkdownlnt",
+    "packages/wysentry",
 ]
 
-[project.optional-dependencies]
+[tool.uv.sources]
+"dev.dull.wson" = { workspace = true }
+"dev.dull.wterra" = { workspace = true }
+"dev.dull" = { workspace = true }
+"dev.dull.common" = { workspace = true }
+"dev.dull.pytest" = { workspace = true }
+"dev.dull.wamllnt" = { workspace = true }
+"dev.dull.wandit" = { workspace = true }
+"dev.dull.wuff" = { workspace = true }
+"dev.dull.wcodespell" = { workspace = true }
+"dev.dull.wymarkdownlnt" = { workspace = true }
+"dev.dull.wysentry" = { workspace = true }
+
+[dependency-groups]
 dev = [
     "mypy==2.4.1",
     "pylint==4.1.4",
@@ -28,34 +35,70 @@ dev = [
     "pytest-subprocess==1.6.0",
     "ruff==0.15.1",
 ]
-[project.scripts]
-wuff = "dullcheck.wuff.cli:main"
-
-[tool.setuptools.packages.find]
-where = ["src"]
-include = ["dullcheck.wuff*"]
-namespaces = true
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
+testpaths = [
+    "packages/wson/tests",
+    "packages/wterra/tests",
+    "packages/dull/tests",
+    "packages/pytest/tests",
+    "packages/wamllnt/tests",
+    "packages/wandit/tests",
+    "packages/wuff/tests",
+    "packages/wcodespell/tests",
+    "packages/wymarkdownlnt/tests",
+    "packages/wysentry/tests",
+]
 markers = [
     "unit: tests library behaviour without real external processes",
-    "integration: tests real Wuff and Ruff processes against sample code",
+    "integration: tests wrappers against their real lint tools and sample files",
 ]
 addopts = [
     "--strict-markers",
     "--junitxml=TEST-pytest.xml",
-    "--cov=dullcheck.wuff",
+    "--cov=dev.dull.wson",
+    "--cov=dev.dull.wterra",
+    "--cov=dev.dull.orchestrator",
+    "--cov=dev.dull.wuff",
+    "--cov=dev.dull.wamllnt",
+    "--cov=dev.dull.wandit",
+    "--cov=dev.dull.wcodespell",
+    "--cov=dev.dull.wymarkdownlnt",
+    "--cov=dev.dull.wysentry",
     "--cov-report=term-missing",
     "--cov-report=xml:coverage.xml",
 ]
 
 [tool.mypy]
-files = ["src/dullcheck"]
-mypy_path = "$MYPY_CONFIG_FILE_DIR/src"
+files = [
+    "packages/wson/src/dev/dull",
+    "packages/wterra/src/dev/dull",
+    "packages/dull/src/dev/dull",
+    "packages/wuff/src/dev/dull",
+    "packages/common/src/dev/dull",
+    "packages/pytest/src/dev/dull",
+    "packages/wamllnt/src/dev/dull",
+    "packages/wandit/src/dev/dull",
+    "packages/wcodespell/src/dev/dull",
+    "packages/wymarkdownlnt/src/dev/dull",
+    "packages/wysentry/src/dev/dull",
+]
+mypy_path = "$MYPY_CONFIG_FILE_DIR/packages/wson/src,$MYPY_CONFIG_FILE_DIR/packages/wterra/src,$MYPY_CONFIG_FILE_DIR/packages/dull/src,$MYPY_CONFIG_FILE_DIR/packages/wuff/src,$MYPY_CONFIG_FILE_DIR/packages/common/src,$MYPY_CONFIG_FILE_DIR/packages/pytest/src,$MYPY_CONFIG_FILE_DIR/packages/wamllnt/src,$MYPY_CONFIG_FILE_DIR/packages/wandit/src,$MYPY_CONFIG_FILE_DIR/packages/wcodespell/src,$MYPY_CONFIG_FILE_DIR/packages/wymarkdownlnt/src,$MYPY_CONFIG_FILE_DIR/packages/wysentry/src"
 explicit_package_bases = true
 strict = true
 
 [tool.pylint.main]
 recursive = true
-source-roots = ["src"]
+source-roots = [
+    "packages/wson/src",
+    "packages/wterra/src",
+    "packages/dull/src",
+    "packages/wuff/src",
+    "packages/common/src",
+    "packages/pytest/src",
+    "packages/wamllnt/src",
+    "packages/wandit/src",
+    "packages/wcodespell/src",
+    "packages/wymarkdownlnt/src",
+    "packages/wysentry/src",
+]

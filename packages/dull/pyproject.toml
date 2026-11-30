@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools==84.2.1"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "dev.dull"
+version = "0.1.0"
+description = "Discover and run installed /dev/dull tools with their defaults"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.11,<3.15"
+dependencies = ["dev.dull.common"]
+
+[project.scripts]
+dull = "dev.dull.orchestrator.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["dev.dull.orchestrator*"]
+namespaces = true

@@ -1,0 +1,8 @@
+{
+  "enabled": true,
+  "enabled": false,
+  "nested": {
+    "name": "first",
+    "\u006eame": "second"
+  }
+}

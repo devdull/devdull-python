@@ -1,0 +1,17 @@
+# Send only package sources and installation metadata to the builder.
+**
+!Dockerfile
+!pyproject.toml
+!uv.lock
+!LICENSE
+!packages/
+!packages/**/
+!packages/**/pyproject.toml
+!packages/**/README.md
+!packages/**/src/**
+**/__pycache__
+**/*.pyc
+**/*.egg-info
+**/tests
+**/build
+**/dist

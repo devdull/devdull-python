@@ -10,9 +10,11 @@ steps:
   - task: UsePythonVersion@0
     inputs:
       versionSpec: "3.14"
-  - script: python -m pip install . ruff==0.15.1
-    displayName: Install Wuff and external Ruff
-  - script: wuff .
+  - script: python -m pip install uv==0.13.10
+    displayName: Install uv
+  - script: uv sync --all-packages --all-groups
+    displayName: Sync workspace
+  - script: uv run wuff .
     displayName: Inspect code read-only
   - task: PublishTestResults@2
     condition: succeededOrFailed()

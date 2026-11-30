@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools==84.2.1"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "dev.dull.wson"
+version = "0.1.0"
+description = "Read-only JSON validation and duplicate-key auditing"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.11,<3.15"
+dependencies = [
+    "dev.dull.common",
+    "dev.dull.pytest",
+]
+classifiers = [
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Operating System :: OS Independent",
+]
+
+[project.entry-points."dev.dull.tools"]
+wson = "dev.dull.wson.plugin:tool"
+
+[project.scripts]
+wson = "dev.dull.wson.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["dev.dull.wson*"]
+namespaces = true

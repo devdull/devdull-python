@@ -16,7 +16,7 @@ on:
         default: '["3.11","3.12","3.13","3.14"]'
         type: string
       create_release:
-        description: Create or update a GitHub release with built distributions
+        description: Publish distributions and Python-versioned container images
         required: false
         default: false
         type: boolean
@@ -51,18 +51,32 @@ jobs:
           version: ${{ env.UV_VERSION }}
           python-version: ${{ matrix.python }}
           activate-environment: true
+      - name: Install Terraform for integration tests
+        uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: "1.17.2"
+          terraform_wrapper: false
+      - name: Install TFLint for integration tests
+        uses: terraform-linters/setup-tflint@v6
+        with:
+          tflint_version: v0.66.0
+          tflint_wrapper: false
+          cache: false
       - name: Install package and test dependencies
         id: install
-        run: uv pip install ".[dev]"
+        run: uv sync --all-packages --all-groups
+      - name: List installed capabilities
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: dull list
       - name: Check types with mypy
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: python -m mypy --junit-xml TEST-mypy.xml
       - name: Check source with Pylint
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: python -m pylint src/dullcheck/wuff --output-format=text,junit:TEST-pylint.xml
+        run: python -m pylint packages/wson/src/dev/dull/wson packages/wterra/src/dev/dull/wterra packages/dull/src/dev/dull/orchestrator packages/wuff/src/dev/dull/wuff packages/common/src/dev/dull/common packages/pytest/src/dev/dull/pytest packages/wamllnt/src/dev/dull/wamllnt packages/wandit/src/dev/dull/wandit packages/wymarkdownlnt/src/dev/dull/wymarkdownlnt packages/wcodespell/src/dev/dull/wcodespell packages/wysentry/src/dev/dull/wysentry --output-format=text,junit:TEST-pylint.xml
       - name: Check source and tests with Ruff
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: python -m ruff check src/dullcheck tests/unit tests/integration --no-fix --no-fix-only --output-format junit --output-file TEST-ruff-native.xml
+        run: python -m ruff check packages/wson/src/dev/dull packages/wson/tests/unit packages/wson/tests/integration packages/wterra/src/dev/dull packages/wterra/tests/unit packages/wterra/tests/integration packages/dull/src/dev/dull packages/dull/tests packages/wuff/src/dev/dull packages/common/src/dev/dull packages/pytest/src/dev/dull packages/wamllnt/src/dev/dull packages/wandit/src/dev/dull packages/wymarkdownlnt/src/dev/dull packages/wcodespell/src/dev/dull packages/wysentry/src/dev/dull packages/pytest/tests packages/wamllnt/tests/integration packages/wandit/tests/integration packages/wuff/tests/unit packages/wuff/tests/integration packages/wymarkdownlnt/tests/integration packages/wcodespell/tests/unit packages/wcodespell/tests/integration packages/wysentry/tests/unit --no-fix --no-fix-only --output-format junit --output-file TEST-ruff-native.xml
       - name: Run unit tests
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: python -m pytest -m unit --junitxml=TEST-unit.xml
@@ -71,7 +85,7 @@ jobs:
         run: python -m pytest -m integration --junitxml=TEST-integration.xml --cov-append
       - name: Inspect source with Wuff
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: wuff src/dullcheck tests/unit tests/integration
+        run: wuff packages/wson/src/dev/dull packages/wson/tests/unit packages/wson/tests/integration packages/wterra/src/dev/dull packages/wterra/tests/unit packages/wterra/tests/integration packages/dull/src/dev/dull packages/dull/tests packages/wuff/src/dev/dull packages/common/src/dev/dull packages/pytest/src/dev/dull packages/wamllnt/src/dev/dull packages/wandit/src/dev/dull packages/wymarkdownlnt/src/dev/dull packages/wcodespell/src/dev/dull packages/wysentry/src/dev/dull packages/pytest/tests packages/wamllnt/tests/integration packages/wandit/tests/integration packages/wuff/tests/unit packages/wuff/tests/integration packages/wymarkdownlnt/tests/integration packages/wcodespell/tests/unit packages/wcodespell/tests/integration packages/wysentry/tests/unit
       - name: Upload test and lint reports
         uses: actions/upload-artifact@v7.0.2
         if: always()
@@ -108,7 +122,7 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           INPUT_PYTHON_VERSIONS: ${{ github.event.inputs.python_versions }}
         run: |
-          versions="$(grep -E '^\s*"Programming Language :: Python :: [0-9]+\.[0-9]+"' pyproject.toml | sed -E 's/.*Python :: ([0-9]+\.[0-9]+)".*/\1/')"
+          versions="$(grep -E '^\s*"Programming Language :: Python :: [0-9]+\.[0-9]+"' packages/wuff/pyproject.toml | sed -E 's/.*Python :: ([0-9]+\.[0-9]+)".*/\1/')"
           pyproject_python_versions="$(printf '%s\n' "$versions" | awk 'NF { printf "%s\"%s\"", sep, $1; sep="," } END { print "" }')"
           pyproject_python_versions="[$pyproject_python_versions]"
           any_python_version="$(printf '%s\n' "$versions" | sort -V | tail -n1)"
@@ -133,7 +147,7 @@ jobs:
               print $3
               exit
             }
-          ' pyproject.toml)"
+          ' packages/wuff/pyproject.toml)"
           if [ -z "$project_version" ]; then
             echo "No project.version found in pyproject.toml" >&2
             exit 1
@@ -160,11 +174,20 @@ jobs:
           python-version: ${{ matrix.python }}
           activate-environment: true
       - name: Build wheel and source distribution
-        run: uv build
-      - name: Install the built wheel
+        run: uv build --all-packages
+      - name: Install the built wheels
         run: uv pip install dist/*.whl "ruff==0.15.1"
       - name: Check the installed command
-        run: wuff --version
+        run: |
+          wuff --version
+          wamllnt --version
+          wandit --version
+          wymarkdownlnt --version
+          wcodespell --version
+          wysentry --version
+          dull list
+          wterra --version
+          wson --version
       - name: Add Python version suffix to distribution filenames
         run: |
           suffix="py${{ matrix.python }}"
@@ -203,11 +226,20 @@ jobs:
           python-version: ${{ needs.resolve-build-metadata.outputs.any_python_version }}
           activate-environment: true
       - name: Build wheel and source distribution
-        run: uv build
-      - name: Install the built wheel
+        run: uv build --all-packages
+      - name: Install the built wheels
         run: uv pip install dist/*.whl "ruff==0.15.1"
       - name: Check the installed command
-        run: wuff --version
+        run: |
+          wuff --version
+          wamllnt --version
+          wandit --version
+          wymarkdownlnt --version
+          wcodespell --version
+          wysentry --version
+          dull list
+          wterra --version
+          wson --version
       - name: Upload unsuffixed distributions
         uses: actions/upload-artifact@v7.0.2
         with:
@@ -218,9 +250,142 @@ jobs:
             dist/*.tar.gz
           if-no-files-found: error
 
+  container:
+    name: Container (Python ${{ matrix.python }})
+    needs: [test, validation, resolve-build-metadata]
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ${{ fromJSON(needs.resolve-build-metadata.outputs.python_versions) }}
+    env:
+      PYTHON_VERSION: ${{ matrix.python }}
+      PROJECT_VERSION: ${{ needs.resolve-build-metadata.outputs.project_version }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: Set up QEMU for release architectures
+        if: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.create_release == 'true' }}
+        uses: docker/setup-qemu-action@v4
+        with:
+          platforms: arm64
+      - uses: docker/setup-buildx-action@v4
+      - name: Build test image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          load: true
+          platforms: linux/amd64
+          tags: dev-dull:py${{ matrix.python }}
+          build-args: |
+            PYTHON_VERSION=${{ matrix.python }}
+            UV_VERSION=${{ env.UV_VERSION }}
+            SUITE_VERSION=${{ env.PROJECT_VERSION }}
+          cache-from: type=gha,scope=container-py${{ matrix.python }}
+          cache-to: type=gha,mode=max,scope=container-py${{ matrix.python }}
+      - name: Verify all checker dependencies
+        run: docker run --rm "dev-dull:py${PYTHON_VERSION}" list --json
+      - name: Check read-only mounts, JUnit reports and failure exit status
+        run: |
+          mkdir -p "$RUNNER_TEMP/project" "$RUNNER_TEMP/reports" "$RUNNER_TEMP/failure-reports"
+          printf 'value = 1\n' > "$RUNNER_TEMP/project/good.py"
+          printf '{"enabled": true}\n' > "$RUNNER_TEMP/project/config.json"
+          printf '%s\n' '---' 'enabled: true' > "$RUNNER_TEMP/project/config.yaml"
+          printf '# Sample\n\nValid project.\n' > "$RUNNER_TEMP/project/README.md"
+          printf 'terraform {\n  required_version = ">= 1.0"\n}\n' > "$RUNNER_TEMP/project/main.tf"
+          docker run --rm --user "$(id -u):$(id -g)" \
+            --mount "type=bind,src=$RUNNER_TEMP/project,dst=/workspace,readonly" \
+            --mount "type=bind,src=$RUNNER_TEMP/reports,dst=/reports" \
+            "dev-dull:py${PYTHON_VERSION}" run \
+            wuff wamllnt wandit wymarkdownlnt wcodespell wterra wson --output-dir /reports
+          python - <<'PYTHON'
+          import os
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          project = Path(os.environ["RUNNER_TEMP"]) / "project"
+          reports = list((project.parent / "reports").glob("TEST-*.xml"))
+          assert len(reports) == 7, reports
+          for report in reports:
+              root = ET.parse(report).getroot()
+              assert not root.findall(".//failure"), report
+              assert not root.findall(".//error"), report
+              assert root.findall(".//testcase"), report
+          assert not list(project.glob("TEST-*.xml"))
+          PYTHON
+          printf '{invalid json}\n' > "$RUNNER_TEMP/project/config.json"
+          status=0
+          docker run --rm --user "$(id -u):$(id -g)" \
+            --mount "type=bind,src=$RUNNER_TEMP/project,dst=/workspace,readonly" \
+            --mount "type=bind,src=$RUNNER_TEMP/failure-reports,dst=/reports" \
+            "dev-dull:py${PYTHON_VERSION}" run wson --output-dir /reports || status=$?
+          test "$status" -eq 1
+          python - <<'PYTHON'
+          import os
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          report = Path(os.environ["RUNNER_TEMP"]) / "failure-reports/TEST-wson.xml"
+          root = ET.parse(report).getroot()
+          assert len(root.findall(".//failure")) == 1
+          assert not root.findall(".//error")
+          PYTHON
+      - name: Upload container smoke reports
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: container-results-${{ matrix.python }}
+          path: ${{ runner.temp }}/reports/TEST-*.xml
+          if-no-files-found: error
+          retention-days: 14
+      - name: Export image archive
+        run: |
+          mkdir -p container-upload
+          docker save "dev-dull:py${PYTHON_VERSION}" | gzip > "container-upload/dev-dull-v${PROJECT_VERSION}-py${PYTHON_VERSION}-linux-amd64.tar.gz"
+      - name: Upload image archive
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: container-v${{ env.PROJECT_VERSION }}-py${{ matrix.python }}
+          path: container-upload/*.tar.gz
+          if-no-files-found: error
+          retention-days: 14
+      - name: Set GHCR image names
+        id: images
+        if: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.create_release == 'true' }}
+        run: echo "base=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+      - name: Sign in to GitHub Container Registry
+        if: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.create_release == 'true' }}
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish multi-platform release images
+        if: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.create_release == 'true' }}
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          push: true
+          platforms: linux/amd64,linux/arm64
+          tags: |
+            ${{ steps.images.outputs.base }}:v${{ env.PROJECT_VERSION }}-py${{ matrix.python }}
+            ${{ steps.images.outputs.base }}:py${{ matrix.python }}
+            ${{ steps.images.outputs.base }}-py${{ matrix.python }}:v${{ env.PROJECT_VERSION }}
+            ${{ steps.images.outputs.base }}-py${{ matrix.python }}:latest
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          build-args: |
+            PYTHON_VERSION=${{ matrix.python }}
+            UV_VERSION=${{ env.UV_VERSION }}
+            SUITE_VERSION=${{ env.PROJECT_VERSION }}
+          cache-from: type=gha,scope=container-py${{ matrix.python }}
+          cache-to: type=gha,mode=max,scope=container-py${{ matrix.python }}
+
   release:
     name: Publish GitHub release
-    needs: [build, build-any, resolve-build-metadata]
+    needs: [build, build-any, container, resolve-build-metadata]
     if: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.create_release == 'true' }}
     runs-on: ubuntu-latest
     permissions:
@@ -250,6 +415,12 @@ jobs:
         uses: actions/download-artifact@v6.0.0
         with:
           pattern: distributions-v${{ needs.resolve-build-metadata.outputs.project_version }}-*
+          path: release-artifacts
+          merge-multiple: true
+      - name: Download container archives
+        uses: actions/download-artifact@v6.0.0
+        with:
+          pattern: container-v${{ needs.resolve-build-metadata.outputs.project_version }}-*
           path: release-artifacts
           merge-multiple: true
       - name: Create or update GitHub release

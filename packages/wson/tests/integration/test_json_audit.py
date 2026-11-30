@@ -1,0 +1,141 @@
+"""Exercise Wson's public CLI and default orchestrator registration."""
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+import pytest
+
+from dev.dull.wson import __version__
+
+pytestmark = pytest.mark.integration
+
+
+@pytest.fixture
+def samples(tmp_path):
+    source = Path(__file__).resolve().parents[1] / "failures"
+    destination = tmp_path / "samples"
+    shutil.copytree(source, destination)
+    return destination
+
+
+def run_wson(directory, *arguments):
+    return subprocess.run(
+        [sys.executable, "-m", "dev.dull.wson", *arguments],
+        cwd=directory,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=False,
+        env={**os.environ, "PYTHONIOENCODING": "utf-8"},
+    )
+
+
+@pytest.mark.parametrize(
+    "policy,failed,warnings", [("warn", 2, 2), ("error", 3, 0), ("allow", 2, 2)]
+)
+def test_all_files_are_reported_and_duplicate_policy_is_respected(
+    tmp_path, samples, policy, failed, warnings
+):
+    original = {path: path.read_bytes() for path in samples.glob("*.json")}
+    completed = run_wson(tmp_path, str(samples), "--duplicate-keys", policy)
+    assert completed.returncode == 1, completed.stdout + completed.stderr
+    root = ET.parse(tmp_path / "TEST-wson.xml").getroot()
+    assert root.attrib == {
+        "tests": "4",
+        "failures": str(failed),
+        "errors": "0",
+        "skipped": "0",
+    }
+    cases = {case.get("name"): case for case in root.findall(".//testcase")}
+    assert set(cases) == {f"samples/{path.name}" for path in original}
+    assert all(len(case.findall("failure")) <= 1 for case in cases.values())
+    duplicate = cases["samples/duplicate_keys.json"]
+    if warnings:
+        warning_output = duplicate.find("system-out").text
+        assert '"enabled" repeated; first defined at 2:3' in warning_output
+        assert '"name" repeated; first defined at 5:5' in warning_output
+        assert "warnings summary" in completed.stdout
+        assert "2 warnings" in completed.stdout
+        assert duplicate.find("failure") is None
+        if policy == "allow":
+            assert "enforcement skipped" in warning_output
+            assert '"check_status": "skipped"' in warning_output
+    elif policy == "error":
+        diagnostics = json.loads(duplicate.find("failure").text)
+        assert [item["key"] for item in diagnostics] == ["enabled", "name"]
+    else:
+        assert len(duplicate) == 0
+    constants = json.loads(
+        cases["samples/non_json_constants.json"].find("failure").text
+    )
+    assert [item["code"] for item in constants] == ["json-constant"] * 3
+    assert "Wson session starts" in completed.stdout
+    assert "stdlib json (Python" in completed.stdout
+    assert "collected 4 files" in completed.stdout
+    assert "FAILURES" in completed.stdout
+    assert all(path.read_bytes() == data for path, data in original.items())
+
+
+def test_default_context_warns_and_custom_report_retains_file_audit(tmp_path):
+    directory = tmp_path / "café_雪"
+    directory.mkdir()
+    source = directory / "settings.JSON"
+    source.write_text('{"café": 1, "café": 2}', encoding="utf-8")
+    completed = run_wson(directory, "-o", "reports/TEST-custom.xml")
+    assert completed.returncode == 0, completed.stderr
+    assert "PASSED" in completed.stdout
+    assert "WARNING duplicate-key" in completed.stdout
+    assert "first defined at 1:2" in completed.stdout
+    assert "1 warning" in completed.stdout
+    assert "FAILURES" not in completed.stdout
+    case = ET.parse(directory / "reports/TEST-custom.xml").getroot().find(".//testcase")
+    assert case.get("name") == "settings.JSON"
+    assert case.find("failure") is None
+    assert "Warnings:" in case.find("system-out").text
+
+
+def test_fail_on_duplicates_and_allow_modes_are_available_on_cli(tmp_path):
+    (tmp_path / "duplicate.json").write_text('{"a": 1, "a": 2}')
+    failed = run_wson(tmp_path, "--fail-on-duplicate-keys")
+    assert failed.returncode == 1, failed.stderr
+    assert "FAILED" in failed.stdout
+    allowed = run_wson(tmp_path, "--duplicate-keys", "allow")
+    assert allowed.returncode == 0, allowed.stderr
+    assert "WARNING" in allowed.stdout
+    assert "enforcement skipped" in allowed.stdout
+    case = ET.parse(tmp_path / "TEST-wson.xml").getroot().find(".//testcase")
+    assert case.find("failure") is None
+    assert case.find("skipped") is None
+    assert "enforcement skipped" in case.find("system-out").text
+
+
+def test_version_is_informational_and_does_not_scan_or_create_report(tmp_path):
+    (tmp_path / "broken.json").write_text("{")
+    completed = run_wson(tmp_path, "--version")
+    assert completed.returncode == 0, completed.stderr
+    assert f"wson {__version__} + stdlib json (Python" in completed.stdout
+    assert not (tmp_path / "TEST-wson.xml").exists()
+
+
+def test_orchestrator_runs_wson_with_warning_defaults(tmp_path):
+    (tmp_path / "duplicate.json").write_text('{"key": 1, "key": 2}')
+    completed = subprocess.run(
+        [sys.executable, "-m", "dev.dull.orchestrator", "run", "wson"],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=False,
+        env={**os.environ, "PYTHONIOENCODING": "utf-8"},
+    )
+    assert completed.returncode == 0, completed.stdout + completed.stderr
+    assert "wson PASSED" in completed.stdout
+    assert "WARNING duplicate-key" in completed.stdout
+    root = ET.parse(tmp_path / "TEST-wson.xml").getroot()
+    assert root.get("tests") == "1"
+    assert root.get("failures") == "0"

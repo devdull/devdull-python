@@ -1,0 +1,3 @@
+[bandit]
+# Keep Bandit's default exclusions and exclude Wuff's intentional syntax fixture.
+exclude = .svn,CVS,.bzr,.hg,.git,__pycache__,.tox,.eggs,*.egg,packages/wuff/tests/failures/invalid_syntax.py,packages\wuff\tests\failures\invalid_syntax.py

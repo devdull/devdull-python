@@ -1,0 +1,11 @@
+{
+  "total_packages": 2,
+  "vulnerabilities": [
+    {"id": "TEST-0001", "severity": "high", "package_name": "example-package"}
+  ],
+  "maintenance_issues": [],
+  "partial": false,
+  "failed_sources": [],
+  "warnings": [],
+  "failing": {"count": 1, "threshold": "high"}
+}

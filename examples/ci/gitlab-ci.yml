@@ -7,9 +7,10 @@ stages:
 wuff:
   stage: test
   before_script:
-    - python -m pip install . ruff==0.15.1
+    - python -m pip install uv==0.13.10
+    - uv sync --all-packages --all-groups
   script:
-    - wuff .
+    - uv run wuff .
   artifacts:
     when: always
     paths:
