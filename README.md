@@ -35,6 +35,57 @@ README. The controller is optional; wrappers do not depend on it.
 Wrapper names use `w` followed by the backend name. For example, Ruff runs
 as `wruff`, is packaged as `dev.dull.wruff`, and defaults to `TEST-wruff.xml`.
 
+## Namespace packages
+
+All distributions participate in the implicit `dev.dull` Python namespace.
+Each workspace project owns one subtree beneath `src/dev/dull/`:
+
+```text
+packages/
+  common/src/dev/dull/common/
+  pytest/src/dev/dull/pytest/
+  dull/src/dev/dull/orchestrator/
+  wruff/src/dev/dull/wruff/
+  wjson/src/dev/dull/wjson/
+  ...
+```
+
+Do not add `__init__.py` files to the `src/dev` or `src/dev/dull` directories.
+The parent directories are implicit namespace packages, allowing independently
+published distributions to merge into one `dev.dull` import namespace when
+installed. Each concrete child package, such as `src/dev/dull/wruff`, remains a
+regular Python package and contains its own `__init__.py`.
+
+Each package's `pyproject.toml` must use namespace-aware package discovery and
+include only its owned subtree. For example:
+
+```toml
+[project]
+name = "dev.dull.wjson"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["dev.dull.wjson*"]
+namespaces = true
+```
+
+Imports and distribution names use dotted names:
+
+```python
+from dev.dull.wjson import __version__
+from dev.dull.common import Tool
+```
+
+Python installation metadata is intentionally not arranged in that namespace.
+Package installers normalize `.` and `-` in distribution names, so
+`dev.dull.wjson` appears as `dev_dull_wjson-0.1.0.dist-info/` beside the other
+`dev_dull_*.dist-info/` directories. In an editable uv environment, `.pth` files
+and editable finders expose the source directories; a regular wheel installation
+merges each distribution's modules below `site-packages/dev/dull/`.
+
+Custom checkers should follow the same distribution and import layout; see
+[Add a custom checker](CUSTOM_CHECKER.md).
+
 ## Workspace setup
 
 Requires Python 3.11–3.14. From the repository root, choose either

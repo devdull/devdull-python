@@ -17,13 +17,25 @@ Create this layout in a directory of your choice.
 wlineend/
   pyproject.toml
   src/
-    wlineend/
-      __init__.py
-      plugin.py
-      cli.py
+    dev/
+      dull/
+        wlineend/
+          __init__.py
+          plugin.py
+          cli.py
 ```
 
-Leave `__init__.py` empty. Put the following in `wlineend/pyproject.toml`.
+Leave `dev/` and `dev/dull/` without `__init__.py`; they are implicit namespace
+packages. The concrete `dev/dull/wlineend` package contains an `__init__.py`.
+Put this in it:
+
+```python
+from importlib.metadata import version
+
+__version__ = version("dev.dull.wlineend")
+```
+
+Put the following in `wlineend/pyproject.toml`.
 
 ```toml
 [build-system]
@@ -31,22 +43,24 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "wlineend"
+name = "dev.dull.wlineend"
 version = "0.1.0"
 requires-python = ">=3.11,<3.15"
 dependencies = ["dev.dull.common", "dev.dull.pytest"]
 
 [project.scripts]
-wlineend = "wlineend.cli:main"
+wlineend = "dev.dull.wlineend.cli:main"
 
 [project.entry-points."dev.dull.tools"]
-wlineend = "wlineend.plugin:tool"
+wlineend = "dev.dull.wlineend.plugin:tool"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+include = ["dev.dull.wlineend*"]
+namespaces = true
 ```
 
-Put the descriptor in `src/wlineend/plugin.py`. Loading it should be
+Put the descriptor in `src/dev/dull/wlineend/plugin.py`. Loading it should be
 side-effect free. The registration name and `Tool.name` must match and be
 unique among installed checkers.
 
@@ -59,7 +73,7 @@ DEFAULT_REPORT = "TEST-wlineend.xml"
 tool = Tool(
     name=TOOL_NAME,
     description="Check final newlines in UTF-8 text files",
-    entry_point="wlineend.cli:main",
+    entry_point="dev.dull.wlineend.cli:main",
     report_filename=DEFAULT_REPORT,
     supports_version=True,
 )
@@ -72,15 +86,15 @@ filename so several checkers can write to the same directory.
 
 ## 2. Implement the scan and reporting
 
-Put this in `src/wlineend/cli.py`. The shared reporter prints every discovered
-file, groups findings by file, and writes the corresponding JUnit cases.
+Put this in `src/dev/dull/wlineend/cli.py`. The shared reporter prints every
+discovered file, groups findings by file, and writes the corresponding JUnit
+cases.
 
 ```python
 import argparse
 import platform
 import sys
 import time
-from importlib.metadata import version
 from pathlib import Path
 
 from dev.dull.common.pytest import PytestActivityLabels
@@ -93,8 +107,9 @@ from dev.dull.pytest import (
     print_pytest_summary,
     write_report_safely,
 )
+from dev.dull.wlineend import __version__
 
-from wlineend import plugin
+from dev.dull.wlineend import plugin
 
 
 class LineendReport(PytestJUnitReport):
@@ -146,16 +161,15 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--version", action="store_true")
     args = parser.parse_args(argv)
 
-    wrapper_version = version(plugin.TOOL_NAME)
     python_version = platform.python_version()
     if args.version:
-        return print_version(plugin.TOOL_NAME, wrapper_version, {"python": python_version})
+        return print_version(plugin.TOOL_NAME, __version__, {"python": python_version})
 
     started = time.perf_counter()
     result = FileScanResult()
     error = None
     print_pytest_start(
-        LineendReport, wrapper_version, ["."], None, args.output,
+        LineendReport, __version__, ["."], None, args.output,
         tool_version=f"stdlib (Python {python_version})",
     )
     try:
