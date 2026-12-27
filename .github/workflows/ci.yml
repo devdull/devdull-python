@@ -62,6 +62,11 @@ jobs:
           tflint_version: v0.66.0
           tflint_wrapper: false
           cache: false
+      - name: Install Checkov for integration tests
+        shell: bash
+        run: |
+          uv tool install --python 3.13 checkov==3.4.18
+          uv tool dir --bin >> "$GITHUB_PATH"
       - name: Install package and test dependencies
         id: install
         run: uv sync --all-packages --all-groups
@@ -70,22 +75,22 @@ jobs:
         run: dull list
       - name: Check types with mypy
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: python -m mypy --junit-xml TEST-mypy.xml
+        run: wmypy
       - name: Check source with Pylint
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: python -m pylint packages/wson/src/dev/dull/wson packages/wterra/src/dev/dull/wterra packages/dull/src/dev/dull/orchestrator packages/wuff/src/dev/dull/wuff packages/common/src/dev/dull/common packages/pytest/src/dev/dull/pytest packages/wamllnt/src/dev/dull/wamllnt packages/wandit/src/dev/dull/wandit packages/wymarkdownlnt/src/dev/dull/wymarkdownlnt packages/wcodespell/src/dev/dull/wcodespell packages/wysentry/src/dev/dull/wysentry --output-format=text,junit:TEST-pylint.xml
+        run: wpylint packages/wjson/src/dev/dull/wjson packages/wterraform/src/dev/dull/wterraform packages/wcheckov/src/dev/dull/wcheckov packages/dull/src/dev/dull/orchestrator packages/wruff/src/dev/dull/wruff packages/common/src/dev/dull/common packages/pytest/src/dev/dull/pytest packages/wyamllint/src/dev/dull/wyamllint packages/wbandit/src/dev/dull/wbandit packages/wpylint/src/dev/dull/wpylint packages/wmypy/src/dev/dull/wmypy packages/wpymarkdown/src/dev/dull/wpymarkdown packages/wcodespell/src/dev/dull/wcodespell packages/wpysentry/src/dev/dull/wpysentry
       - name: Check source and tests with Ruff
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: python -m ruff check packages/wson/src/dev/dull packages/wson/tests/unit packages/wson/tests/integration packages/wterra/src/dev/dull packages/wterra/tests/unit packages/wterra/tests/integration packages/dull/src/dev/dull packages/dull/tests packages/wuff/src/dev/dull packages/common/src/dev/dull packages/pytest/src/dev/dull packages/wamllnt/src/dev/dull packages/wandit/src/dev/dull packages/wymarkdownlnt/src/dev/dull packages/wcodespell/src/dev/dull packages/wysentry/src/dev/dull packages/pytest/tests packages/wamllnt/tests/integration packages/wandit/tests/integration packages/wuff/tests/unit packages/wuff/tests/integration packages/wymarkdownlnt/tests/integration packages/wcodespell/tests/unit packages/wcodespell/tests/integration packages/wysentry/tests/unit --no-fix --no-fix-only --output-format junit --output-file TEST-ruff-native.xml
+        run: python -m ruff check packages/wjson/src/dev/dull packages/wjson/tests/unit packages/wjson/tests/integration packages/wterraform/src/dev/dull packages/wterraform/tests/unit packages/wterraform/tests/integration packages/wcheckov/src/dev/dull packages/wcheckov/tests packages/dull/src/dev/dull packages/dull/tests packages/wruff/src/dev/dull packages/common/src/dev/dull packages/pytest/src/dev/dull packages/wyamllint/src/dev/dull packages/wbandit/src/dev/dull packages/wpymarkdown/src/dev/dull packages/wcodespell/src/dev/dull packages/wpysentry/src/dev/dull packages/pytest/tests packages/wyamllint/tests/integration packages/wbandit/tests/integration packages/wpylint/src/dev/dull packages/wpylint/tests packages/wmypy/src/dev/dull packages/wmypy/tests packages/wruff/tests/unit packages/wruff/tests/integration packages/wpymarkdown/tests/integration packages/wcodespell/tests/unit packages/wcodespell/tests/integration packages/wpysentry/tests packages/conftest.py --no-fix --no-fix-only --output-format junit --output-file TEST-ruff-native.xml
       - name: Run unit tests
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: python -m pytest -m unit --junitxml=TEST-unit.xml
       - name: Run integration tests
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: python -m pytest -m integration --junitxml=TEST-integration.xml --cov-append
-      - name: Inspect source with Wuff
+      - name: Inspect source with Wruff
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: wuff packages/wson/src/dev/dull packages/wson/tests/unit packages/wson/tests/integration packages/wterra/src/dev/dull packages/wterra/tests/unit packages/wterra/tests/integration packages/dull/src/dev/dull packages/dull/tests packages/wuff/src/dev/dull packages/common/src/dev/dull packages/pytest/src/dev/dull packages/wamllnt/src/dev/dull packages/wandit/src/dev/dull packages/wymarkdownlnt/src/dev/dull packages/wcodespell/src/dev/dull packages/wysentry/src/dev/dull packages/pytest/tests packages/wamllnt/tests/integration packages/wandit/tests/integration packages/wuff/tests/unit packages/wuff/tests/integration packages/wymarkdownlnt/tests/integration packages/wcodespell/tests/unit packages/wcodespell/tests/integration packages/wysentry/tests/unit
+        run: wruff packages/wjson/src/dev/dull packages/wjson/tests/unit packages/wjson/tests/integration packages/wterraform/src/dev/dull packages/wterraform/tests/unit packages/wterraform/tests/integration packages/wcheckov/src/dev/dull packages/wcheckov/tests packages/dull/src/dev/dull packages/dull/tests packages/wruff/src/dev/dull packages/common/src/dev/dull packages/pytest/src/dev/dull packages/wyamllint/src/dev/dull packages/wbandit/src/dev/dull packages/wpymarkdown/src/dev/dull packages/wcodespell/src/dev/dull packages/wpysentry/src/dev/dull packages/pytest/tests packages/wyamllint/tests/integration packages/wbandit/tests/integration packages/wpylint/src/dev/dull packages/wpylint/tests packages/wmypy/src/dev/dull packages/wmypy/tests packages/wruff/tests/unit packages/wruff/tests/integration packages/wpymarkdown/tests/integration packages/wcodespell/tests/unit packages/wcodespell/tests/integration packages/wpysentry/tests packages/conftest.py
       - name: Upload test and lint reports
         uses: actions/upload-artifact@v7.0.2
         if: always()
@@ -122,7 +127,7 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           INPUT_PYTHON_VERSIONS: ${{ github.event.inputs.python_versions }}
         run: |
-          versions="$(grep -E '^\s*"Programming Language :: Python :: [0-9]+\.[0-9]+"' packages/wuff/pyproject.toml | sed -E 's/.*Python :: ([0-9]+\.[0-9]+)".*/\1/')"
+          versions="$(grep -E '^\s*"Programming Language :: Python :: [0-9]+\.[0-9]+"' packages/wruff/pyproject.toml | sed -E 's/.*Python :: ([0-9]+\.[0-9]+)".*/\1/')"
           pyproject_python_versions="$(printf '%s\n' "$versions" | awk 'NF { printf "%s\"%s\"", sep, $1; sep="," } END { print "" }')"
           pyproject_python_versions="[$pyproject_python_versions]"
           any_python_version="$(printf '%s\n' "$versions" | sort -V | tail -n1)"
@@ -147,7 +152,7 @@ jobs:
               print $3
               exit
             }
-          ' packages/wuff/pyproject.toml)"
+          ' packages/wruff/pyproject.toml)"
           if [ -z "$project_version" ]; then
             echo "No project.version found in pyproject.toml" >&2
             exit 1
@@ -179,15 +184,18 @@ jobs:
         run: uv pip install dist/*.whl "ruff==0.15.1"
       - name: Check the installed command
         run: |
-          wuff --version
-          wamllnt --version
-          wandit --version
-          wymarkdownlnt --version
+          wruff --version
+          wyamllint --version
+          wbandit --version
+          wpylint --version
+          wmypy --version
+          wpymarkdown --version
           wcodespell --version
-          wysentry --version
+          wpysentry --version
           dull list
-          wterra --version
-          wson --version
+          wterraform --version
+          wcheckov --version
+          wjson --version
       - name: Add Python version suffix to distribution filenames
         run: |
           suffix="py${{ matrix.python }}"
@@ -231,15 +239,18 @@ jobs:
         run: uv pip install dist/*.whl "ruff==0.15.1"
       - name: Check the installed command
         run: |
-          wuff --version
-          wamllnt --version
-          wandit --version
-          wymarkdownlnt --version
+          wruff --version
+          wyamllint --version
+          wbandit --version
+          wpylint --version
+          wmypy --version
+          wpymarkdown --version
           wcodespell --version
-          wysentry --version
+          wpysentry --version
           dull list
-          wterra --version
-          wson --version
+          wterraform --version
+          wcheckov --version
+          wjson --version
       - name: Upload unsuffixed distributions
         uses: actions/upload-artifact@v7.0.2
         with:
@@ -291,7 +302,7 @@ jobs:
       - name: Check read-only mounts, JUnit reports and failure exit status
         run: |
           mkdir -p "$RUNNER_TEMP/project" "$RUNNER_TEMP/reports" "$RUNNER_TEMP/failure-reports"
-          printf 'value = 1\n' > "$RUNNER_TEMP/project/good.py"
+          printf '"""Sample module."""\n\nVALUE = 1\n' > "$RUNNER_TEMP/project/good.py"
           printf '{"enabled": true}\n' > "$RUNNER_TEMP/project/config.json"
           printf '%s\n' '---' 'enabled: true' > "$RUNNER_TEMP/project/config.yaml"
           printf '# Sample\n\nValid project.\n' > "$RUNNER_TEMP/project/README.md"
@@ -300,14 +311,14 @@ jobs:
             --mount "type=bind,src=$RUNNER_TEMP/project,dst=/workspace,readonly" \
             --mount "type=bind,src=$RUNNER_TEMP/reports,dst=/reports" \
             "dev-dull:py${PYTHON_VERSION}" run \
-            wuff wamllnt wandit wymarkdownlnt wcodespell wterra wson --output-dir /reports
+            wruff wyamllint wbandit wpymarkdown wcodespell wterraform wcheckov wjson wpylint wmypy --output-dir /reports
           python - <<'PYTHON'
           import os
           from pathlib import Path
           import xml.etree.ElementTree as ET
           project = Path(os.environ["RUNNER_TEMP"]) / "project"
           reports = list((project.parent / "reports").glob("TEST-*.xml"))
-          assert len(reports) == 7, reports
+          assert len(reports) == 10, reports
           for report in reports:
               root = ET.parse(report).getroot()
               assert not root.findall(".//failure"), report
@@ -320,13 +331,13 @@ jobs:
           docker run --rm --user "$(id -u):$(id -g)" \
             --mount "type=bind,src=$RUNNER_TEMP/project,dst=/workspace,readonly" \
             --mount "type=bind,src=$RUNNER_TEMP/failure-reports,dst=/reports" \
-            "dev-dull:py${PYTHON_VERSION}" run wson --output-dir /reports || status=$?
+            "dev-dull:py${PYTHON_VERSION}" run wjson --output-dir /reports || status=$?
           test "$status" -eq 1
           python - <<'PYTHON'
           import os
           from pathlib import Path
           import xml.etree.ElementTree as ET
-          report = Path(os.environ["RUNNER_TEMP"]) / "failure-reports/TEST-wson.xml"
+          report = Path(os.environ["RUNNER_TEMP"]) / "failure-reports/TEST-wjson.xml"
           root = ET.parse(report).getroot()
           assert len(root.findall(".//failure")) == 1
           assert not root.findall(".//error")

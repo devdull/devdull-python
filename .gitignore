@@ -226,6 +226,6 @@ __marimo__/
 # Streamlit
 .streamlit/secrets.toml
 
-# Wuff generated reports and additional local virtual environments
+# Wruff generated reports and additional local virtual environments
 TEST-*.xml
 .venv*/

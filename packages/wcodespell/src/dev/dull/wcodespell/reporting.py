@@ -1,5 +1,7 @@
 """Wcodespell's concrete pytest/JUnit reporting activity."""
 
+from typing import Any
+
 from dev.dull.common.pytest import PytestActivityLabels
 from dev.dull.pytest import PytestJUnitReport
 
@@ -17,3 +19,23 @@ class WcodespellJUnitReport(PytestJUnitReport):
             tool_error_type="CodespellError",
             tool_error_case_name="codespell tooling",
         )
+
+    @classmethod
+    def format_diagnostic(cls, diagnostic: dict[str, Any]) -> str:
+        """Keep location at line level when Codespell's output is ambiguous."""
+        location = diagnostic["location"]
+        if location["column"] is None:
+            return f"{diagnostic['code']}: {diagnostic['message']} (line {location['row']})"
+        return super().format_diagnostic(diagnostic)
+
+    @classmethod
+    def format_failure(cls, diagnostic: dict[str, Any]) -> str:
+        """Show the native replacement and underline a uniquely identified word."""
+        lines = [cls.format_diagnostic(diagnostic)]
+        if source := diagnostic.get("source"):
+            location = diagnostic["location"]
+            lines.append(f"{location['row']:>4} | {source.expandtabs()}")
+            if column := location["column"]:
+                left = len(source[: column - 1].expandtabs())
+                lines.append(f"     | {' ' * left}{'^' * len(diagnostic['word'])}")
+        return "\n".join(lines)

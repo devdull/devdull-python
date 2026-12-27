@@ -19,26 +19,31 @@ pytestmark = pytest.mark.integration
 @pytest.mark.parametrize(
     "name",
     [
-        "wuff",
-        "wamllnt",
-        "wandit",
-        "wymarkdownlnt",
+        "wruff",
+        "wyamllint",
+        "wbandit",
+        "wpylint",
+        "wmypy",
+        "wpymarkdown",
         "wcodespell",
-        "wysentry",
-        "wterra",
-        "wson",
+        "wpysentry",
+        "wterraform",
+        "wcheckov",
+        "wjson",
     ],
 )
 def test_wrapper_displays_session_before_scan(tmp_path, monkeypatch, capsys, name):
     module = importlib.import_module(f"dev.dull.{name}.cli")
-    if name == "wterra":
+    if name == "wcheckov":
+        monkeypatch.setattr(module, "tool_version", lambda: "checkov test")
+    if name == "wterraform":
         monkeypatch.setattr(
             module, "tool_versions", lambda: "terraform test + tflint test"
         )
-    if name == "wuff":
-        monkeypatch.setattr("dev.dull.wuff.session.ruff_version", lambda: "ruff test")
+    if name == "wruff":
+        monkeypatch.setattr("dev.dull.wruff.session.ruff_version", lambda: "ruff test")
     observed = []
-    target = tmp_path / ("project" if name == "wysentry" else "example.txt")
+    target = tmp_path / ("project" if name == "wpysentry" else "example.txt")
 
     def scan(*args):
         observed.append(capsys.readouterr().out)
@@ -57,7 +62,7 @@ def test_wrapper_displays_session_before_scan(tmp_path, monkeypatch, capsys, nam
     assert "collected " not in observed[0]
     output = capsys.readouterr().out
     assert f"{target} PASSED [100%]" in output
-    assert f"collected 1 {'projects' if name == 'wysentry' else 'files'}" in output
+    assert f"collected 1 {'projects' if name == 'wpysentry' else 'files'}" in output
 
 
 @pytest.fixture
@@ -218,7 +223,8 @@ def test_parallel_tools_run_together_and_fail_fast_waits_for_running_tools(
     assert "finished sample-a" in completed.stdout
     assert "finished sample-b" in completed.stdout
     assert "sample-b PASSED" in completed.stdout
-    assert "1 tools not run (--fail-fast)" in completed.stdout
+    assert "sample-c SKIPPED (--fail-fast) [100%]" in completed.stdout
+    assert "1 passed, 1 skipped, 1 error" in completed.stdout
 
 
 def test_session_header_is_visible_before_controller_worker_finishes(
@@ -277,14 +283,14 @@ def test_actual_wrappers_write_their_separate_default_reports(
 ):
     (tmp_path / "example.py").write_text(source, encoding="utf-8")
     (tmp_path / "example.yaml").write_text("---\nvalue: 1\n", encoding="utf-8")
-    completed = run_dull(tmp_path, "run", "wuff", "wamllnt")
+    completed = run_dull(tmp_path, "run", "wruff", "wyamllint")
     assert completed.returncode == expected, completed.stderr
-    ruff = ET.parse(tmp_path / "TEST-ruff.xml").getroot()
-    yaml = ET.parse(tmp_path / "TEST-wamllnt.xml").getroot()
+    ruff = ET.parse(tmp_path / "TEST-wruff.xml").getroot()
+    yaml = ET.parse(tmp_path / "TEST-wyamllint.xml").getroot()
     assert ruff.get("tests") == yaml.get("tests") == "1"
     assert ruff.get("failures") == str(expected)
     assert yaml.get("failures") == "0"
-    assert "wamllnt PASSED" in completed.stdout
+    assert "wyamllint PASSED" in completed.stdout
     assert not (tmp_path / "TEST-dull.xml").exists()
 
 
@@ -320,16 +326,28 @@ def test_reports_can_be_written_outside_the_analysed_project(
     reports = tmp_path / "reports" / "nested"
     summary = reports / "summary.md"
     completed = run_dull(
-        project, "run", "wuff", "wson", "--output-dir", str(reports),
+        project, "run", "wruff", "wjson", "--output-dir", str(reports),
         "--summary-markdown", str(summary),
     )
     assert completed.returncode == expected, completed.stderr
-    ruff = ET.parse(reports / "TEST-ruff.xml").getroot()
-    json_report = ET.parse(reports / "TEST-wson.xml").getroot()
+    ruff = ET.parse(reports / "TEST-wruff.xml").getroot()
+    json_report = ET.parse(reports / "TEST-wjson.xml").getroot()
     assert ruff.get("tests") == json_report.get("tests") == "1"
     assert ruff.get("failures") == str(expected)
     assert json_report.get("failures") == "0"
-    assert completed.stdout.count("Files covered: 1/2 [50.0%]") == 2
+    assert completed.stdout.startswith(" Dull session starts ".center(80, "="))
+    session_output, separator, summary_output = completed.stdout.partition(
+        " short test summary info [dull] ".center(80, "=") + "\n"
+    )
+    assert separator
+    assert "collected 2 tools" in session_output
+    assert "dull [run wruff]:" in session_output
+    assert f"{project / 'example.py'} " in session_output
+    summary_lines = summary_output.splitlines()
+    for line, tool, progress in zip(summary_lines[:2], ("wruff", "wjson"), (50, 100), strict=True):
+        assert line.startswith(f"{tool} ")
+        assert line.endswith(f"[{progress:3d}%] | Files covered: 1/2 [50.0%]")
+    assert f"(2 tools, exit {expected})" in summary_lines[-1]
     assert summary.read_text(encoding="utf-8").count("1/2 [50.0%]") == 2
     assert not list(project.glob("TEST-*.xml"))
     assert (project / "example.py").read_text(encoding="utf-8") == source
@@ -338,7 +356,7 @@ def test_reports_can_be_written_outside_the_analysed_project(
 def test_existing_file_as_report_directory_fails_before_scanning(tmp_path):
     output = tmp_path / "reports"
     output.write_text("retain me", encoding="utf-8")
-    completed = run_dull(tmp_path, "run", "wson", "--output-dir", str(output))
+    completed = run_dull(tmp_path, "run", "wjson", "--output-dir", str(output))
     assert completed.returncode == 2
     assert "dull:" in completed.stderr
     assert output.read_text(encoding="utf-8") == "retain me"

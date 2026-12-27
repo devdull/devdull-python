@@ -7,6 +7,6 @@ tool = Tool(
     description="Spelling checks with codespell",
     entry_point="dev.dull.wcodespell.cli:main",
     required_distributions=("codespell",),
-    required_executables=("codespell",),
     report_filename="TEST-wcodespell.xml",
+    supports_version=True,
 )

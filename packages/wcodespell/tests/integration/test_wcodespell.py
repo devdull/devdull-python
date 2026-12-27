@@ -1,3 +1,4 @@
+import json
 import shutil
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -23,6 +24,8 @@ def test_reports_each_scanned_file(tmp_path, samples, capsys):
     assert main(["-o", str(report), str(samples)]) == 1
     output = capsys.readouterr().out
     assert "Wcodespell session starts" in output
+    assert "codespell [json]" in output
+    assert "discovered testpaths:" in output
     assert "collected 3 files" in output
     assert f"{samples / 'valid.txt'} PASSED" in output
     assert f"{samples / 'typo.txt'} FAILED" in output
@@ -35,6 +38,29 @@ def test_reports_each_scanned_file(tmp_path, samples, capsys):
     assert cases["typo.txt"].find("failure").get("type") == "CodespellViolation"
     assert "teh" in cases["typo.txt"].find("failure").get("message")
     assert "recieve" in cases["multiple.txt"].find("failure").get("message")
+
+
+def test_reports_native_encoding_warning_and_leaves_ambiguous_column_unset(
+    tmp_path, capsys
+):
+    source = tmp_path / "source.txt"
+    source.write_bytes("caf\u00e9 teh teh\nThis is teh sample.\n".encode("latin-1"))
+    report = tmp_path / "TEST-wcodespell.xml"
+
+    assert main(["-o", str(report), str(source), str(tmp_path)]) == 1
+
+    output = capsys.readouterr().out
+    assert "collected 1 files" in output
+    assert "This is teh sample.\n     |         ^^^" in output
+    assert "(line 1)" in output
+    case = ET.parse(report).find(".//testcase")
+    assert "Trying next encoding" in case.find("system-out").text
+    diagnostics = json.loads(case.find("failure").text)
+    assert [item["location"] for item in diagnostics] == [
+        {"row": 1, "column": None},
+        {"row": 1, "column": None},
+        {"row": 2, "column": 9},
+    ]
 
 
 @pytest.mark.parametrize(
@@ -63,6 +89,9 @@ def test_config_controls_words_and_file_discovery(tmp_path, samples, suffix, con
 def test_hidden_binary_and_overlapping_paths_are_not_misreported(tmp_path, samples):
     (samples / ".hidden.txt").write_text("teh\n")
     (samples / "binary.dat").write_bytes(b"teh\0binary")
+    generated = samples / "build"
+    generated.mkdir()
+    (generated / "copy.txt").write_text("teh\n")
     report = tmp_path / "TEST-wcodespell.xml"
     assert main(["-o", str(report), str(samples), str(samples / "valid.txt")]) == 1
     root = ET.parse(report).getroot()
@@ -97,7 +126,9 @@ def test_explicit_report_as_output_is_never_overwritten(tmp_path, capsys):
     assert "report destination is a scanned source file" in capsys.readouterr().err
 
 
-def test_report_destination_check_failure_does_not_overwrite(tmp_path, monkeypatch, capsys):
+def test_report_destination_check_failure_does_not_overwrite(
+    tmp_path, monkeypatch, capsys
+):
     source = tmp_path / "TEST-source.xml"
     source.write_text("original source\n")
 
@@ -154,4 +185,11 @@ def test_missing_config_is_reported_as_tool_error(tmp_path, samples, capsys):
 
 def test_version_combines_wrapper_and_codespell(capsys):
     assert main(["--version"]) == 0
-    assert " + codespell " in capsys.readouterr().out
+    output = json.loads(capsys.readouterr().out)
+    assert output["name"] == "wcodespell"
+    assert output["version"]
+    assert output["backends"]["codespell"]
+
+
+def test_required_tools_are_available(check_tool_requirements):
+    check_tool_requirements("wcodespell")

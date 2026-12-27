@@ -7,13 +7,12 @@ import argparse
 import subprocess
 import sys
 import time
-from importlib.metadata import PackageNotFoundError
 from pathlib import Path
 
+from dev.dull.common.versions import print_package_version
 from dev.dull.pytest import (
-    FileScanResult,
-    format_versions,
-    print_pytest_collection,
+    CommandScanResult,
+    print_command_collection,
     print_pytest_start,
     print_pytest_summary,
     write_report_safely,
@@ -36,22 +35,15 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--version", action="store_true", help="Show both versions.")
     args = parser.parse_args(argv)
     if args.version:
-        try:
-            tool_version = codespell_version()
-        except PackageNotFoundError as exc:
-            print(
-                f"wcodespell: unable to determine codespell version: {exc}",
-                file=sys.stderr,
-            )
-            return 2
-        print(format_versions("wcodespell", __version__, "codespell", tool_version))
-        return 0
+        return print_package_version(
+            "wcodespell", __version__, "codespell", codespell_version
+        )
     return _run(args)
 
 
 def _run(args: argparse.Namespace) -> int:
     started = time.perf_counter()
-    result = FileScanResult()
+    result = CommandScanResult()
     output = Path(args.output)
     error = None
     try:
@@ -93,7 +85,7 @@ def _run(args: argparse.Namespace) -> int:
     except (OSError, ValueError) as exc:
         print(f"wcodespell: cannot write report {output}: {exc}", file=sys.stderr)
         return 2
-    print_pytest_collection(result)
+    print_command_collection(result, "codespell")
     if error:
         print(f"wcodespell: {error}", file=sys.stderr)
     print_pytest_summary(

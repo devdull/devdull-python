@@ -14,7 +14,7 @@ steps:
     displayName: Install uv
   - script: uv sync --all-packages --all-groups
     displayName: Sync workspace
-  - script: uv run wuff .
+  - script: uv run wruff .
     displayName: Inspect code read-only
   - task: PublishTestResults@2
     condition: succeededOrFailed()

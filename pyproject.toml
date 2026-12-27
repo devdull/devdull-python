@@ -1,53 +1,64 @@
 [tool.uv.workspace]
 members = [
-    "packages/wson",
+    "packages/wjson",
     "packages/dull",
-    "packages/wterra",
+    "packages/wterraform",
+    "packages/wcheckov",
     "packages/common",
     "packages/pytest",
-    "packages/wamllnt",
-    "packages/wandit",
-    "packages/wuff",
+    "packages/wyamllint",
+    "packages/wbandit",
+    "packages/wpylint",
+    "packages/wmypy",
+    "packages/wruff",
     "packages/wcodespell",
-    "packages/wymarkdownlnt",
-    "packages/wysentry",
+    "packages/wpymarkdown",
+    "packages/wpysentry",
 ]
 
 [tool.uv.sources]
-"dev.dull.wson" = { workspace = true }
-"dev.dull.wterra" = { workspace = true }
+"dev.dull.wjson" = { workspace = true }
+"dev.dull.wterraform" = { workspace = true }
+"dev.dull.wcheckov" = { workspace = true }
 "dev.dull" = { workspace = true }
 "dev.dull.common" = { workspace = true }
 "dev.dull.pytest" = { workspace = true }
-"dev.dull.wamllnt" = { workspace = true }
-"dev.dull.wandit" = { workspace = true }
-"dev.dull.wuff" = { workspace = true }
+"dev.dull.wyamllint" = { workspace = true }
+"dev.dull.wbandit" = { workspace = true }
+"dev.dull.wpylint" = { workspace = true }
+"dev.dull.wmypy" = { workspace = true }
+"dev.dull.wruff" = { workspace = true }
 "dev.dull.wcodespell" = { workspace = true }
-"dev.dull.wymarkdownlnt" = { workspace = true }
-"dev.dull.wysentry" = { workspace = true }
+"dev.dull.wpymarkdown" = { workspace = true }
+"dev.dull.wpysentry" = { workspace = true }
 
 [dependency-groups]
 dev = [
-    "mypy==2.4.1",
-    "pylint==4.1.4",
+    "mypy==2.5.0",
+    "pylint==4.2.1",
     "pytest==9.2.0",
     "pytest-cov==7.1.0",
     "pytest-subprocess==1.6.0",
-    "ruff==0.15.1",
+    "ruff==0.17.8",
+    "pymarkdownlnt==0.9.43",
+    "pysentry-rs==0.5.1",
+    "checkov==3.1.47"
 ]
-
 [tool.pytest.ini_options]
 testpaths = [
-    "packages/wson/tests",
-    "packages/wterra/tests",
+    "packages/wjson/tests",
+    "packages/wterraform/tests",
+    "packages/wcheckov/tests",
     "packages/dull/tests",
     "packages/pytest/tests",
-    "packages/wamllnt/tests",
-    "packages/wandit/tests",
-    "packages/wuff/tests",
+    "packages/wyamllint/tests",
+    "packages/wbandit/tests",
+    "packages/wpylint/tests",
+    "packages/wmypy/tests",
+    "packages/wruff/tests",
     "packages/wcodespell/tests",
-    "packages/wymarkdownlnt/tests",
-    "packages/wysentry/tests",
+    "packages/wpymarkdown/tests",
+    "packages/wpysentry/tests",
 ]
 markers = [
     "unit: tests library behaviour without real external processes",
@@ -56,49 +67,76 @@ markers = [
 addopts = [
     "--strict-markers",
     "--junitxml=TEST-pytest.xml",
-    "--cov=dev.dull.wson",
-    "--cov=dev.dull.wterra",
+    "--cov=dev.dull.wjson",
+    "--cov=dev.dull.wterraform",
+    "--cov=dev.dull.wcheckov",
     "--cov=dev.dull.orchestrator",
-    "--cov=dev.dull.wuff",
-    "--cov=dev.dull.wamllnt",
-    "--cov=dev.dull.wandit",
+    "--cov=dev.dull.wruff",
+    "--cov=dev.dull.wyamllint",
+    "--cov=dev.dull.wbandit",
+    "--cov=dev.dull.wpylint",
+    "--cov=dev.dull.wmypy",
     "--cov=dev.dull.wcodespell",
-    "--cov=dev.dull.wymarkdownlnt",
-    "--cov=dev.dull.wysentry",
+    "--cov=dev.dull.wpymarkdown",
+    "--cov=dev.dull.wpysentry",
     "--cov-report=term-missing",
     "--cov-report=xml:coverage.xml",
 ]
 
 [tool.mypy]
 files = [
-    "packages/wson/src/dev/dull",
-    "packages/wterra/src/dev/dull",
+    "packages/wjson/src/dev/dull",
+    "packages/wterraform/src/dev/dull",
+    "packages/wcheckov/src/dev/dull",
     "packages/dull/src/dev/dull",
-    "packages/wuff/src/dev/dull",
+    "packages/wruff/src/dev/dull",
     "packages/common/src/dev/dull",
     "packages/pytest/src/dev/dull",
-    "packages/wamllnt/src/dev/dull",
-    "packages/wandit/src/dev/dull",
+    "packages/wyamllint/src/dev/dull",
+    "packages/wbandit/src/dev/dull",
+    "packages/wpylint/src/dev/dull",
+    "packages/wmypy/src/dev/dull",
     "packages/wcodespell/src/dev/dull",
-    "packages/wymarkdownlnt/src/dev/dull",
-    "packages/wysentry/src/dev/dull",
+    "packages/wpymarkdown/src/dev/dull",
+    "packages/wpysentry/src/dev/dull",
 ]
-mypy_path = "$MYPY_CONFIG_FILE_DIR/packages/wson/src,$MYPY_CONFIG_FILE_DIR/packages/wterra/src,$MYPY_CONFIG_FILE_DIR/packages/dull/src,$MYPY_CONFIG_FILE_DIR/packages/wuff/src,$MYPY_CONFIG_FILE_DIR/packages/common/src,$MYPY_CONFIG_FILE_DIR/packages/pytest/src,$MYPY_CONFIG_FILE_DIR/packages/wamllnt/src,$MYPY_CONFIG_FILE_DIR/packages/wandit/src,$MYPY_CONFIG_FILE_DIR/packages/wcodespell/src,$MYPY_CONFIG_FILE_DIR/packages/wymarkdownlnt/src,$MYPY_CONFIG_FILE_DIR/packages/wysentry/src"
+mypy_path = "$MYPY_CONFIG_FILE_DIR/packages/wjson/src,$MYPY_CONFIG_FILE_DIR/packages/wterraform/src,$MYPY_CONFIG_FILE_DIR/packages/wcheckov/src,$MYPY_CONFIG_FILE_DIR/packages/dull/src,$MYPY_CONFIG_FILE_DIR/packages/wruff/src,$MYPY_CONFIG_FILE_DIR/packages/common/src,$MYPY_CONFIG_FILE_DIR/packages/pytest/src,$MYPY_CONFIG_FILE_DIR/packages/wyamllint/src,$MYPY_CONFIG_FILE_DIR/packages/wbandit/src,$MYPY_CONFIG_FILE_DIR/packages/wpylint/src,$MYPY_CONFIG_FILE_DIR/packages/wmypy/src,$MYPY_CONFIG_FILE_DIR/packages/wcodespell/src,$MYPY_CONFIG_FILE_DIR/packages/wpymarkdown/src,$MYPY_CONFIG_FILE_DIR/packages/wpysentry/src"
 explicit_package_bases = true
 strict = true
 
 [tool.pylint.main]
 recursive = true
 source-roots = [
-    "packages/wson/src",
-    "packages/wterra/src",
+    "packages/wjson/src",
+    "packages/wterraform/src",
+    "packages/wcheckov/src",
     "packages/dull/src",
-    "packages/wuff/src",
+    "packages/wruff/src",
     "packages/common/src",
     "packages/pytest/src",
-    "packages/wamllnt/src",
-    "packages/wandit/src",
+    "packages/wyamllint/src",
+    "packages/wbandit/src",
+    "packages/wpylint/src",
+    "packages/wmypy/src",
     "packages/wcodespell/src",
-    "packages/wymarkdownlnt/src",
-    "packages/wysentry/src",
+    "packages/wpymarkdown/src",
+    "packages/wpysentry/src",
 ]
+
+[tool.bandit]
+# The Wruff syntax-error fixture is validated by Wruff's integration tests.
+exclude_dirs = [
+    "packages/wruff/tests/failures/invalid_syntax.py",
+    'packages\wruff\tests\failures\invalid_syntax.py',
+]
+
+[tool.codespell]
+ignore-words-list = "astroid"
+skip = 'dull-output.txt,*/dull-output.txt,*\dull-output.txt'
+
+[tool.dull.discovery]
+# Extra dot-prefixed folder names to scan alongside the common defaults.
+include-folders = []
+
+[tool.pysentry.ignore]
+packages = ["orjson","soupsieve"]

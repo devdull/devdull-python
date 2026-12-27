@@ -15,7 +15,7 @@ It provides:
 - `Tool` and `TOOL_ENTRY_POINT_GROUP`, the optional controller's registration contract.
 
 The [reporting package](../pytest/README.md) uses these contracts;
-[Wuff](../wuff/README.md) supplies the concrete Ruff-specific labels.
+[Wruff](../wruff/README.md) supplies the concrete Ruff-specific labels.
 
 ## Use
 

@@ -9,7 +9,7 @@ description = "Discover and run installed /dev/dull tools with their defaults"
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.11,<3.15"
-dependencies = ["dev.dull.common"]
+dependencies = ["dev.dull.common", "packaging>=24.2"]
 
 [project.scripts]
 dull = "dev.dull.orchestrator.cli:main"

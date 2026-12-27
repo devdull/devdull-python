@@ -1,5 +1,5 @@
-# Copy to .github/workflows/wuff.yml in this source repository.
-name: Wuff
+# Copy to .github/workflows/wruff.yml in this source repository.
+name: Wruff
 
 on: [push, pull_request]
 
@@ -18,11 +18,11 @@ jobs:
           activate-environment: true
       - run: uv sync --all-packages --all-groups
       - name: Inspect code read-only
-        run: uv run wuff .
+        run: uv run wruff .
       - name: Upload JUnit report
         uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: wuff-results
-          path: TEST-ruff.xml
+          name: wruff-results
+          path: TEST-wruff.xml
           if-no-files-found: error

@@ -38,7 +38,7 @@ Short failure summaries name the backend, for example
 
 A concrete tool subclasses `PytestJUnitReport`, supplies its command and scanner
 identity, and implements `activity_labels()` with `PytestActivityLabels`.
-[Wuff's implementation](../wuff/src/dev/dull/wuff/reporting.py) is an example.
+[Wruff's implementation](../wruff/src/dev/dull/wruff/reporting.py) is an example.
 The shared methods are:
 
 - `write_report(output, result, error=None)`: write per-file JUnit results.
@@ -55,6 +55,9 @@ the observed count and each file's outcome. Dependency audits may use
 On incomplete scans, files without diagnostics are skipped and a separate
 error testcase records the tooling failure. XML text is sanitised while raw
 diagnostics are retained as JSON in each failure.
+
+Use the [default analysis tool validation template](../../ANALYSIS_TOOL_VALIDATION.md)
+to verify the reporting contract against an installed wrapper.
 
 ## Develop
 

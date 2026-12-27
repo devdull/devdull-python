@@ -3,27 +3,74 @@
 import argparse
 import json
 import os
+import platform
+import shlex
 import subprocess
 import sys
 import tempfile
 import threading
 import time
 from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
+from contextlib import redirect_stdout
 from pathlib import Path
-from typing import IO
+from typing import IO, Any, TypedDict
 
+from dev.dull.common.discovery import (
+    PlatformScan,
+    add_platform_argument,
+    resolve_platform_scan,
+)
+from dev.dull.common.tools import Tool
 from dev.dull.orchestrator import __version__
 from dev.dull.orchestrator.coverage import ProjectCoverage
 from dev.dull.orchestrator.discovery import Capability, discover
+from dev.dull.orchestrator.outdated import show_outdated
 
 WORKER_MODULE = "dev.dull.orchestrator.worker"
+VERSION_TIMEOUT_SECONDS = 15
 _OUTPUT_LOCK = threading.Lock()
+
+
+class _ToolVersion(TypedDict):
+    name: str
+    version: str
+    backends: dict[str, str | None]
+
+
+class _ShowVersions(argparse.Action):  # pylint: disable=too-few-public-methods
+    """Print versions before argparse requires a subcommand."""
+
+    def __call__(
+        self,
+        parser: argparse.ArgumentParser,
+        namespace: argparse.Namespace,
+        values: object,
+        option_string: str | None = None,
+    ) -> None:
+        with redirect_stdout(sys.stderr):
+            capabilities = discover()
+        print(
+            json.dumps(
+                {
+                    "name": "dull",
+                    "version": __version__,
+                    "tools": [_tool_version(capability) for capability in capabilities],
+                },
+                indent=2,
+            )
+        )
+        parser.exit()
 
 
 def main(argv: list[str] | None = None) -> int:
     """Expose optional orchestration without changing standalone tool commands."""
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
-    parser.add_argument("--version", action="version", version=f"dull {__version__}")
+    parser.add_argument(
+        "--version",
+        action=_ShowVersions,
+        nargs=0,
+        help="Show controller, installed wrapper, and backend versions as JSON.",
+    )
     commands = parser.add_subparsers(dest="command", required=True)
     listing = commands.add_parser(
         "list",
@@ -39,6 +86,15 @@ def main(argv: list[str] | None = None) -> int:
     )
     output.add_argument(
         "--json", action="store_true", help="Output capability details as JSON."
+    )
+    outdated = commands.add_parser(
+        "outdated", help="Check for allowed backend updates.", allow_abbrev=False
+    )
+    outdated.add_argument(
+        "tools", nargs="*", help="Tool names; default: all installed."
+    )
+    outdated.add_argument(
+        "--json", action="store_true", help="Output backend versions as JSON."
     )
     run = commands.add_parser(
         "run", help="Run available registrations with defaults.", allow_abbrev=False
@@ -71,8 +127,13 @@ def main(argv: list[str] | None = None) -> int:
         metavar="PATH",
         help="Write the controller summary to a Markdown file.",
     )
+    add_platform_argument(run)
     args = parser.parse_args(argv)
-    capabilities = discover()
+    if args.command == "outdated" and args.json:
+        with redirect_stdout(sys.stderr):
+            capabilities = discover()
+    else:
+        capabilities = discover()
     if args.command == "list":
         if args.json:
             _print_json(capabilities)
@@ -81,14 +142,31 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     try:
         selected = _select(capabilities, args.tools)
+        if args.command == "outdated":
+            return show_outdated(
+                selected,
+                lambda capability: _tool_version(capability)["backends"],
+                as_json=args.json,
+            )
+        scope = (
+            resolve_platform_scan(args.platform)
+            if any(
+                capability.tool
+                and not capability.problem
+                and capability.tool.accepts_platform_scope
+                for capability in selected
+            )
+            else None
+        )
         if args.summary_markdown and args.summary_markdown.suffix.lower() != ".md":
             raise ValueError("Markdown summary destination must end in .md.")
         output_dir = _prepare_reports(selected, args.output_dir)
         coverage = ProjectCoverage.create(selected, output_dir, args.summary_markdown)
     except (OSError, ValueError) as exc:
+        print(" ERRORS ".center(80, "="), file=sys.stderr)
         print(f"dull: {exc}", file=sys.stderr)
         return 2
-    return _run(selected, args.fail_fast, args.jobs, coverage, args.summary_markdown)
+    return _run(selected, args, coverage, scope)
 
 
 def _prepare_reports(
@@ -233,8 +311,74 @@ def _select(capabilities: list[Capability], names: list[str]) -> list[Capability
     )
 
 
+def _worker_command(tool: Tool, *arguments: str) -> list[str]:
+    return [
+        sys.executable,
+        "-m",
+        WORKER_MODULE,
+        tool.entry_point,
+        tool.name,
+        *arguments,
+    ]
+
+
+def _tool_version(capability: Capability) -> _ToolVersion:
+    version = capability.version
+    backends: dict[str, str | None] = {}
+    problem = capability.problem
+    if capability.tool is not None and capability.tool.supports_version:
+        try:
+            result = subprocess.run(
+                _worker_command(capability.tool, "--version"),
+                capture_output=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=VERSION_TIMEOUT_SECONDS,
+                check=False,
+            )
+            details = _version_details(result.stdout, capability.name)
+            if details is not None:
+                version = details["version"]
+                backends = details["backends"]
+            if result.returncode:
+                problem = (
+                    problem or f"version query exited with code {result.returncode}"
+                )
+            elif not (result.stdout.strip() or result.stderr.strip()):
+                problem = problem or "version query produced no output"
+        except subprocess.TimeoutExpired:
+            problem = problem or "version query timed out"
+        except OSError as exc:
+            problem = problem or str(exc)
+    if problem:
+        print(f"dull: {capability.name}: {problem}", file=sys.stderr)
+    return {
+        "name": capability.name,
+        "version": version,
+        "backends": backends,
+    }
+
+
+def _version_details(output: str, name: str) -> dict[str, Any] | None:
+    """Recognize the shared JSON format while allowing legacy version commands."""
+    try:
+        details = json.loads(output)
+    except ValueError:
+        return None
+    if not isinstance(details, dict) or details.get("name") != name:
+        return None
+    backends = details.get("backends")
+    if not isinstance(details.get("version"), str) or not isinstance(backends, dict):
+        return None
+    if any(
+        value is not None and not isinstance(value, str) for value in backends.values()
+    ):
+        return None
+    return details
+
+
 def _invoke(
-    capability: Capability, output_dir: Path | None = None
+    capability: Capability, output_dir: Path | None, scope: PlatformScan | None
 ) -> tuple[int, str, str, str]:
     if capability.problem or capability.tool is None:
         return 2, "UNAVAILABLE", "", f"dull: {capability.name}: {capability.problem}\n"
@@ -247,6 +391,15 @@ def _invoke(
                 capability.tool.report_option,
                 str(output_dir / capability.tool.report_filename),
             ]
+        environment = os.environ.copy()
+        if scope is not None and capability.tool.accepts_platform_scope:
+            environment.update(scope.worker_environment())
+        command = _worker_command(capability.tool, *arguments)
+        displayed = (
+            subprocess.list2cmdline(command) if os.name == "nt" else shlex.join(command)
+        )
+        with _OUTPUT_LOCK:
+            print(f"dull [run {capability.name}]: {displayed}", flush=True)
         with (
             tempfile.TemporaryFile(
                 mode="w+t", encoding="utf-8", errors="replace"
@@ -256,15 +409,9 @@ def _invoke(
             ) as err,
         ):
             with subprocess.Popen(
-                [
-                    sys.executable,
-                    "-m",
-                    WORKER_MODULE,
-                    capability.tool.entry_point,
-                    capability.name,
-                    *arguments,
-                ],
+                command,
                 cwd=Path.cwd(),
+                env=environment,
                 stdout=subprocess.PIPE,
                 stderr=err,
                 text=True,
@@ -310,10 +457,12 @@ def _read_output(name: str, stream: IO[str], output: IO[str]) -> None:
 
 def _show_output(name: str, status: str, stdout: str, stderr: str) -> None:
     with _OUTPUT_LOCK:
-        print(f"\n=== /dev/dull: {name} ({status}) ===", flush=True)
         if stdout:
+            print("\n" + f" {name} output ".center(80, "="))
             print(stdout, end="" if stdout.endswith("\n") else "\n", flush=True)
         if stderr:
+            section = "ERRORS" if status in ("ERROR", "UNAVAILABLE") else "stderr"
+            print("\n" + f" {section} [{name}] ".center(80, "="), file=sys.stderr)
             print(
                 stderr,
                 end="" if stderr.endswith("\n") else "\n",
@@ -322,29 +471,52 @@ def _show_output(name: str, status: str, stdout: str, stderr: str) -> None:
             )
 
 
-def _run(
+def _print_run_start(
     capabilities: list[Capability],
-    fail_fast: bool,
     jobs: int,
     coverage: ProjectCoverage,
-    summary_markdown: Path | None = None,
+    scope: PlatformScan | None,
+) -> None:
+    print(" Dull session starts ".center(80, "="))
+    print(
+        f"platform {sys.platform} -- Python {platform.python_version()}, "
+        f"dull-{__version__} -- {sys.executable}"
+    )
+    print(f"rootdir: {coverage.root}")
+    print("configfile: resolved by each wrapper")
+    print(f"tools: {', '.join(f'{tool.name}-{tool.version}' for tool in capabilities)}")
+    print(f"jobs: {jobs}")
+    if scope is not None:
+        print(f"scan platform: {scope.platform} ({', '.join(sorted(scope.folders))})")
+    print(f"report: per-tool JUnit XML -- {coverage.output_dir or coverage.root}")
+    count = len(capabilities)
+    print(f"collected {count} {'tool' if count == 1 else 'tools'}\n", flush=True)
+
+
+def _run(
+    capabilities: list[Capability],
+    args: argparse.Namespace,
+    coverage: ProjectCoverage,
+    scope: PlatformScan | None,
 ) -> int:
+    session_started = time.perf_counter()
+    jobs = min(args.jobs, len(capabilities))
+    _print_run_start(capabilities, jobs, coverage, scope)
     results: dict[int, tuple[int, str, float]] = {}
     pending: dict[Future[tuple[int, str, str, str]], tuple[int, float]] = {}
     remaining = iter(range(len(capabilities)))
     stop = False
-    with ThreadPoolExecutor(max_workers=min(jobs, len(capabilities))) as executor:
+    with ThreadPoolExecutor(max_workers=jobs) as executor:
         while True:
             while not stop and len(pending) < jobs:
                 index = next(remaining, None)
                 if index is None:
                     break
-                capability = capabilities[index]
-                with _OUTPUT_LOCK:
-                    print(
-                        f"\n=== /dev/dull: starting {capability.name} ===", flush=True
+                pending[
+                    executor.submit(
+                        _invoke, capabilities[index], coverage.output_dir, scope
                     )
-                pending[executor.submit(_invoke, capability, coverage.output_dir)] = (
+                ] = (
                     index,
                     time.perf_counter(),
                 )
@@ -356,9 +528,15 @@ def _run(
                 coverage.record(index)
                 results[index] = (result[0], result[1], time.perf_counter() - started)
                 _show_output(capabilities[index].name, *result[1:])
-                if fail_fast and result[0] not in (0, 1):
+                if args.fail_fast and result[0] not in (0, 1):
                     stop = True
-    return _finish_run(capabilities, results, summary_markdown, coverage)
+    return _finish_run(
+        capabilities,
+        results,
+        args.summary_markdown,
+        coverage,
+        time.perf_counter() - session_started,
+    )
 
 
 def _finish_run(
@@ -366,20 +544,43 @@ def _finish_run(
     results: dict[int, tuple[int, str, float]],
     summary_markdown: Path | None,
     coverage: ProjectCoverage | None,
+    elapsed: float,
 ) -> int:
-    status = _summarize(capabilities, results, coverage)
+    passed = sum(code == 0 for code, _, _ in results.values())
+    failed = sum(code == 1 for code, _, _ in results.values())
+    errors = len(results) - passed - failed
+    skipped = len(capabilities) - len(results)
+    status = 1 if failed else 2 if errors else 0
+    _summarize(capabilities, results, coverage)
     if summary_markdown is not None:
         try:
             _write_markdown_summary(
                 summary_markdown, capabilities, results, status, coverage
             )
         except OSError as exc:
+            print(" ERRORS ".center(80, "="), file=sys.stderr)
             print(
                 f"dull: cannot write Markdown summary {summary_markdown}: {exc}",
                 file=sys.stderr,
             )
-            return 2
-        print(f"Markdown summary: {summary_markdown.resolve()}")
+            status = status or 2
+        else:
+            print(f"Markdown summary: {summary_markdown.resolve()}")
+    totals = ", ".join(
+        f"{count} {label}"
+        for label, count in (
+            ("failed", failed),
+            ("passed", passed),
+            ("skipped", skipped),
+            ("error" if errors == 1 else "errors", errors),
+        )
+        if count
+    )
+    print(
+        f" {totals} in {elapsed:.2f}s ({len(capabilities)} tools, exit {status}) ".center(
+            80, "="
+        )
+    )
     return status
 
 
@@ -387,19 +588,17 @@ def _summarize(
     capabilities: list[Capability],
     results: dict[int, tuple[int, str, float]],
     coverage: ProjectCoverage | None,
-) -> int:
-    print("\n/dev/dull summary")
+) -> None:
+    print("\n" + " short test summary info [dull] ".center(80, "="))
     for index, capability in enumerate(capabilities):
+        progress = f"[{(index + 1) * 100 // len(capabilities):3d}%]"
         if index in results:
             code, status, elapsed = results[index]
-            print(f"{capability.name} {status} (exit {code}, {elapsed:.1f} s)")
-            if coverage is not None:
-                print(f"  Files covered: {coverage.labels.get(index, 'N/A')}")
-    if len(results) < len(capabilities):
-        print(f"{len(capabilities) - len(results)} tools not run (--fail-fast)")
-    return max(
-        (0 if code == 0 else 1 if code == 1 else 2) for code, _, _ in results.values()
-    )
+            outcome = f"{status} (exit {code}, {elapsed:.1f} s)"
+        else:
+            outcome = "SKIPPED (--fail-fast)"
+        covered = coverage.labels.get(index, "N/A") if coverage else "N/A"
+        print(f"{capability.name} {outcome} {progress} | Files covered: {covered}")
 
 
 def _write_markdown_summary(

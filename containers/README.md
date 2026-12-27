@@ -1,7 +1,7 @@
 # /dev/dull · Containers
 
-The suite image includes all eight wrappers, their Python backends, Terraform
-and TFLint. Python 3.11, 3.12, 3.13 and 3.14 each have a separate image.
+The suite image includes all ten wrappers and their backends, including Terraform,
+TFLint and Checkov. Python 3.11, 3.12, 3.13 and 3.14 each have a separate image.
 The default command is `dull run --output-dir /reports`, scanning `/workspace`
 with the usual tool defaults and producing separate JUnit XML reports.
 
@@ -39,16 +39,16 @@ The image runs as a non-root user; `--user` on Linux/macOS gives report files
 your local ownership. The project mount is read-only and reports go into the
 writable `/reports` mount. Use an absolute host path for either mount if needed.
 
-Reports include `TEST-ruff.xml`, `TEST-wson.xml`, `TEST-wterra.xml`,
-`TEST-wamllnt.xml`, `TEST-wandit.xml`, `TEST-wymarkdownlnt.xml`,
-`TEST-wcodespell.xml` and `TEST-wysentry.xml`. Existing report files with those
+Reports include `TEST-wruff.xml`, `TEST-wjson.xml`, `TEST-wterraform.xml`,
+`TEST-wyamllint.xml`, `TEST-wbandit.xml`, `TEST-wpymarkdown.xml`,
+`TEST-wcodespell.xml`, `TEST-wpysentry.xml`, `TEST-wcheckov.xml`, `TEST-wpylint.xml` and `TEST-wmypy.xml`. Existing report files with those
 names are replaced on subsequent runs. The container exits **0** for success,
 **1** for findings and **2** for unavailable tools or execution errors.
 
 To select checkers, append a replacement command to the same `docker run`:
 
 ```text
-dev-dull:py3.11 run wuff wson wterra --output-dir /reports --jobs 1
+dev-dull:py3.11 run wruff wjson wterraform --output-dir /reports --jobs 1
 ```
 
 To inspect capabilities without scanning:
@@ -61,13 +61,13 @@ For standalone options, replace the entry point and supply the wrapper's report
 path explicitly. For example, from the project directory:
 
 ```sh
-docker run --rm --user "$(id -u):$(id -g)" --entrypoint wuff \
+docker run --rm --user "$(id -u):$(id -g)" --entrypoint wruff \
   --mount "type=bind,src=$(pwd),dst=/workspace,readonly" \
   --mount "type=bind,src=$(cd ../dull-reports && pwd),dst=/reports" \
-  dev-dull:py3.11 . --ignore F841 -o /reports/TEST-ruff.xml
+  dev-dull:py3.11 . --ignore F841 -o /reports/TEST-wruff.xml
 ```
 
-Configuration files in the mounted project are discovered normally. Wysentry
+Configuration files in the mounted project are discovered normally. Wpysentry
 requires a supported Python dependency project and network access to its audit
 sources; a missing project or an incomplete audit is reported as a tooling error.
 TFLint's bundled Terraform rules are included. Project-specific provider plugins
@@ -82,8 +82,8 @@ Bundled third-party tools retain their own licences.
 The [CI workflow](../.github/workflows/ci.yml) builds and smoke-tests an image for
 each Python version after the test matrix passes. It checks a read-only project
 mount, host-written JUnit reports and a failing scan's exit status. These smoke
-scans cover seven checkers without requiring a live dependency audit service;
-all eight checkers' declared dependencies are checked during the image build.
+scans cover nine checkers without requiring a live dependency audit service.
+All ten checkers' declared dependencies are checked during the image build.
 
 Every successful build uploads a Linux AMD64 Docker archive alongside the wheel
 artifacts. For example:

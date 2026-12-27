@@ -7,6 +7,7 @@ FROM python:${PYTHON_VERSION}-slim-bookworm AS build
 ARG TARGETARCH
 ARG TERRAFORM_VERSION=1.17.2
 ARG TFLINT_VERSION=0.66.0
+ARG CHECKOV_VERSION=3.4.18
 ENV UV_PROJECT_ENVIRONMENT=/opt/venv \
     UV_LINK_MODE=copy \
     UV_PYTHON_DOWNLOADS=never \
@@ -28,6 +29,9 @@ RUN case "$TARGETARCH" in amd64|arm64) ;; *) exit 1 ;; esac \
     && grep " tflint_linux_${TARGETARCH}.zip$" checksums.txt | sed 's/tflint_linux_.*\.zip$/tflint.zip/' | sha256sum --check --strict \
     && unzip tflint.zip tflint -d /usr/local/bin \
     && curl -fsSL -o /usr/share/licenses/tflint/LICENSE "https://raw.githubusercontent.com/terraform-linters/tflint/v${TFLINT_VERSION}/LICENSE"
+RUN UV_PYTHON_DOWNLOADS=automatic UV_PYTHON_INSTALL_DIR=/opt/checkov-python \
+    UV_TOOL_DIR=/opt/checkov-tools UV_TOOL_BIN_DIR=/usr/local/bin \
+    uv tool install --managed-python --python 3.13 "checkov==${CHECKOV_VERSION}"
 WORKDIR /build
 COPY pyproject.toml uv.lock LICENSE ./
 COPY packages/ ./packages/
@@ -49,6 +53,9 @@ RUN apt-get update \
 COPY --from=build /opt/venv /opt/venv
 COPY --from=build /usr/local/bin/terraform /usr/local/bin/terraform
 COPY --from=build /usr/local/bin/tflint /usr/local/bin/tflint
+COPY --from=build /opt/checkov-python /opt/checkov-python
+COPY --from=build /opt/checkov-tools /opt/checkov-tools
+RUN ln -s /opt/checkov-tools/checkov/bin/checkov /usr/local/bin/checkov
 COPY --from=build /usr/share/licenses/ /usr/share/licenses/
 COPY LICENSE /usr/share/licenses/dev-dull/LICENSE
 ENV PATH="/opt/venv/bin:${PATH}" \
@@ -61,7 +68,8 @@ ENV PATH="/opt/venv/bin:${PATH}" \
     HOME=/tmp
 RUN python -c "from dev.dull.orchestrator.discovery import discover; tools = discover(); assert tools and all(not tool.problem for tool in tools), tools" \
     && terraform --version \
-    && tflint --version
+    && tflint --version \
+    && checkov --version
 WORKDIR /workspace
 USER 65532:65532
 ENTRYPOINT ["dull"]

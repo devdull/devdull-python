@@ -1,4 +1,4 @@
-<img src="images/dullcheck-app-mark-large.png" alt="/dev/dull icon" width="80">
+<img src="images/dullcheck-app-mark-large.png" adeflt="/dev/dull icon" width="80">
 
 # /dev/dull
 
@@ -14,14 +14,17 @@ This repository is a uv workspace containing these sibling Python packages:
 | Package | Purpose |
 | --- | --- |
 | [Controller](packages/dull/README.md) | Discover installed wrappers and optionally run them together with `dull` |
-| [Wuff](packages/wuff/README.md) | Read-only Ruff wrapper with per-file terminal and JUnit results |
-| [Wson](packages/wson/README.md) | JSON validity checks with configurable duplicate-key warnings or failures |
-| [Wterra](packages/wterra/README.md) | Read-only Terraform formatting and TFLint checks with per-file JUnit results |
-| [Wamllnt](packages/wamllnt/README.md) | Read-only yamllint wrapper with per-file JUnit results |
-| [Wandit](packages/wandit/README.md) | Read-only Bandit wrapper with per-file JUnit results |
-| [Wymarkdownlnt](packages/wymarkdownlnt/README.md) | Read-only PyMarkdown wrapper with per-file JUnit results |
+| [Wruff](packages/wruff/README.md) | Read-only Ruff wrapper with per-file terminal and JUnit results |
+| [Wjson](packages/wjson/README.md) | JSON validity checks with configurable duplicate-key warnings or failures |
+| [Wcheckov](packages/wcheckov/README.md) | Read-only Checkov security checks for Terraform source |
+| [Wterraform](packages/wterraform/README.md) | Read-only Terraform formatting and TFLint checks with per-file JUnit results |
+| [Wyamllint](packages/wyamllint/README.md) | Read-only yamllint wrapper with per-file JUnit results |
+| [Wpylint](packages/wpylint/README.md) | Read-only Pylint checks with per-file terminal and JUnit results |
+| [Wmypy](packages/wmypy/README.md) | Read-only mypy checks with per-file terminal and JUnit results |
+| [Wbandit](packages/wbandit/README.md) | Read-only Bandit wrapper with per-file JUnit results |
+| [Wpymarkdown](packages/wpymarkdown/README.md) | Read-only PyMarkdown wrapper with per-file JUnit results |
 | [Wcodespell](packages/wcodespell/README.md) | Read-only codespell wrapper with per-file JUnit results |
-| [Wysentry](packages/wysentry/README.md) | PySentry dependency audits with per-project JUnit results |
+| [Wpysentry](packages/wpysentry/README.md) | PySentry dependency audits with per-project JUnit results |
 | [`dev.dull.pytest`](packages/pytest/README.md) | Shared per-file JUnit reporting implementation |
 | [`dev.dull.common`](packages/common/README.md) | Shared identity, diagnostic constants and reporting contracts |
 
@@ -29,54 +32,106 @@ All wrappers use the shared reporting package and depend on the common
 package. Each app has its own `pyproject.toml`, source directory and package
 README. The controller is optional; wrappers do not depend on it.
 
+Wrapper names use `w` followed by the backend name. For example, Ruff runs
+as `wruff`, is packaged as `dev.dull.wruff`, and defaults to `TEST-wruff.xml`.
+
 ## Workspace setup
 
-Requires Python 3.11–3.14 and uv. From the repository root:
+Requires Python 3.11–3.14. From the repository root, choose either
+installation method below. Both install the suite and its dependencies from the
+packages' `pyproject.toml` files.
+
+### With uv
+
+uv creates the virtual environment and installs all workspace packages:
 
 ```sh
-uv sync --all-packages --all-groups
-uv run dull list
-uv run wuff --version
-uv run wamllnt --version
-uv run wandit --version
-uv run wymarkdownlnt --version
-uv run wcodespell --version
-uv run wysentry --version
+uv sync --all-packages --no-dev
+uv run --no-dev dull list
 ```
 
+### With Python and pip
+
+Create a virtual environment:
+
+```sh
+python -m venv .venv
+```
+
+Activate it with `source .venv/bin/activate` on macOS/Linux, or
+`.\.venv\Scripts\Activate.ps1` in Windows PowerShell. Then install the packages
+and check the available tools:
+
+```sh
+python -m pip install ./packages/common ./packages/pytest ./packages/dull ./packages/wruff ./packages/wjson ./packages/wterraform ./packages/wcheckov ./packages/wyamllint ./packages/wbandit ./packages/wpylint ./packages/wmypy ./packages/wpymarkdown ./packages/wcodespell ./packages/wpysentry
+dull list
+```
+
+With either method, activate `.venv` as above, then run `dull run` from the
+directory you want to check, or select tools with `dull run wruff wjson`.
+
 Wrappers for external Python linters install them as package dependencies.
-[Wson](packages/wson/README.md) uses Python's standard-library JSON parser.
-[Wterra](packages/wterra/README.md) uses separately installed Terraform
-and TFLint executables. For
-usage and minimum tool versions, see the [Wuff](packages/wuff/README.md),
-[Wamllnt](packages/wamllnt/README.md), [Wandit](packages/wandit/README.md),
-[Wymarkdownlnt](packages/wymarkdownlnt/README.md), and
+[Wjson](packages/wjson/README.md) uses Python's standard-library JSON parser.
+[Wterraform](packages/wterraform/README.md) uses separately installed Terraform
+and TFLint executables. [Wcheckov](packages/wcheckov/README.md) requires the
+separately installed Checkov executable. For
+usage and minimum tool versions, see the [Wruff](packages/wruff/README.md),
+[Wyamllint](packages/wyamllint/README.md), [Wbandit](packages/wbandit/README.md),
+[Wpymarkdown](packages/wpymarkdown/README.md), and
 [Wcodespell](packages/wcodespell/README.md), and
-[Wysentry](packages/wysentry/README.md) package guides.
+[Wpysentry](packages/wpysentry/README.md) package guides.
 
 ## Run the complete suite in Docker
 
 The [container guide](containers/README.md) covers images for Python 3.11–3.14,
 read-only project mounts and JUnit reports written to a local output directory.
-The image includes all wrappers and their backends, including Terraform and TFLint.
+The image includes all wrappers and their backends, including Terraform, TFLint and Checkov.
 
 ## Develop
 
+Follow the [custom checker guide](CUSTOM_CHECKER.md) to add a checker to `dull`.
+
+Use the [default analysis tool validation template](ANALYSIS_TOOL_VALIDATION.md)
+to check per-file output, JUnit reports and process exit codes for each wrapper.
+Recursive Python scans allow `.github` by default. Use `--platform` on
+`dull run`, `wruff`, `wbandit`, `wpylint`, or `wmypy` to select another platform.
+The options are `github`, `azure-devops`, `gitlab`, and `circleci`.
+For example, `dull run --platform azure-devops wruff wbandit wpylint`
+includes `.azure-pipelines` and `.azuredevops`.
+Scripts can set `DULL_PLATFORM` for subprocesses. An explicit `--platform`
+takes precedence.
+Common owns the shared `Platform` enum and its folder lookup. The controller
+resolves the folder list once and passes it to the selected Python scanners.
+Standalone wrappers resolve the same settings through common.
+
+Add platform-independent folder names in the working directory's
+`pyproject.toml`:
+
+```toml
+[tool.dull.discovery]
+include-folders = [".platform-config"]
+```
+
+These entries allow traversal of the named dot-prefixed directories. The
+wrappers still skip hidden files within them and honor backend exclusions.
+
 To run installed tools together with their defaults, use `uv run dull run`.
-Choose tools with `uv run dull run wuff wamllnt` or limit concurrency with
+Choose tools with `uv run dull run wruff wyamllint` or limit concurrency with
 `uv run dull run --jobs 1`; see the
 [controller guide](packages/dull/README.md) for registration and availability.
 
-The repository's `.bandit` excludes Wuff's intentionally invalid Python
-fixture from root Wandit scans. Other Python syntax errors remain scan errors.
+The `[tool.bandit]` table in the root `pyproject.toml` excludes Wruff's
+intentionally invalid Python fixture from Wbandit scans. Other Python syntax
+errors remain scan errors.
 
-Run workspace checks from the repository root:
+Install development dependencies with `uv sync --all-packages --all-groups`,
+then run workspace checks from the repository root:
 
 ```sh
 uv run python -m pytest
-uv run python -m mypy
-uv run python -m pylint packages/wson/src/dev/dull/wson packages/wterra/src/dev/dull/wterra packages/dull/src/dev/dull/orchestrator packages/wuff/src/dev/dull/wuff packages/common/src/dev/dull/common packages/pytest/src/dev/dull/pytest packages/wamllnt/src/dev/dull/wamllnt packages/wandit/src/dev/dull/wandit packages/wymarkdownlnt/src/dev/dull/wymarkdownlnt packages/wcodespell/src/dev/dull/wcodespell packages/wysentry/src/dev/dull/wysentry
-uv run python -m ruff check packages/wson/src/dev/dull packages/wson/tests/unit packages/wson/tests/integration packages/wterra/src/dev/dull packages/wterra/tests/unit packages/wterra/tests/integration packages/dull/src/dev/dull packages/dull/tests packages/wuff/src/dev/dull packages/common/src/dev/dull packages/pytest/src/dev/dull packages/wamllnt/src/dev/dull packages/wandit/src/dev/dull packages/wymarkdownlnt/src/dev/dull packages/wcodespell/src/dev/dull packages/wysentry/src/dev/dull packages/pytest/tests packages/wamllnt/tests/integration packages/wandit/tests/integration packages/wuff/tests/unit packages/wuff/tests/integration packages/wymarkdownlnt/tests/integration packages/wcodespell/tests/unit packages/wcodespell/tests/integration packages/wysentry/tests/unit
+uv run wmypy
+uv run wpylint packages/wjson/src/dev/dull/wjson packages/wterraform/src/dev/dull/wterraform packages/wcheckov/src/dev/dull/wcheckov packages/dull/src/dev/dull/orchestrator packages/wruff/src/dev/dull/wruff packages/common/src/dev/dull/common packages/pytest/src/dev/dull/pytest packages/wyamllint/src/dev/dull/wyamllint packages/wbandit/src/dev/dull/wbandit packages/wpylint/src/dev/dull/wpylint packages/wmypy/src/dev/dull/wmypy packages/wpymarkdown/src/dev/dull/wpymarkdown packages/wcodespell/src/dev/dull/wcodespell packages/wpysentry/src/dev/dull/wpysentry
+uv run python -m ruff check packages/wjson/src/dev/dull packages/wjson/tests/unit packages/wjson/tests/integration packages/wterraform/src/dev/dull packages/wterraform/tests/unit packages/wterraform/tests/integration packages/wcheckov/src/dev/dull packages/wcheckov/tests packages/dull/src/dev/dull packages/dull/tests packages/wruff/src/dev/dull packages/common/src/dev/dull packages/pytest/src/dev/dull packages/wyamllint/src/dev/dull packages/wbandit/src/dev/dull packages/wpymarkdown/src/dev/dull packages/wcodespell/src/dev/dull packages/wpysentry/src/dev/dull packages/pytest/tests packages/wyamllint/tests/integration packages/wbandit/tests/integration packages/wpylint/src/dev/dull packages/wpylint/tests packages/wmypy/src/dev/dull packages/wmypy/tests packages/wruff/tests/unit packages/wruff/tests/integration packages/wpymarkdown/tests/integration packages/wcodespell/tests/unit packages/wcodespell/tests/integration packages/wpysentry/tests/unit
 ```
 
 Tests are marked `unit` or `integration`; select either with
@@ -86,11 +141,11 @@ Package-specific tests and examples are described in each package's README.
 ## CI and builds
 
 The [GitHub Actions workflow](.github/workflows/ci.yml) runs mypy, Pylint,
-Ruff, unit tests, integration tests and Wuff across Python
+Ruff, unit tests, integration tests and Wruff across Python
 3.11–3.14 on Linux, Windows and macOS by default. Reports are retained as
 artifacts; all checks must pass before building distributions for all packages.
 
-Build metadata comes from [Wuff's pyproject.toml](packages/wuff/pyproject.toml).
+Build metadata comes from [Wruff's pyproject.toml](packages/wruff/pyproject.toml).
 Distribution artifacts have a `-py3.xx` suffix for each build Python version;
 the `any` artifact contains unsuffixed distributions built with the highest
 supported Python version.

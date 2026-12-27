@@ -1,13 +1,19 @@
 """Render a JUnit case per file, retaining complete raw JSON diagnostics."""
 
 import json
+import linecache
 import os
 import platform
 import re
+import shlex
+import subprocess
 import sys
+import time
 import xml.etree.ElementTree as ET
 from abc import abstractmethod
 from collections import defaultdict
+from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
@@ -33,18 +39,71 @@ class ScanResult(Protocol):  # pylint: disable=too-few-public-methods
 
 
 @dataclass
+class ScanOperation:
+    """A timed backend command or in-process operation."""
+
+    phase: str
+    description: str
+    elapsed: float = 0.0
+
+
+@dataclass
 class FileScanResult:
     """Shared mutable result for tools that report one test per scanned file."""
 
     files: list[str] = field(default_factory=list)
     diagnostics: list[dict[str, Any]] = field(default_factory=list)
     warnings: list[dict[str, Any]] = field(default_factory=list)
+    completed_files: set[str] = field(default_factory=set)
+    operations: list[ScanOperation] = field(default_factory=list)
+
+    @contextmanager
+    def operation(self, phase: str, description: str) -> Iterator[None]:
+        """Record the actual operation and its elapsed time, even on failure."""
+        operation = ScanOperation(phase, description)
+        self.operations.append(operation)
+        started = time.perf_counter()
+        try:
+            yield
+        finally:
+            operation.elapsed = time.perf_counter() - started
+
+
+@dataclass
+class CommandScanResult(FileScanResult):
+    """Audit a scan that runs backend subprocesses."""
+
+    def run(
+        self,
+        command: list[str],
+        *,
+        phase: str = "json",
+        env: Mapping[str, str] | None = None,
+        cwd: str | Path | None = None,
+        input_path: Path | None = None,
+    ) -> subprocess.CompletedProcess[str]:
+        """Run the backend with captured text and retain the command timing."""
+        description = subprocess.list2cmdline(command) if os.name == "nt" else shlex.join(command)
+        if cwd is not None:
+            description += f" (cwd {cwd})"
+        if input_path is not None:
+            description += f" (stdin from {input_path})"
+        with self.operation(phase, description):
+            return subprocess.run(
+                command, capture_output=True, text=True, encoding=TEXT_ENCODING,
+                errors="replace", check=False, env=env, cwd=cwd,
+                input=input_path.read_text(encoding=TEXT_ENCODING) if input_path else None,
+            )
 
 
 def _warnings(result: ScanResult) -> list[dict[str, Any]]:
     """Keep scanner implementations without warning support compatible."""
     warnings: list[dict[str, Any]] = getattr(result, "warnings", [])
     return warnings
+
+
+def _pending_files(result: ScanResult, files: list[str], error: str | None) -> set[str]:
+    return set(files).difference(getattr(result, "completed_files", ())) if error else set()
 
 
 class PytestJUnitReport(PytestActivity):
@@ -86,11 +145,12 @@ class PytestJUnitReport(PytestActivity):
         grouped = cls.group_diagnostics(result.diagnostics)
         warning_groups = cls.group_diagnostics(_warnings(result))
         files = sorted(set(result.files) | set(grouped) | set(warning_groups))
+        pending = _pending_files(result, files, error)
         root = ET.Element(cls.JUNIT_ROOT)
         suite = ET.SubElement(root, cls.JUNIT_SUITE, name=cls.TOOL_NAME)
         for filename in files:
             case = cls._file_case(
-                filename, grouped[filename], incomplete=bool(error), labels=labels
+                filename, grouped[filename], incomplete=filename in pending, labels=labels
             )
             if warning_groups[filename]:
                 ET.SubElement(case, "system-out").text = cls.xml_text(
@@ -150,6 +210,25 @@ class PytestJUnitReport(PytestActivity):
             f"{diagnostic[DIAGNOSTIC_MESSAGE]} "
             f"({location[LOCATION_ROW]}:{location[LOCATION_COLUMN]})"
         )
+
+    @classmethod
+    def format_failure(cls, diagnostic: dict[str, Any]) -> str:
+        """Render a finding in the detailed terminal failures section."""
+        return cls.format_diagnostic(diagnostic)
+
+    @staticmethod
+    def _source_line(diagnostic: dict[str, Any]) -> str:
+        """Read the current source line without a trailing newline."""
+        filename = diagnostic[DIAGNOSTIC_FILENAME]
+        linecache.checkcache(filename)
+        return linecache.getline(filename, diagnostic[DIAGNOSTIC_LOCATION][LOCATION_ROW]).rstrip(
+            "\r\n"
+        )
+
+    @classmethod
+    def format_short_diagnostic(cls, diagnostic: dict[str, Any]) -> str:
+        """Render a finding in the terminal summary."""
+        return cls.format_diagnostic(diagnostic)
 
     @classmethod
     def _file_case(
@@ -262,6 +341,19 @@ def print_pytest_collection(result: ScanResult, *, unit: str = "files") -> None:
     print(f"collected {len(set(result.files))} {unit}\n")
 
 
+def print_command_collection(result: FileScanResult, backend: str, *, unit: str = "files") -> None:
+    """Show discovered paths and the actual timed scan operations."""
+    directories = sorted(set(result.files) if unit == "projects" else {
+        str(Path(file).parent) for file in result.files
+    })
+    print(
+        f"discovered testpaths: {', '.join(directories) or 'none (no files discovered)'}"
+    )
+    for operation in result.operations:
+        print(f"{backend} [{operation.phase}] ({operation.elapsed:.1f} s): {operation.description}")
+    print_pytest_collection(result, unit=unit)
+
+
 def _display_path(filename: str) -> str:
     path = Path(filename).resolve()
     try:
@@ -322,6 +414,7 @@ def print_pytest_summary(
     warnings = _warnings(result)
     warning_groups = reporter.group_diagnostics(warnings)
     files = sorted(set(result.files) | set(grouped) | set(warning_groups))
+    pending = _pending_files(result, files, error)
     use_colour = sys.stdout.isatty() and "NO_COLOR" not in os.environ
 
     def styled(text: str, colour: str) -> str:
@@ -333,7 +426,7 @@ def print_pytest_summary(
             ("FAILED", "31")
             if grouped[filename]
             else ("SKIPPED", "33")
-            if error
+            if filename in pending
             else ("PASSED", "32")
         )
         print(f"{filename} {styled(status, colour)} [{index * 100 // len(files):3d}%]")
@@ -342,21 +435,21 @@ def print_pytest_summary(
         for filename, diagnostics in failed.items():
             print(f" {filename} ".center(80, "_"))
             for diagnostic in diagnostics:
-                print(f"  {reporter.format_diagnostic(diagnostic)}")
+                print(f"  {reporter.format_failure(diagnostic)}")
         print(
             "\n" + f" short test summary info [{reporter.TOOL_NAME}] ".center(80, "=")
         )
         for filename, diagnostics in failed.items():
             print(f"{styled('FAILED', '31')} {filename}")
             for diagnostic in diagnostics:
-                print(f"  {reporter.format_diagnostic(diagnostic)}")
+                print(f"  {reporter.format_short_diagnostic(diagnostic)}")
     if warnings:
         _print_warning_summary(reporter, warning_groups, styled("WARNING", "33"))
     if error:
         print("\n" + " ERRORS ".center(80, "="))
         print(styled(f"{reporter.COMMAND_NAME}: {error}", "31"))
     print(f" generated JUnit XML file: {output.resolve()} ".center(80, "-"))
-    incomplete = len(files) - len(failed) if error else 0
+    incomplete = len(pending.difference(failed))
     outcomes = [
         f"{count} {label}"
         for count, label in (

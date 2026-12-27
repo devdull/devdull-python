@@ -1,6 +1,8 @@
 """Test scheduling and statuses without child processes."""
 
 import io
+import json
+import subprocess
 import sys
 import threading
 from dataclasses import replace
@@ -8,7 +10,9 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from dev.dull.common import Tool
+from dev.dull.common import Platform, Tool
+from dev.dull.common.discovery import PlatformScan
+from dev.dull.orchestrator import __version__
 from dev.dull.orchestrator.cli import WORKER_MODULE, main
 from dev.dull.orchestrator.discovery import Capability
 from dev.dull.orchestrator.worker import main as worker_main
@@ -16,13 +20,18 @@ from dev.dull.orchestrator.worker import main as worker_main
 pytestmark = pytest.mark.unit
 
 
-def capability(name, problem=""):
+def capability(name, problem="", *, accepts_platform_scope=False):
     return Capability(
         name,
         f"sample-{name}",
         "1.0",
         "/environment",
-        Tool(name, "Sample checks", f"sample.{name}:main"),
+        Tool(
+            name,
+            "Sample checks",
+            f"sample.{name}:main",
+            accepts_platform_scope=accepts_platform_scope,
+        ),
         problem,
     )
 
@@ -53,6 +62,64 @@ def tools(monkeypatch):
     installed = [capability("first"), capability("second")]
     monkeypatch.setattr("dev.dull.orchestrator.cli.discover", lambda: installed)
     return installed
+
+
+def test_version_uses_wrapper_output_and_falls_back_to_package_metadata(
+    monkeypatch, tools, capsys
+):
+    tools.append(capability("third"))
+    tools.append(capability("fourth"))
+    for index, installed in enumerate(tools[:3]):
+        tools[index] = replace(
+            installed, tool=replace(installed.tool, supports_version=True)
+        )
+    calls = []
+
+    def run(command, **kwargs):
+        calls.append(command)
+        if command[-2] == "second":
+            raise subprocess.TimeoutExpired(command, kwargs["timeout"])
+        if command[-2] == "third":
+            return subprocess.CompletedProcess(command, 0, "third 1.0\n", "")
+        version = {"name": "first", "version": "1.0", "backends": {"backend": "2.0"}}
+        return subprocess.CompletedProcess(command, 0, json.dumps(version), "")
+
+    monkeypatch.setattr("dev.dull.orchestrator.cli.subprocess.run", run)
+    with pytest.raises(SystemExit) as stopped:
+        main(["--version"])
+    assert stopped.value.code == 0
+    captured = capsys.readouterr()
+    assert captured.err == "dull: second: version query timed out\n"
+    assert json.loads(captured.out) == {
+        "name": "dull",
+        "version": __version__,
+        "tools": [
+            {
+                "name": "first",
+                "version": "1.0",
+                "backends": {"backend": "2.0"},
+            },
+            {
+                "name": "second",
+                "version": "1.0",
+                "backends": {},
+            },
+            {
+                "name": "third",
+                "version": "1.0",
+                "backends": {},
+            },
+            {
+                "name": "fourth",
+                "version": "1.0",
+                "backends": {},
+            },
+        ],
+    }
+    assert calls == [
+        [sys.executable, "-m", WORKER_MODULE, f"sample.{name}:main", name, "--version"]
+        for name in ("first", "second", "third")
+    ]
 
 
 @pytest.mark.parametrize("verbose", [False, True])
@@ -98,10 +165,36 @@ def test_run_uses_defaults_current_interpreter_directory_and_order(
     assert all("stdout" in kwargs and "stderr" in kwargs for _, kwargs in calls)
 
 
+def test_run_resolves_platform_once_for_tools_that_accept_it(monkeypatch, tools):
+    tools[0] = capability("first", accepts_platform_scope=True)
+    tools.append(capability("third", accepts_platform_scope=True))
+    scope = PlatformScan(Platform.GITHUB, frozenset({".github", ".custom"}))
+    payload = scope.worker_environment()
+    for key in payload:
+        monkeypatch.delenv(key, raising=False)
+    resolutions = []
+    environments = {}
+
+    def resolve(platform):
+        resolutions.append(platform)
+        return scope
+
+    def run(command, *, env, **_kwargs):
+        environments[command[4]] = {key: env[key] for key in payload if key in env}
+        return SimpleNamespace(returncode=0)
+
+    monkeypatch.setattr("dev.dull.orchestrator.cli.resolve_platform_scan", resolve)
+    monkeypatch.setattr("dev.dull.orchestrator.cli.subprocess.Popen", fake_popen(run))
+    assert main(["run", "--jobs", "1", "--platform", "GitHub"]) == 0
+    assert resolutions == [Platform.GITHUB]
+    assert environments == {"first": payload, "second": {}, "third": payload}
+
+
 @pytest.mark.parametrize(
-    "codes,expected", [([1, 0], 1), ([7, 0], 2), ([-9, 0], 2), ([2, 1], 2)]
+    "codes,expected",
+    [([1, 0], 1), ([7, 0], 2), ([-9, 0], 2), ([2, 1], 1), ([1, 2], 1)],
 )
-def test_failures_continue_and_error_status_takes_precedence(
+def test_failures_continue_and_findings_status_takes_precedence(
     monkeypatch, tools, capsys, codes, expected
 ):
     returned = iter(codes)
@@ -126,7 +219,10 @@ def test_fail_fast_reports_unattempted_tools(monkeypatch, tools, capsys):
     monkeypatch.setattr("dev.dull.orchestrator.cli.subprocess.Popen", fake_popen(run))
     assert main(["run", "--jobs", "1", "--fail-fast"]) == 2
     assert len(calls) == 1
-    assert "1 tools not run (--fail-fast)" in capsys.readouterr().out
+    assert (
+        "second SKIPPED (--fail-fast) [100%] | Files covered: N/A"
+        in capsys.readouterr().out
+    )
 
 
 def test_fail_fast_continues_after_findings(monkeypatch, tools):
@@ -160,7 +256,7 @@ def test_duplicate_unavailable_registrations_are_both_reported(
     assert main(["run"]) == 2
     output = capsys.readouterr().out
     assert output.count("first UNAVAILABLE (exit 2") == 2
-    assert "tools not run" not in output
+    assert "SKIPPED" not in output
 
 
 @pytest.mark.parametrize("jobs", ["0", "-1", "invalid"])
@@ -214,7 +310,9 @@ def test_launch_error_is_reported_and_later_tools_run(monkeypatch, tools, capsys
     monkeypatch.setattr("dev.dull.orchestrator.cli.subprocess.Popen", fake_popen(run))
     assert main(["run", "--jobs", "1"]) == 2
     assert calls == ["first", "second"]
-    assert "denied" in capsys.readouterr().err
+    errors = capsys.readouterr().err
+    assert "ERRORS [first]" in errors
+    assert "denied" in errors
 
 
 def test_markdown_summary_includes_unstarted_tools_after_error(
@@ -226,7 +324,10 @@ def test_markdown_summary_includes_unstarted_tools_after_error(
     )
     report = tmp_path / "summary.md"
     report.write_text("old report\n")
-    assert main(["run", "--jobs", "1", "--fail-fast", "--summary-markdown", str(report)]) == 2
+    assert (
+        main(["run", "--jobs", "1", "--fail-fast", "--summary-markdown", str(report)])
+        == 2
+    )
     content = report.read_text(encoding="utf-8")
     assert "Overall exit code: 2" in content
     assert "| first | ERROR | 2 |" in content
@@ -234,14 +335,17 @@ def test_markdown_summary_includes_unstarted_tools_after_error(
     assert "old report" not in content
 
 
-def test_markdown_failure_is_a_controller_error(monkeypatch, tools, tmp_path, capsys):
+@pytest.mark.parametrize("tool_status,expected", [(0, 2), (1, 1)])
+def test_markdown_failure_preserves_findings_status(
+    monkeypatch, tools, tmp_path, capsys, tool_status, expected
+):
     monkeypatch.setattr(
         "dev.dull.orchestrator.cli.subprocess.Popen",
-        fake_popen(lambda *args, **kwargs: SimpleNamespace(returncode=0)),
+        fake_popen(lambda *args, **kwargs: SimpleNamespace(returncode=tool_status)),
     )
     destination = tmp_path / "directory.md"
     destination.mkdir()
-    assert main(["run", "--summary-markdown", str(destination)]) == 2
+    assert main(["run", "--summary-markdown", str(destination)]) == expected
     assert "cannot write Markdown summary" in capsys.readouterr().err
     assert list(tmp_path.iterdir()) == [destination]
 
