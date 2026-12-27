@@ -1,0 +1,12 @@
+"""Advertise wcodespell without importing its CLI or running its linter."""
+
+from devdull.common.tools import Tool
+
+tool = Tool(
+    name="wcodespell",
+    description="Spelling checks with codespell",
+    entry_point="devdull.wcodespell.cli:main",
+    required_distributions=("codespell",),
+    report_filename="TEST-wcodespell.xml",
+    supports_version=True,
+)

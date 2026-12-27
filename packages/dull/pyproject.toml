@@ -3,18 +3,18 @@ requires = ["setuptools==84.2.1"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "dev.dull"
+name = "devdull"
 version = "0.1.0"
 description = "Discover and run installed /dev/dull tools with their defaults"
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.11,<3.15"
-dependencies = ["dev.dull.common", "packaging>=24.2"]
+dependencies = ["devdull.common", "packaging>=24.2"]
 
 [project.scripts]
-dull = "dev.dull.orchestrator.cli:main"
+devdull = "devdull.orchestrator.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
-include = ["dev.dull.orchestrator*"]
+include = ["devdull.orchestrator*"]
 namespaces = true

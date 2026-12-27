@@ -145,13 +145,13 @@ POSIX shell, check `$?`.
 
 ## Controller output
 
-`dull run` uses the same session layout with tools as its reporting unit.
+`devdull run` uses the same session layout with tools as its reporting unit.
 The session header lists the environment, project root, selected tools and
 versions, concurrency, platform folders when applicable, and report location.
-The `dull [run ...]` lines show the worker commands. Each wrapper prints its
+The `devdull [run ...]` lines show the worker commands. Each wrapper prints its
 own file or project rows, backend commands, diagnostics and fix guidance.
 
-The `short test summary info [dull]` section lists every selected tool on
+The `short test summary info [devdull]` section lists every selected tool on
 one line. The percentage in brackets is progress through the tool listing.
 The percentage after `Files covered` is that tool's share of the project
 inventory. Tools bypassed by `--fail-fast` appear as `SKIPPED`. The final

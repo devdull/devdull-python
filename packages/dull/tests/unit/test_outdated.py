@@ -5,11 +5,11 @@ import subprocess
 from dataclasses import replace
 
 import pytest
-from dev.dull.common import Tool
-from dev.dull.common.tools import BackendSource
-from dev.dull.orchestrator import outdated, releases
-from dev.dull.orchestrator.cli import main
-from dev.dull.orchestrator.discovery import Capability
+from devdull.common import Tool
+from devdull.common.tools import BackendSource
+from devdull.orchestrator import outdated, releases
+from devdull.orchestrator.cli import main
+from devdull.orchestrator.discovery import Capability
 from packaging.specifiers import SpecifierSet
 from packaging.version import Version
 
@@ -26,7 +26,7 @@ def test_outdated_compares_each_backend_and_intersects_constraints(
 ):
     monkeypatch.chdir(tmp_path)
     (tmp_path / "pyproject.toml").write_text(
-        '[tool.dull.outdated.ruff]\nsource = "https://mirror.example/simple/ruff/"\n'
+        '[tool.devdull.outdated.ruff]\nsource = "https://mirror.example/simple/ruff/"\n'
         'constraint = "<3"\n',
         encoding="utf-8",
     )
@@ -38,7 +38,7 @@ def test_outdated_compares_each_backend_and_intersects_constraints(
         ),
     )
     ruff = _capability("wruff", required_distributions=("ruff",))
-    monkeypatch.setattr("dev.dull.orchestrator.cli.discover", lambda: [terraform, ruff])
+    monkeypatch.setattr("devdull.orchestrator.cli.discover", lambda: [terraform, ruff])
     monkeypatch.setattr(outdated, "requires", lambda _: ["ruff==1.0"])
     installed = {
         "wterraform": {"terraform": "1.0", "tflint": "2.0"},
@@ -64,7 +64,7 @@ def test_outdated_compares_each_backend_and_intersects_constraints(
             {"ruff": "1.0", "terraform": "1.0", "tflint": "2.1"}[source.name]
         )
 
-    monkeypatch.setattr("dev.dull.orchestrator.cli.subprocess.run", run)
+    monkeypatch.setattr("devdull.orchestrator.cli.subprocess.run", run)
     monkeypatch.setattr(outdated, "newest_release", newest)
     assert main(["outdated", "--json"]) == 0
     rows = {

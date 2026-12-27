@@ -2,7 +2,7 @@
 
 # /dev/dull · JUnit reporting
 
-`dev.dull.pytest` provides shared per-file JUnit reporting for the
+`devdull.pytest` provides shared per-file JUnit reporting for the
 [/dev/dull workspace](../../README.md).
 It creates an audit of every discovered file, including passing files, and
 preserves all diagnostics for a failed file in one JUnit failure.
@@ -38,7 +38,7 @@ Short failure summaries name the backend, for example
 
 A concrete tool subclasses `PytestJUnitReport`, supplies its command and scanner
 identity, and implements `activity_labels()` with `PytestActivityLabels`.
-[Wruff's implementation](../wruff/src/dev/dull/wruff/reporting.py) is an example.
+[Wruff's implementation](../wruff/src/devdull/wruff/reporting.py) is an example.
 The shared methods are:
 
 - `write_report(output, result, error=None)`: write per-file JUnit results.
@@ -61,7 +61,7 @@ to verify the reporting contract against an installed wrapper.
 
 ## Develop
 
-Requires Python 3.11–3.14 and `dev.dull.common`. After
+Requires Python 3.11–3.14 and `devdull.common`. After
 [workspace setup](../../README.md#workspace-setup), run from the repository root:
 
 ```sh

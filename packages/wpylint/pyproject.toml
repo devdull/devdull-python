@@ -3,15 +3,15 @@ requires = ["setuptools==84.2.1"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "dev.dull.wpylint"
+name = "devdull.wpylint"
 version = "0.1.0"
 description = "Read-only Pylint checks with per-file reporting"
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.11,<3.15"
 dependencies = [
-    "dev.dull.common",
-    "dev.dull.pytest",
+    "devdull.common",
+    "devdull.pytest",
     "pylint>=4.1.4,<5",
 ]
 classifiers = [
@@ -22,13 +22,13 @@ classifiers = [
     "Operating System :: OS Independent",
 ]
 
-[project.entry-points."dev.dull.tools"]
-wpylint = "dev.dull.wpylint.plugin:tool"
+[project.entry-points."devdull.tools"]
+wpylint = "devdull.wpylint.plugin:tool"
 
 [project.scripts]
-wpylint = "dev.dull.wpylint.cli:main"
+wpylint = "devdull.wpylint.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
-include = ["dev.dull.wpylint*"]
+include = ["devdull.wpylint*"]
 namespaces = true

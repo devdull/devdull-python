@@ -3,13 +3,13 @@ requires = ["setuptools==84.2.1"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "dev.dull.wruff"
+name = "devdull.wruff"
 version = "0.1.0"
 description = "Ruff wrapper providing per-file JUnit test results"
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.11,<3.15"
-dependencies = ["dev.dull.common", "dev.dull.pytest", "ruff>=0.2.0"]
+dependencies = ["devdull.common", "devdull.pytest", "ruff>=0.2.0"]
 classifiers = [
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
@@ -18,13 +18,13 @@ classifiers = [
     "Operating System :: OS Independent",
 ]
 
-[project.entry-points."dev.dull.tools"]
-wruff = "dev.dull.wruff.plugin:tool"
+[project.entry-points."devdull.tools"]
+wruff = "devdull.wruff.plugin:tool"
 
 [project.scripts]
-wruff = "dev.dull.wruff.cli:main"
+wruff = "devdull.wruff.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
-include = ["dev.dull.wruff*"]
+include = ["devdull.wruff*"]
 namespaces = true

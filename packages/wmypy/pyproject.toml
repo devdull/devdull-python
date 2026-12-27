@@ -3,15 +3,15 @@ requires = ["setuptools==84.2.1"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "dev.dull.wmypy"
+name = "devdull.wmypy"
 version = "0.1.0"
 description = "Read-only mypy checks with per-file reporting"
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.11,<3.15"
 dependencies = [
-    "dev.dull.common",
-    "dev.dull.pytest",
+    "devdull.common",
+    "devdull.pytest",
     "mypy>=2.4.1",
 ]
 classifiers = [
@@ -22,13 +22,13 @@ classifiers = [
     "Operating System :: OS Independent",
 ]
 
-[project.entry-points."dev.dull.tools"]
-wmypy = "dev.dull.wmypy.plugin:tool"
+[project.entry-points."devdull.tools"]
+wmypy = "devdull.wmypy.plugin:tool"
 
 [project.scripts]
-wmypy = "dev.dull.wmypy.cli:main"
+wmypy = "devdull.wmypy.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
-include = ["dev.dull.wmypy*"]
+include = ["devdull.wmypy*"]
 namespaces = true

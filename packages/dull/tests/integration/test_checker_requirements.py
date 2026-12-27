@@ -7,4 +7,4 @@ import pytest
 
 @pytest.mark.integration
 def test_controller_is_on_path():
-    assert shutil.which("dull"), "dull is not on PATH. Install and activate the workspace."
+    assert shutil.which("devdull"), "devdull is not on PATH. Install and activate the workspace."

@@ -7,4 +7,4 @@ import pytest
 def isolate_external_tools(monkeypatch, fp):
     # pytest-subprocess rejects every unregistered command. Tests may register
     # fake Ruff responses, but cannot accidentally execute a real program.
-    monkeypatch.setattr("dev.dull.wruff.runner.shutil.which", lambda _: None)
+    monkeypatch.setattr("devdull.wruff.runner.shutil.which", lambda _: None)

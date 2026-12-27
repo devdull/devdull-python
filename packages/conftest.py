@@ -5,7 +5,7 @@ from importlib.metadata import EntryPoint, PackageNotFoundError, entry_points, v
 
 import pytest
 
-from dev.dull.common import TOOL_ENTRY_POINT_GROUP, Tool
+from devdull.common import TOOL_ENTRY_POINT_GROUP, Tool
 
 
 @pytest.fixture

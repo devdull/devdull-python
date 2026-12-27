@@ -4,9 +4,9 @@ from pathlib import Path
 
 import pytest
 
-from dev.dull.wruff.cli import main, _print_summary, _print_fixability_summary, _print_ruff_output
-from dev.dull.wruff import __version__
-from dev.dull.wruff.runner import Scan, hidden_exclusion_option
+from devdull.wruff.cli import main, _print_summary, _print_fixability_summary, _print_ruff_output
+from devdull.wruff import __version__
+from devdull.wruff.runner import Scan, hidden_exclusion_option
 
 
 pytestmark = pytest.mark.unit
@@ -23,7 +23,7 @@ def test_missing_output_value_writes_error_report(tmp_path, monkeypatch, argumen
 def test_ruff_verbose_options_are_forwarded(tmp_path, monkeypatch, argument):
     monkeypatch.chdir(tmp_path)
     captured = []
-    monkeypatch.setattr("dev.dull.wruff.cli.scan", lambda paths, options, *_: captured.append((paths, options)))
+    monkeypatch.setattr("devdull.wruff.cli.scan", lambda paths, options, *_: captured.append((paths, options)))
     assert main([argument]) == 0
     assert captured == [([], [argument])]
 
@@ -31,7 +31,7 @@ def test_ruff_verbose_options_are_forwarded(tmp_path, monkeypatch, argument):
 def test_forwarded_arguments_preserve_paths_values_and_order(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     captured = []
-    monkeypatch.setattr("dev.dull.wruff.cli.scan", lambda paths, options, *_: captured.append((paths, options)))
+    monkeypatch.setattr("devdull.wruff.cli.scan", lambda paths, options, *_: captured.append((paths, options)))
     arguments = ["--future-option", "value", "src", "--config", "custom.toml", "tests", "--config", "lint.ignore=['F841']"]
     assert main([*arguments, "-o", "report.xml"]) == 0
     assert captured == [([], arguments)]
@@ -44,7 +44,7 @@ def test_forwarded_arguments_preserve_paths_values_and_order(tmp_path, monkeypat
 def test_output_option_forms_preserve_ruff_arguments(tmp_path, monkeypatch, output_args):
     monkeypatch.chdir(tmp_path)
     captured = []
-    monkeypatch.setattr("dev.dull.wruff.cli.scan", lambda paths, options, *_: captured.append(options))
+    monkeypatch.setattr("devdull.wruff.cli.scan", lambda paths, options, *_: captured.append(options))
     assert main(["src", *output_args, "--ignore", "F841"]) == 0
     assert captured == [["src", "--ignore", "F841"]]
     assert (tmp_path / "report.xml").is_file()
@@ -58,7 +58,7 @@ def test_output_option_forms_preserve_ruff_arguments(tmp_path, monkeypatch, outp
 def test_ruff_options_are_not_consumed_as_wruff_options(tmp_path, monkeypatch, arguments):
     monkeypatch.chdir(tmp_path)
     captured = []
-    monkeypatch.setattr("dev.dull.wruff.cli.scan", lambda paths, options, *_: captured.append(options))
+    monkeypatch.setattr("devdull.wruff.cli.scan", lambda paths, options, *_: captured.append(options))
     assert main(arguments) == 0
     assert captured == [arguments[1:] if arguments[0] == "--" else arguments]
     assert (tmp_path / "TEST-wruff.xml").is_file()
@@ -71,7 +71,7 @@ def test_ruff_options_are_not_consumed_as_wruff_options(tmp_path, monkeypatch, a
 ])
 def test_version_combines_available_versions(fp, tmp_path, monkeypatch, capsys, stdout, returncode, expected):
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr("dev.dull.wruff.runner.shutil.which", lambda _: "ruff")
+    monkeypatch.setattr("devdull.wruff.runner.shutil.which", lambda _: "ruff")
     fp.register(["ruff", "--version"], stdout=stdout, stderr="", returncode=returncode)
     assert main(["--version"]) == 0
     assert json.loads(capsys.readouterr().out) == {
@@ -85,7 +85,7 @@ def test_version_combines_available_versions(fp, tmp_path, monkeypatch, capsys, 
 
 def test_version_succeeds_without_ruff(fp, tmp_path, monkeypatch, capsys):
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr("dev.dull.wruff.runner.shutil.which", lambda _: None)
+    monkeypatch.setattr("devdull.wruff.runner.shutil.which", lambda _: None)
     assert main(["--version"]) == 0
     assert json.loads(capsys.readouterr().out)["backends"] == {"ruff": None}
     assert not fp.calls
@@ -102,14 +102,14 @@ def test_help_does_not_run_ruff_or_write_report(fp, tmp_path, monkeypatch, capsy
 
 def test_missing_tool_writes_selected_report(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr("dev.dull.wruff.runner.shutil.which", lambda _: None)
+    monkeypatch.setattr("devdull.wruff.runner.shutil.which", lambda _: None)
     assert main(["--output", "results/TEST-custom.xml"]) == 2
     assert ET.parse("results/TEST-custom.xml").find(".//error") is not None
 
 
 def test_unwritable_report(tmp_path, monkeypatch, capsys):
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr("dev.dull.wruff.cli.scan", lambda *args: None)
+    monkeypatch.setattr("devdull.wruff.cli.scan", lambda *args: None)
     (tmp_path / "blocked").write_text("existing file")
     assert main(["-o", "blocked/TEST-wruff.xml"]) == 2
     assert "cannot write report" in capsys.readouterr().err
@@ -119,7 +119,7 @@ def test_tooling_error(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     def fail(*args):
         raise OSError("boom")
-    monkeypatch.setattr("dev.dull.wruff.cli.scan", fail)
+    monkeypatch.setattr("devdull.wruff.cli.scan", fail)
     assert main([]) == 2
     assert ET.parse("TEST-wruff.xml").find(".//error").get("message") == "boom"
 
@@ -127,7 +127,7 @@ def test_tooling_error(tmp_path, monkeypatch):
 @pytest.mark.parametrize("stage", ["show files", "json", "full"])
 def test_failed_ruff_command_has_completion_summary(fp, tmp_path, monkeypatch, capsys, stage):
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr("dev.dull.wruff.runner.shutil.which", lambda _: "ruff")
+    monkeypatch.setattr("devdull.wruff.runner.shutil.which", lambda _: "ruff")
     bad, good = str(tmp_path / "bad.py"), str(tmp_path / "good.py")
     common = ["ruff", "check", hidden_exclusion_option({".github"}), "--no-fix", "--no-fix-only"]
     commands = {
@@ -168,7 +168,7 @@ def test_programming_errors_are_not_hidden(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     def fail(*args):
         raise KeyError("bug")
-    monkeypatch.setattr("dev.dull.wruff.cli.scan", fail)
+    monkeypatch.setattr("devdull.wruff.cli.scan", fail)
     with pytest.raises(KeyError, match="bug"):
         main([])
 

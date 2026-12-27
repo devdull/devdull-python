@@ -5,7 +5,7 @@ import shutil
 
 import pytest
 
-from dev.dull.wyamllint.cli import main
+from devdull.wyamllint.cli import main
 
 
 pytestmark = pytest.mark.integration

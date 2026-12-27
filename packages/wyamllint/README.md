@@ -2,7 +2,7 @@
 
 # /dev/dull · Wyamllint
 
-`dev.dull.wyamllint` provides the /dev/dull `wyamllint` wrapper for `yamllint`.
+`devdull.wyamllint` provides the /dev/dull `wyamllint` wrapper for `yamllint`.
 It writes a JUnit testcase for every YAML file
 scanned. It reports the wrapper and linter versions together.
 
@@ -27,5 +27,5 @@ linter will scan.
 ## Optional orchestration
 
 Run this wrapper with its defaults alongside other installed tools using
-`dull run wyamllint`. See the [controller guide](../dull/README.md) for
+`devdull run wyamllint`. See the [controller guide](../dull/README.md) for
 discovery, tool selection and execution.

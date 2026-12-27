@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from dev.dull.wbandit.cli import main
+from devdull.wbandit.cli import main
 
 
 pytestmark = pytest.mark.integration

@@ -11,7 +11,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import pytest
-from dev.dull.pytest import FileScanResult
+from devdull.pytest import FileScanResult
 
 pytestmark = pytest.mark.integration
 
@@ -33,7 +33,7 @@ pytestmark = pytest.mark.integration
     ],
 )
 def test_wrapper_displays_session_before_scan(tmp_path, monkeypatch, capsys, name):
-    module = importlib.import_module(f"dev.dull.{name}.cli")
+    module = importlib.import_module(f"devdull.{name}.cli")
     if name == "wcheckov":
         monkeypatch.setattr(module, "tool_version", lambda: "checkov test")
     if name == "wterraform":
@@ -41,7 +41,7 @@ def test_wrapper_displays_session_before_scan(tmp_path, monkeypatch, capsys, nam
             module, "tool_versions", lambda: "terraform test + tflint test"
         )
     if name == "wruff":
-        monkeypatch.setattr("dev.dull.wruff.session.ruff_version", lambda: "ruff test")
+        monkeypatch.setattr("devdull.wruff.session.ruff_version", lambda: "ruff test")
     observed = []
     target = tmp_path / ("project" if name == "wpysentry" else "example.txt")
 
@@ -77,11 +77,11 @@ def external_plugins(tmp_path):
             f"Metadata-Version: 2.1\nName: {name}\nVersion: 1.2.3\n", encoding="utf-8"
         )
         (metadata / "entry_points.txt").write_text(
-            f"[dev.dull.tools]\n{name} = {module}:tool\n", encoding="utf-8"
+            f"[devdull.tools]\n{name} = {module}:tool\n", encoding="utf-8"
         )
         (installed / f"{module}.py").write_text(
             "from pathlib import Path\nimport json\nimport sys\n"
-            "from dev.dull.common import Tool\n"
+            "from devdull.common import Tool\n"
             f'tool = Tool({name!r}, "External checks", "{module}:main")\n'
             "def main(arguments):\n"
             '    with Path("calls.jsonl").open("a", encoding="utf-8") as stream:\n'
@@ -100,7 +100,7 @@ def run_dull(directory, *arguments, extensions=None):
             filter(None, [str(extensions), environment.get("PYTHONPATH")])
         )
     return subprocess.run(
-        [sys.executable, "-m", "dev.dull.orchestrator", *arguments],
+        [sys.executable, "-m", "devdull.orchestrator", *arguments],
         cwd=directory,
         env=environment,
         capture_output=True,
@@ -189,11 +189,11 @@ def test_parallel_tools_run_together_and_fail_fast_waits_for_running_tools(
             f"Metadata-Version: 2.1\nName: {name}\nVersion: 1.2.3\n"
         )
         (metadata / "entry_points.txt").write_text(
-            f"[dev.dull.tools]\n{name} = {module}:tool\n"
+            f"[devdull.tools]\n{name} = {module}:tool\n"
         )
         (external_plugins / f"{module}.py").write_text(
             "import time\nfrom pathlib import Path\n"
-            "from dev.dull.common import Tool\n"
+            "from devdull.common import Tool\n"
             f'tool = Tool({name!r}, "checks", "{module}:main")\n'
             "def main(arguments):\n"
             f"    Path({name!r}).touch()\n"
@@ -232,7 +232,7 @@ def test_session_header_is_visible_before_controller_worker_finishes(
 ):
     (external_plugins / "sample_a.py").write_text(
         "import time\nfrom pathlib import Path\n"
-        "from dev.dull.common import Tool\n"
+        "from devdull.common import Tool\n"
         'tool = Tool("sample-a", "checks", "sample_a:main")\n'
         "def main(arguments):\n"
         '    print("=== Sample-a session starts ===")\n'
@@ -249,7 +249,7 @@ def test_session_header_is_visible_before_controller_worker_finishes(
         filter(None, [str(external_plugins), environment.get("PYTHONPATH")])
     )
     with subprocess.Popen(
-        [sys.executable, "-m", "dev.dull.orchestrator", "run", "sample-a"],
+        [sys.executable, "-m", "devdull.orchestrator", "run", "sample-a"],
         cwd=tmp_path,
         env=environment,
         stdout=subprocess.PIPE,
@@ -291,7 +291,7 @@ def test_actual_wrappers_write_their_separate_default_reports(
     assert ruff.get("failures") == str(expected)
     assert yaml.get("failures") == "0"
     assert "wyamllint PASSED" in completed.stdout
-    assert not (tmp_path / "TEST-dull.xml").exists()
+    assert not (tmp_path / "TEST-devdull.xml").exists()
 
 
 def test_renamed_codespell_wrapper_runs_through_controller(tmp_path):
@@ -337,11 +337,11 @@ def test_reports_can_be_written_outside_the_analysed_project(
     assert json_report.get("failures") == "0"
     assert completed.stdout.startswith(" Dull session starts ".center(80, "="))
     session_output, separator, summary_output = completed.stdout.partition(
-        " short test summary info [dull] ".center(80, "=") + "\n"
+        " short test summary info [devdull] ".center(80, "=") + "\n"
     )
     assert separator
     assert "collected 2 tools" in session_output
-    assert "dull [run wruff]:" in session_output
+    assert "devdull [run wruff]:" in session_output
     assert f"{project / 'example.py'} " in session_output
     summary_lines = summary_output.splitlines()
     for line, tool, progress in zip(summary_lines[:2], ("wruff", "wjson"), (50, 100), strict=True):
@@ -358,6 +358,6 @@ def test_existing_file_as_report_directory_fails_before_scanning(tmp_path):
     output.write_text("retain me", encoding="utf-8")
     completed = run_dull(tmp_path, "run", "wjson", "--output-dir", str(output))
     assert completed.returncode == 2
-    assert "dull:" in completed.stderr
+    assert "devdull:" in completed.stderr
     assert output.read_text(encoding="utf-8") == "retain me"
     assert not list(tmp_path.glob("TEST-*.xml"))

@@ -2,7 +2,7 @@
 
 # /dev/dull · Controller
 
-`dev.dull` provides the optional `dull` command. It discovers installed wrappers
+`devdull` provides the optional `devdull` command. It discovers installed wrappers
 and runs them concurrently with their defaults. Each standalone command remains
 available and owns its configuration, terminal output and JUnit report.
 
@@ -12,40 +12,40 @@ Requires Python 3.11–3.14. From this repository's root:
 
 ```sh
 uv sync --all-packages --all-groups
-uv run dull --version
-uv run dull list
-uv run dull list --verbose
-uv run dull list --json
-uv run dull run
-uv run dull run wruff wyamllint
-uv run dull run --jobs 1
-uv run dull run --fail-fast
-uv run dull run --output-dir ../dull-reports
-uv run dull run --summary-markdown ../dull-reports/summary.md
+uv run devdull --version
+uv run devdull list
+uv run devdull list --verbose
+uv run devdull list --json
+uv run devdull run
+uv run devdull run wruff wyamllint
+uv run devdull run --jobs 1
+uv run devdull run --fail-fast
+uv run devdull run --output-dir ../devdull-reports
+uv run devdull run --summary-markdown ../devdull-reports/summary.md
 ```
 
 Installing the controller alone does not install any wrappers. Install the
-wrappers you want into the same Python environment. `dull list` shows a compact
+wrappers you want into the same Python environment. `devdull list` shows a compact
 table of tool names, versions, readiness and descriptions, followed by any
 missing-dependency reasons. Add `--verbose` (or `-v`) for package locations,
-the Python interpreter and executable paths. Use `dull list --json` for structured
+the Python interpreter and executable paths. Use `devdull list --json` for structured
 output containing all capability details and readiness counts, suitable for
 scripts or PowerShell's `ConvertFrom-Json`. Listing does not run scans.
 
-`dull --version` emits a JSON document with the controller version and a
+`devdull --version` emits a JSON document with the controller version and a
 `tools` array. Each bundled wrapper also emits JSON from its own `--version`
 command, with its version and a `backends` object. Backend versions that could
 not be detected are `null`. For wrappers that return plain text, the controller
 uses the installed package version. Query failures go to stderr.
 
-`dull outdated` compares the backend versions reported by the selected
+`devdull outdated` compares the backend versions reported by the selected
 wrappers with the newest releases allowed by their constraints. For tools
 launched through `PATH`, the version probe uses the same executable as the scan.
 
 ```sh
-dull outdated
-dull outdated wterraform wruff
-dull outdated --json
+devdull outdated
+devdull outdated wterraform wruff
+devdull outdated --json
 ```
 
 The command reads HTTPS release metadata and leaves the environment untouched.
@@ -63,11 +63,11 @@ or an alternate source for an existing backend. The source must expose the same
 metadata format as the default source.
 
 ```toml
-[tool.dull.outdated.ruff]
+[tool.devdull.outdated.ruff]
 constraint = "==0.15.1"
 source = "https://pypi.org/simple/ruff/"
 
-[tool.dull.outdated.tflint]
+[tool.devdull.outdated.tflint]
 constraint = ">=0.60,<0.70"
 ```
 
@@ -76,7 +76,7 @@ does not use an installer's lockfile or need an installer such as uv. It returns
 `0` when checks complete, including when an update is available, and `2` when
 a backend version or its release metadata is unavailable.
 
-`dull run` selects all installed registrations alphabetically, or the named
+`devdull run` selects all installed registrations alphabetically, or the named
 tools in the supplied order. It runs up to the number of available CPUs at
 once; use `--jobs N` (or `-j N`) to set the limit, or `--jobs 1` for sequential
 execution. Each runs in a child process using the controller's Python
@@ -130,7 +130,7 @@ An empty inventory shows `0/0 [0.0%]`.
 ## Register another tool
 
 Follow the [custom checker guide](../../CUSTOM_CHECKER.md) to package a
-checker, wire up the shared reporting, and register it with `dull`.
+checker, wire up the shared reporting, and register it with `devdull`.
 
 Each wrapper's integration suite includes a prerequisite test based on its
 installed registration. It fails when a required executable is missing from

@@ -66,11 +66,11 @@ ENV PATH="/opt/venv/bin:${PATH}" \
     RUFF_CACHE_DIR=/tmp/ruff-cache \
     XDG_CACHE_HOME=/tmp/cache \
     HOME=/tmp
-RUN python -c "from dev.dull.orchestrator.discovery import discover; tools = discover(); assert tools and all(not tool.problem for tool in tools), tools" \
+RUN python -c "from devdull.orchestrator.discovery import discover; tools = discover(); assert tools and all(not tool.problem for tool in tools), tools" \
     && terraform --version \
     && tflint --version \
     && checkov --version
 WORKDIR /workspace
 USER 65532:65532
-ENTRYPOINT ["dull"]
+ENTRYPOINT ["devdull"]
 CMD ["run", "--output-dir", "/reports"]

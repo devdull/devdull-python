@@ -3,13 +3,13 @@ requires = ["setuptools==84.2.1"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "dev.dull.pytest"
+name = "devdull.pytest"
 version = "0.1.0"
 description = "Per-file JUnit reporting utilities for /dev/dull tools"
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.11,<3.15"
-dependencies = ["dev.dull.common"]
+dependencies = ["devdull.common"]
 classifiers = [
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
@@ -20,5 +20,5 @@ classifiers = [
 
 [tool.setuptools.packages.find]
 where = ["src"]
-include = ["dev.dull.pytest*"]
+include = ["devdull.pytest*"]
 namespaces = true

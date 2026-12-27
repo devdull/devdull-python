@@ -53,10 +53,10 @@ def test_python_discovery_keeps_selected_platform_dirs_and_skips_dot_prefixed_so
     tmp_path, monkeypatch, wrapper, custom_folders, platform, platform_files
 ):
     monkeypatch.chdir(tmp_path)
-    monkeypatch.delenv("DULL_PLATFORM", raising=False)
+    monkeypatch.delenv("DEVDULL_PLATFORM", raising=False)
     if custom_folders:
         Path("pyproject.toml").write_text(
-            '[tool.dull.discovery]\ninclude-folders = [".platform-config"]\n',
+            '[tool.devdull.discovery]\ninclude-folders = [".platform-config"]\n',
             encoding="utf-8",
         )
     filenames = (
@@ -83,7 +83,7 @@ def test_python_discovery_keeps_selected_platform_dirs_and_skips_dot_prefixed_so
         source.parent.mkdir(parents=True, exist_ok=True)
         source.write_text('"""Example source."""\n\nVALUE = 1\n', encoding="utf-8")
 
-    module = import_module(f"dev.dull.{wrapper}.cli")
+    module = import_module(f"devdull.{wrapper}.cli")
     args = ["--platform", platform] if platform else []
     assert module.main(["-o", "report.xml", *args, "."]) == 0
     expected = {"source.py", *platform_files}
@@ -97,9 +97,9 @@ def test_python_discovery_keeps_selected_platform_dirs_and_skips_dot_prefixed_so
 
 
 def test_controller_forwards_resolved_folders_to_python_wrappers(tmp_path, monkeypatch):
-    monkeypatch.setenv("DULL_PLATFORM", "github")
+    monkeypatch.setenv("DEVDULL_PLATFORM", "github")
     (tmp_path / "pyproject.toml").write_text(
-        '[tool.dull.discovery]\ninclude-folders = [".platform-config"]\n',
+        '[tool.devdull.discovery]\ninclude-folders = [".platform-config"]\n',
         encoding="utf-8",
     )
     expected = {
@@ -117,7 +117,7 @@ def test_controller_forwards_resolved_folders_to_python_wrappers(tmp_path, monke
         [
             sys.executable,
             "-m",
-            "dev.dull.orchestrator",
+            "devdull.orchestrator",
             "run",
             "--platform",
             "Azure DevOps",
@@ -152,9 +152,9 @@ def test_all_wrapper_cli_and_junit_outcomes_agree(
 ):
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("NO_COLOR", "1")
-    module = import_module(f"dev.dull.{wrapper}.cli")
+    module = import_module(f"devdull.{wrapper}.cli")
     if wrapper == "wruff":
-        monkeypatch.setattr("dev.dull.wruff.session.ruff_version", lambda: "ruff test")
+        monkeypatch.setattr("devdull.wruff.session.ruff_version", lambda: "ruff test")
     if wrapper == "wcheckov":
         monkeypatch.setattr(module, "tool_version", lambda: "checkov test")
     if wrapper == "wterraform":

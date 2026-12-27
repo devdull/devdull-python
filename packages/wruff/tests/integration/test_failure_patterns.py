@@ -11,7 +11,7 @@ import xml.etree.ElementTree as ET
 
 import pytest
 
-from dev.dull.common.constants import TEXT_ENCODING
+from devdull.common.constants import TEXT_ENCODING
 
 
 pytestmark = pytest.mark.integration
@@ -75,7 +75,7 @@ def _inspect(directory, ruff_executable, target, options=()):
     ])
     assert reference.returncode in (0, 1), reference.stderr
     completed = _run(directory, [
-        sys.executable, "-m", "dev.dull.wruff", target, "--isolated", *options,
+        sys.executable, "-m", "devdull.wruff", target, "--isolated", *options,
     ])
     assert completed.returncode == reference.returncode, completed.stderr
     report = ET.parse(directory / "TEST-wruff.xml").getroot()

@@ -12,8 +12,8 @@ uv sync --all-packages --all-groups
 # Run the complete checks.
 uv run python -m pytest
 uv run python -m mypy
-uv run python -m pylint packages/wjson/src/dev/dull/wjson packages/wterraform/src/dev/dull/wterraform packages/dull/src/dev/dull/orchestrator packages/wruff/src/dev/dull/wruff packages/common/src/dev/dull/common packages/pytest/src/dev/dull/pytest packages/wyamllint/src/dev/dull/wyamllint packages/wbandit/src/dev/dull/wbandit packages/wpymarkdown/src/dev/dull/wpymarkdown packages/wcodespell/src/dev/dull/wcodespell packages/wpysentry/src/dev/dull/wpysentry
-uv run python -m ruff check packages/wjson/src/dev/dull packages/wjson/tests/unit packages/wjson/tests/integration packages/wterraform/src/dev/dull packages/wterraform/tests/unit packages/wterraform/tests/integration packages/dull/src/dev/dull packages/dull/tests packages/wruff/src/dev/dull packages/common/src/dev/dull packages/pytest/src/dev/dull packages/wyamllint/src/dev/dull packages/wbandit/src/dev/dull packages/wpymarkdown/src/dev/dull packages/wcodespell/src/dev/dull packages/wpysentry/src/dev/dull packages/pytest/tests packages/wyamllint/tests/integration packages/wbandit/tests/integration packages/wruff/tests/unit packages/wruff/tests/integration packages/wpymarkdown/tests/integration packages/wcodespell/tests/unit packages/wcodespell/tests/integration packages/wpysentry/tests/unit
+uv run python -m pylint packages/wjson/src/devdull/wjson packages/wterraform/src/devdull/wterraform packages/dull/src/devdull/orchestrator packages/wruff/src/devdull/wruff packages/common/src/devdull/common packages/pytest/src/devdull/pytest packages/wyamllint/src/devdull/wyamllint packages/wbandit/src/devdull/wbandit packages/wpymarkdown/src/devdull/wpymarkdown packages/wcodespell/src/devdull/wcodespell packages/wpysentry/src/devdull/wpysentry
+uv run python -m ruff check packages/wjson/src/devdull packages/wjson/tests/unit packages/wjson/tests/integration packages/wterraform/src/devdull packages/wterraform/tests/unit packages/wterraform/tests/integration packages/dull/src/devdull packages/dull/tests packages/wruff/src/devdull packages/common/src/devdull packages/pytest/src/devdull packages/wyamllint/src/devdull packages/wbandit/src/devdull packages/wpymarkdown/src/devdull packages/wcodespell/src/devdull packages/wpysentry/src/devdull packages/pytest/tests packages/wyamllint/tests/integration packages/wbandit/tests/integration packages/wruff/tests/unit packages/wruff/tests/integration packages/wpymarkdown/tests/integration packages/wcodespell/tests/unit packages/wcodespell/tests/integration packages/wpysentry/tests/unit
 ```
 
 Tests are selected through the root `pyproject.toml`. Use markers for broad
@@ -41,7 +41,7 @@ integration, and Wruff runs.
   and the `Tool` registration descriptor for the controller.
 - `packages/pytest`: shared terminal and direct JUnit XML reporting. It does not
   invoke pytest. Most wrappers turn each scanned file into one JUnit testcase.
-- `packages/dull`: optional `dull` controller. It discovers `dev.dull.tools`
+- `packages/dull`: optional `devdull` controller. It discovers `devdull.tools`
   entry points, checks declared requirements, and invokes selected wrappers in
   child processes; wrappers do not depend on the controller.
 - Checker packages (`wruff`, `wjson`, `wterraform`, `wyamllint`, `wbandit`,
@@ -54,7 +54,7 @@ discover the input inventory before linting so tooling failures can mark
 unvalidated files as skipped rather than silently dropping them. Wpysentry is
 the main exception to per-file reporting: it records one project audit.
 
-The controller passes only each wrapper's report option during `dull run`; paths
+The controller passes only each wrapper's report option during `devdull run`; paths
 and backend configuration remain owned by the standalone wrapper. It normalizes
 final status to `0` for no findings, `1` for findings, and `2` for tooling or
 configuration errors.
@@ -64,12 +64,12 @@ configuration errors.
 - Preserve the read-only contract. Wrappers report findings and source context
   but must not apply fixes or overwrite scanned inputs. Reject backend options
   that enable mutation or bypass the wrapper's required output.
-- Use the shared diagnostic keys from `dev.dull.common.constants`:
+- Use the shared diagnostic keys from `devdull.common.constants`:
   `filename`, `code`, `message`, and `location` with one-based `row` and
   `column`. Keep raw backend diagnostics in failures where the existing
   reporter supports it; do not replace them with lossy summary text.
 - On normal validation use the `FileScanResult` and
-  `PytestJUnitReport` facilities from `dev.dull.pytest`. Concrete reporters
+  `PytestJUnitReport` facilities from `devdull.pytest`. Concrete reporters
   supply command/backend identity and `PytestActivityLabels`. Warnings belong in
   `result.warnings`; validation findings belong in `result.diagnostics`;
   warnings do not make the testcase fail.

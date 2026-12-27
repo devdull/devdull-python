@@ -5,7 +5,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import pytest
-from dev.dull.wpysentry.cli import main
+from devdull.wpysentry.cli import main
 
 pytestmark = pytest.mark.unit
 
@@ -24,7 +24,7 @@ def audit_response(monkeypatch):
                 arguments, status, stdout="", stderr=stderr
             )
 
-        monkeypatch.setattr("dev.dull.pytest.pytest.subprocess.run", run)
+        monkeypatch.setattr("devdull.pytest.pytest.subprocess.run", run)
         return calls
 
     return install
@@ -151,7 +151,7 @@ def test_subprojects_get_independent_junit_results(tmp_path, monkeypatch, capsys
         output.write_text(json.dumps(report))
         return subprocess.CompletedProcess(arguments, status, stdout="", stderr="")
 
-    monkeypatch.setattr("dev.dull.pytest.pytest.subprocess.run", run)
+    monkeypatch.setattr("devdull.pytest.pytest.subprocess.run", run)
     output = tmp_path / "TEST-wpysentry.xml"
     assert main([str(tmp_path), "-o", str(output)]) == 2
     messages = capsys.readouterr()
@@ -195,7 +195,7 @@ def test_workspace_members_use_separate_lock_scopes(tmp_path, monkeypatch):
         output.write_text(json.dumps(_clean()))
         return subprocess.CompletedProcess(arguments, 0, stdout="", stderr="")
 
-    monkeypatch.setattr("dev.dull.pytest.pytest.subprocess.run", run)
+    monkeypatch.setattr("devdull.pytest.pytest.subprocess.run", run)
     output = tmp_path / "TEST-wpysentry.xml"
     assert main([str(tmp_path), "-o", str(output)]) == 0
     assert observed == {

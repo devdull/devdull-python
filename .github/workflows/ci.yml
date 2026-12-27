@@ -72,16 +72,16 @@ jobs:
         run: uv sync --all-packages --all-groups
       - name: List installed capabilities
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: dull list
+        run: devdull list
       - name: Check types with mypy
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: wmypy
       - name: Check source with Pylint
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: wpylint packages/wjson/src/dev/dull/wjson packages/wterraform/src/dev/dull/wterraform packages/wcheckov/src/dev/dull/wcheckov packages/dull/src/dev/dull/orchestrator packages/wruff/src/dev/dull/wruff packages/common/src/dev/dull/common packages/pytest/src/dev/dull/pytest packages/wyamllint/src/dev/dull/wyamllint packages/wbandit/src/dev/dull/wbandit packages/wpylint/src/dev/dull/wpylint packages/wmypy/src/dev/dull/wmypy packages/wpymarkdown/src/dev/dull/wpymarkdown packages/wcodespell/src/dev/dull/wcodespell packages/wpysentry/src/dev/dull/wpysentry
+        run: wpylint packages/wjson/src/devdull/wjson packages/wterraform/src/devdull/wterraform packages/wcheckov/src/devdull/wcheckov packages/dull/src/devdull/orchestrator packages/wruff/src/devdull/wruff packages/common/src/devdull/common packages/pytest/src/devdull/pytest packages/wyamllint/src/devdull/wyamllint packages/wbandit/src/devdull/wbandit packages/wpylint/src/devdull/wpylint packages/wmypy/src/devdull/wmypy packages/wpymarkdown/src/devdull/wpymarkdown packages/wcodespell/src/devdull/wcodespell packages/wpysentry/src/devdull/wpysentry
       - name: Check source and tests with Ruff
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: python -m ruff check packages/wjson/src/dev/dull packages/wjson/tests/unit packages/wjson/tests/integration packages/wterraform/src/dev/dull packages/wterraform/tests/unit packages/wterraform/tests/integration packages/wcheckov/src/dev/dull packages/wcheckov/tests packages/dull/src/dev/dull packages/dull/tests packages/wruff/src/dev/dull packages/common/src/dev/dull packages/pytest/src/dev/dull packages/wyamllint/src/dev/dull packages/wbandit/src/dev/dull packages/wpymarkdown/src/dev/dull packages/wcodespell/src/dev/dull packages/wpysentry/src/dev/dull packages/pytest/tests packages/wyamllint/tests/integration packages/wbandit/tests/integration packages/wpylint/src/dev/dull packages/wpylint/tests packages/wmypy/src/dev/dull packages/wmypy/tests packages/wruff/tests/unit packages/wruff/tests/integration packages/wpymarkdown/tests/integration packages/wcodespell/tests/unit packages/wcodespell/tests/integration packages/wpysentry/tests packages/conftest.py --no-fix --no-fix-only --output-format junit --output-file TEST-ruff-native.xml
+        run: python -m ruff check packages/wjson/src/devdull packages/wjson/tests/unit packages/wjson/tests/integration packages/wterraform/src/devdull packages/wterraform/tests/unit packages/wterraform/tests/integration packages/wcheckov/src/devdull packages/wcheckov/tests packages/dull/src/devdull packages/dull/tests packages/wruff/src/devdull packages/common/src/devdull packages/pytest/src/devdull packages/wyamllint/src/devdull packages/wbandit/src/devdull packages/wpymarkdown/src/devdull packages/wcodespell/src/devdull packages/wpysentry/src/devdull packages/pytest/tests packages/wyamllint/tests/integration packages/wbandit/tests/integration packages/wpylint/src/devdull packages/wpylint/tests packages/wmypy/src/devdull packages/wmypy/tests packages/wruff/tests/unit packages/wruff/tests/integration packages/wpymarkdown/tests/integration packages/wcodespell/tests/unit packages/wcodespell/tests/integration packages/wpysentry/tests packages/conftest.py --no-fix --no-fix-only --output-format junit --output-file TEST-ruff-native.xml
       - name: Run unit tests
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: python -m pytest -m unit --junitxml=TEST-unit.xml
@@ -90,7 +90,7 @@ jobs:
         run: python -m pytest -m integration --junitxml=TEST-integration.xml --cov-append
       - name: Inspect source with Wruff
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: wruff packages/wjson/src/dev/dull packages/wjson/tests/unit packages/wjson/tests/integration packages/wterraform/src/dev/dull packages/wterraform/tests/unit packages/wterraform/tests/integration packages/wcheckov/src/dev/dull packages/wcheckov/tests packages/dull/src/dev/dull packages/dull/tests packages/wruff/src/dev/dull packages/common/src/dev/dull packages/pytest/src/dev/dull packages/wyamllint/src/dev/dull packages/wbandit/src/dev/dull packages/wpymarkdown/src/dev/dull packages/wcodespell/src/dev/dull packages/wpysentry/src/dev/dull packages/pytest/tests packages/wyamllint/tests/integration packages/wbandit/tests/integration packages/wpylint/src/dev/dull packages/wpylint/tests packages/wmypy/src/dev/dull packages/wmypy/tests packages/wruff/tests/unit packages/wruff/tests/integration packages/wpymarkdown/tests/integration packages/wcodespell/tests/unit packages/wcodespell/tests/integration packages/wpysentry/tests packages/conftest.py
+        run: wruff packages/wjson/src/devdull packages/wjson/tests/unit packages/wjson/tests/integration packages/wterraform/src/devdull packages/wterraform/tests/unit packages/wterraform/tests/integration packages/wcheckov/src/devdull packages/wcheckov/tests packages/dull/src/devdull packages/dull/tests packages/wruff/src/devdull packages/common/src/devdull packages/pytest/src/devdull packages/wyamllint/src/devdull packages/wbandit/src/devdull packages/wpymarkdown/src/devdull packages/wcodespell/src/devdull packages/wpysentry/src/devdull packages/pytest/tests packages/wyamllint/tests/integration packages/wbandit/tests/integration packages/wpylint/src/devdull packages/wpylint/tests packages/wmypy/src/devdull packages/wmypy/tests packages/wruff/tests/unit packages/wruff/tests/integration packages/wpymarkdown/tests/integration packages/wcodespell/tests/unit packages/wcodespell/tests/integration packages/wpysentry/tests packages/conftest.py
       - name: Upload test and lint reports
         uses: actions/upload-artifact@v7.0.2
         if: always()
@@ -192,7 +192,7 @@ jobs:
           wpymarkdown --version
           wcodespell --version
           wpysentry --version
-          dull list
+          devdull list
           wterraform --version
           wcheckov --version
           wjson --version
@@ -247,7 +247,7 @@ jobs:
           wpymarkdown --version
           wcodespell --version
           wpysentry --version
-          dull list
+          devdull list
           wterraform --version
           wcheckov --version
           wjson --version

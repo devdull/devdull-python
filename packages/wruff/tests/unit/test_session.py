@@ -2,8 +2,8 @@ from pathlib import Path
 
 import pytest
 
-from dev.dull.wruff.runner import CommandRun, Scan
-from dev.dull.wruff.session import format_command, print_session
+from devdull.wruff.runner import CommandRun, Scan
+from devdull.wruff.session import format_command, print_session
 
 
 pytestmark = pytest.mark.unit
@@ -19,7 +19,7 @@ pytestmark = pytest.mark.unit
 ])
 def test_session_reports_inputs_without_guessing_configuration(tmp_path, monkeypatch, capsys, arguments, expected_config):
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr("dev.dull.wruff.session.ruff_version", lambda: "ruff 0.15.1")
+    monkeypatch.setattr("devdull.wruff.session.ruff_version", lambda: "ruff 0.15.1")
     source = str(tmp_path / "folder with spaces" / "good.py")
     commands = [["ruff", "check", "folder with spaces", "--ignore", "F841", "--no-fix", "--show-files"]]
     runs = [
@@ -45,7 +45,7 @@ def test_session_reports_inputs_without_guessing_configuration(tmp_path, monkeyp
 
 def test_session_handles_missing_ruff_and_no_discovered_files(tmp_path, monkeypatch, capsys):
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr("dev.dull.wruff.session.ruff_version", lambda: None)
+    monkeypatch.setattr("devdull.wruff.session.ruff_version", lambda: None)
     print_session(Scan(), [], Path("TEST-wruff.xml"))
     output = capsys.readouterr().out
     assert "ruff unavailable" in output

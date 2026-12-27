@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from dev.dull.wjson import __version__
+from devdull.wjson import __version__
 
 pytestmark = pytest.mark.integration
 
@@ -26,7 +26,7 @@ def samples(tmp_path):
 
 def run_wjson(directory, *arguments):
     return subprocess.run(
-        [sys.executable, "-m", "dev.dull.wjson", *arguments],
+        [sys.executable, "-m", "devdull.wjson", *arguments],
         cwd=directory,
         capture_output=True,
         text=True,
@@ -133,7 +133,7 @@ def test_version_is_informational_and_does_not_scan_or_create_report(tmp_path):
 def test_orchestrator_runs_wjson_with_warning_defaults(tmp_path):
     (tmp_path / "duplicate.json").write_text('{"key": 1, "key": 2}')
     completed = subprocess.run(
-        [sys.executable, "-m", "dev.dull.orchestrator", "run", "wjson"],
+        [sys.executable, "-m", "devdull.orchestrator", "run", "wjson"],
         cwd=tmp_path,
         capture_output=True,
         text=True,

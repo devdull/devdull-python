@@ -5,7 +5,7 @@ import shutil
 
 import pytest
 
-from dev.dull.wpymarkdown.cli import main
+from devdull.wpymarkdown.cli import main
 
 
 pytestmark = pytest.mark.integration

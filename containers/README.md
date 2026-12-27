@@ -2,7 +2,7 @@
 
 The suite image includes all ten wrappers and their backends, including Terraform,
 TFLint and Checkov. Python 3.11, 3.12, 3.13 and 3.14 each have a separate image.
-The default command is `dull run --output-dir /reports`, scanning `/workspace`
+The default command is `devdull run --output-dir /reports`, scanning `/workspace`
 with the usual tool defaults and producing separate JUnit XML reports.
 
 ## Build and run locally

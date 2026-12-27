@@ -6,8 +6,8 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import pytest
-from dev.dull.wcodespell.backend import Audit
-from dev.dull.wcodespell.cli import main
+from devdull.wcodespell.backend import Audit
+from devdull.wcodespell.cli import main
 
 pytestmark = pytest.mark.unit
 
@@ -19,7 +19,7 @@ def test_unreadable_source_stays_in_the_partial_inventory(tmp_path, monkeypatch)
     def deny_access(*_args):
         raise PermissionError("permission denied")
 
-    monkeypatch.setattr("dev.dull.wcodespell.backend._native_open", deny_access)
+    monkeypatch.setattr("devdull.wcodespell.backend._native_open", deny_access)
     with pytest.raises(ValueError, match="could not read.*permission denied"):
         audit.open_text(None, str(filename))
 
@@ -48,7 +48,7 @@ def test_partial_audit_keeps_completed_clean_file_passing(
         )
         return subprocess.CompletedProcess(arguments, 2, "", "permission denied")
 
-    monkeypatch.setattr("dev.dull.pytest.pytest.subprocess.run", checked)
+    monkeypatch.setattr("devdull.pytest.pytest.subprocess.run", checked)
     assert main(["."]) == 2
 
     output = capsys.readouterr().out
@@ -87,7 +87,7 @@ def test_native_file_warnings_are_visible_in_cli_and_junit(
         )
         return subprocess.CompletedProcess(arguments, 0, "", "")
 
-    monkeypatch.setattr("dev.dull.pytest.pytest.subprocess.run", checked)
+    monkeypatch.setattr("devdull.pytest.pytest.subprocess.run", checked)
     assert main([str(source)]) == 0
     root = ET.parse("TEST-wcodespell.xml").getroot()
     assert root.get("tests") == "1"

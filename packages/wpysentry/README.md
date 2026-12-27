@@ -1,4 +1,4 @@
-# `dev.dull.wpysentry`
+# `devdull.wpysentry`
 
 `wpysentry` wraps PySentry with per-project pytest-style results and JUnit XML.
 
@@ -35,7 +35,7 @@ the minimum for the JSON partial-scan and failure-policy fields used here.
 ## Optional orchestration
 
 Run this wrapper with its defaults alongside other installed tools using
-`dull run wpysentry`. See the [controller guide](../dull/README.md) for
+`devdull run wpysentry`. See the [controller guide](../dull/README.md) for
 discovery, tool selection and execution.
 
 PySentry warnings and findings below the configured failure threshold remain

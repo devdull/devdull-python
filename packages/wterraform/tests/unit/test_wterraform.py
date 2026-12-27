@@ -5,8 +5,8 @@ import subprocess
 import xml.etree.ElementTree as ET
 
 import pytest
-from dev.dull.wterraform.cli import main
-from dev.dull.wterraform.discovery import discover
+from devdull.wterraform.cli import main
+from devdull.wterraform.discovery import discover
 
 pytestmark = pytest.mark.unit
 
@@ -14,9 +14,9 @@ pytestmark = pytest.mark.unit
 @pytest.fixture
 def commands(monkeypatch, tmp_path):
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr("dev.dull.wterraform.runner.shutil.which", lambda name: name)
+    monkeypatch.setattr("devdull.wterraform.runner.shutil.which", lambda name: name)
     monkeypatch.setattr(
-        "dev.dull.wterraform.cli.tool_versions", lambda: "Terraform test + TFLint test"
+        "devdull.wterraform.cli.tool_versions", lambda: "Terraform test + TFLint test"
     )
     calls = []
     responses = {}
@@ -31,7 +31,7 @@ def commands(monkeypatch, tmp_path):
             status, stderr = responses.get("lint_status", 0), ""
         return subprocess.CompletedProcess(arguments, status, stdout, stderr)
 
-    monkeypatch.setattr("dev.dull.wterraform.runner.subprocess.run", run)
+    monkeypatch.setattr("devdull.wterraform.runner.subprocess.run", run)
     return calls, responses
 
 
@@ -177,7 +177,7 @@ def test_missing_binary_keeps_the_inventory_in_the_error_report(
 ):
     (tmp_path / "main.tf").write_text("value = 1\n")
     monkeypatch.setattr(
-        "dev.dull.wterraform.runner.shutil.which",
+        "devdull.wterraform.runner.shutil.which",
         lambda name: None if name == missing else name,
     )
     assert main([]) == 2

@@ -3,9 +3,9 @@ import xml.etree.ElementTree as ET
 
 import pytest
 
-from dev.dull.wruff.reporting import write_report
-from dev.dull.wruff.reporting import WruffJUnitReport
-from dev.dull.wruff.runner import Scan
+from devdull.wruff.reporting import write_report
+from devdull.wruff.reporting import WruffJUnitReport
+from devdull.wruff.runner import Scan
 
 
 pytestmark = pytest.mark.unit

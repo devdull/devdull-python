@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from dev.dull.wcodespell.cli import main
+from devdull.wcodespell.cli import main
 
 
 pytestmark = pytest.mark.integration

@@ -7,7 +7,7 @@ import xml.etree.ElementTree as ET
 
 import pytest
 
-from dev.dull.common.constants import TEXT_ENCODING
+from devdull.common.constants import TEXT_ENCODING
 
 
 pytestmark = pytest.mark.integration
@@ -63,7 +63,7 @@ def run_wruff(directory, *args, env=None):
     environment = dict(os.environ if env is None else env)
     environment["PYTHONIOENCODING"] = TEXT_ENCODING
     return subprocess.run(
-        [sys.executable, "-m", "dev.dull.wruff", *args], cwd=directory,
+        [sys.executable, "-m", "devdull.wruff", *args], cwd=directory,
         capture_output=True, text=True, encoding=TEXT_ENCODING, env=environment,
     )
 

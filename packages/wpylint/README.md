@@ -10,7 +10,7 @@ wpylint .
 wpylint --errors-only .
 wpylint src -c pyproject.toml
 wpylint src --disable=all --enable=unused-import
-dull run wpylint
+devdull run wpylint
 ```
 
 Pylint discovers sources recursively and also honors its configured

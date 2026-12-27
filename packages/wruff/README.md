@@ -26,7 +26,7 @@ uv sync --all-packages --all-groups
 uv run wruff --version
 ```
 
-The distribution is `dev.dull.wruff`; the command is `wruff`. It depends on the
+The distribution is `devdull.wruff`; the command is `wruff`. It depends on the
 sibling [common](../common/README.md) and [reporting](../pytest/README.md)
 packages. Ruff is installed as a dependency and must be available on `PATH`.
 
@@ -78,7 +78,7 @@ Run Wruff's tests from the repository root:
 
 ```sh
 uv run python -m pytest packages/wruff/tests
-uv run wruff packages/wruff/src/dev/dull/wruff packages/wruff/tests/unit packages/wruff/tests/integration
+uv run wruff packages/wruff/src/devdull/wruff packages/wruff/tests/unit packages/wruff/tests/integration
 ```
 
 The deliberately failing [samples](tests/failures/README.md) can be inspected
@@ -90,5 +90,5 @@ CI lint scans and exercised by integration tests.
 ## Optional orchestration
 
 Run this wrapper with its defaults alongside other installed tools using
-`dull run wruff`. See the [controller guide](../dull/README.md) for
+`devdull run wruff`. See the [controller guide](../dull/README.md) for
 discovery, tool selection and execution.

@@ -4,7 +4,7 @@ import xml.etree.ElementTree as ET
 
 import pytest
 
-from dev.dull.orchestrator.coverage import ProjectCoverage, project_files
+from devdull.orchestrator.coverage import ProjectCoverage, project_files
 
 pytestmark = pytest.mark.unit
 

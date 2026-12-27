@@ -1,4 +1,4 @@
-# `dev.dull.wbandit`
+# `devdull.wbandit`
 
 `wbandit` wraps Bandit with per-file pytest-style results and JUnit XML.
 The output includes the discovered paths, the timed Bandit command, and one
@@ -31,5 +31,5 @@ reliably scan on Python 3.14.
 ## Optional orchestration
 
 Run this wrapper with its defaults alongside other installed tools using
-`dull run wbandit`. See the [controller guide](../dull/README.md) for
+`devdull run wbandit`. See the [controller guide](../dull/README.md) for
 discovery, tool selection and execution.

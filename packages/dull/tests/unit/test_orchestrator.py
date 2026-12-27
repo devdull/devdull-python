@@ -10,12 +10,12 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from dev.dull.common import Platform, Tool
-from dev.dull.common.discovery import PlatformScan
-from dev.dull.orchestrator import __version__
-from dev.dull.orchestrator.cli import WORKER_MODULE, main
-from dev.dull.orchestrator.discovery import Capability
-from dev.dull.orchestrator.worker import main as worker_main
+from devdull.common import Platform, Tool
+from devdull.common.discovery import PlatformScan
+from devdull.orchestrator import __version__
+from devdull.orchestrator.cli import WORKER_MODULE, main
+from devdull.orchestrator.discovery import Capability
+from devdull.orchestrator.worker import main as worker_main
 
 pytestmark = pytest.mark.unit
 
@@ -60,7 +60,7 @@ def fake_popen(run):
 @pytest.fixture
 def tools(monkeypatch):
     installed = [capability("first"), capability("second")]
-    monkeypatch.setattr("dev.dull.orchestrator.cli.discover", lambda: installed)
+    monkeypatch.setattr("devdull.orchestrator.cli.discover", lambda: installed)
     return installed
 
 
@@ -84,14 +84,14 @@ def test_version_uses_wrapper_output_and_falls_back_to_package_metadata(
         version = {"name": "first", "version": "1.0", "backends": {"backend": "2.0"}}
         return subprocess.CompletedProcess(command, 0, json.dumps(version), "")
 
-    monkeypatch.setattr("dev.dull.orchestrator.cli.subprocess.run", run)
+    monkeypatch.setattr("devdull.orchestrator.cli.subprocess.run", run)
     with pytest.raises(SystemExit) as stopped:
         main(["--version"])
     assert stopped.value.code == 0
     captured = capsys.readouterr()
-    assert captured.err == "dull: second: version query timed out\n"
+    assert captured.err == "devdull: second: version query timed out\n"
     assert json.loads(captured.out) == {
-        "name": "dull",
+        "name": "devdull",
         "version": __version__,
         "tools": [
             {
@@ -131,7 +131,7 @@ def test_list_reports_readiness_and_optional_details_without_running(
     def forbidden(*args, **kwargs):
         raise AssertionError("list must not run a process")
 
-    monkeypatch.setattr("dev.dull.orchestrator.cli.subprocess.Popen", forbidden)
+    monkeypatch.setattr("devdull.orchestrator.cli.subprocess.Popen", forbidden)
     assert main(["list", *(["--verbose"] if verbose else [])]) == 0
     output = capsys.readouterr().out
     rows = [line.split(maxsplit=3) for line in output.splitlines()]
@@ -154,7 +154,7 @@ def test_run_uses_defaults_current_interpreter_directory_and_order(
         calls.append((command, kwargs))
         return SimpleNamespace(returncode=0)
 
-    monkeypatch.setattr("dev.dull.orchestrator.cli.subprocess.Popen", fake_popen(run))
+    monkeypatch.setattr("devdull.orchestrator.cli.subprocess.Popen", fake_popen(run))
     assert main(["run", "--jobs", "1", *arguments]) == 0
     names = arguments or ["first", "second"]
     assert [call[0] for call in calls] == [
@@ -183,8 +183,8 @@ def test_run_resolves_platform_once_for_tools_that_accept_it(monkeypatch, tools)
         environments[command[4]] = {key: env[key] for key in payload if key in env}
         return SimpleNamespace(returncode=0)
 
-    monkeypatch.setattr("dev.dull.orchestrator.cli.resolve_platform_scan", resolve)
-    monkeypatch.setattr("dev.dull.orchestrator.cli.subprocess.Popen", fake_popen(run))
+    monkeypatch.setattr("devdull.orchestrator.cli.resolve_platform_scan", resolve)
+    monkeypatch.setattr("devdull.orchestrator.cli.subprocess.Popen", fake_popen(run))
     assert main(["run", "--jobs", "1", "--platform", "GitHub"]) == 0
     assert resolutions == [Platform.GITHUB]
     assert environments == {"first": payload, "second": {}, "third": payload}
@@ -199,7 +199,7 @@ def test_failures_continue_and_findings_status_takes_precedence(
 ):
     returned = iter(codes)
     monkeypatch.setattr(
-        "dev.dull.orchestrator.cli.subprocess.Popen",
+        "devdull.orchestrator.cli.subprocess.Popen",
         fake_popen(lambda *args, **kwargs: SimpleNamespace(returncode=next(returned))),
     )
     assert main(["run", "--jobs", "1"]) == expected
@@ -216,7 +216,7 @@ def test_fail_fast_reports_unattempted_tools(monkeypatch, tools, capsys):
         calls.append(command)
         return SimpleNamespace(returncode=2)
 
-    monkeypatch.setattr("dev.dull.orchestrator.cli.subprocess.Popen", fake_popen(run))
+    monkeypatch.setattr("devdull.orchestrator.cli.subprocess.Popen", fake_popen(run))
     assert main(["run", "--jobs", "1", "--fail-fast"]) == 2
     assert len(calls) == 1
     assert (
@@ -232,7 +232,7 @@ def test_fail_fast_continues_after_findings(monkeypatch, tools):
         calls.append(command[-1])
         return SimpleNamespace(returncode=1 if len(calls) == 1 else 0)
 
-    monkeypatch.setattr("dev.dull.orchestrator.cli.subprocess.Popen", fake_popen(run))
+    monkeypatch.setattr("devdull.orchestrator.cli.subprocess.Popen", fake_popen(run))
     assert main(["run", "--jobs", "1", "--fail-fast"]) == 1
     assert calls == ["first", "second"]
 
@@ -244,8 +244,8 @@ def test_default_runs_tools_concurrently(monkeypatch, tools):
         barrier.wait(timeout=5)
         return SimpleNamespace(returncode=0)
 
-    monkeypatch.setattr("dev.dull.orchestrator.cli.os.cpu_count", lambda: 2)
-    monkeypatch.setattr("dev.dull.orchestrator.cli.subprocess.Popen", fake_popen(run))
+    monkeypatch.setattr("devdull.orchestrator.cli.os.cpu_count", lambda: 2)
+    monkeypatch.setattr("devdull.orchestrator.cli.subprocess.Popen", fake_popen(run))
     assert main(["run"]) == 0
 
 
@@ -271,12 +271,12 @@ def test_invalid_selection_runs_nothing(monkeypatch, tools, arguments):
     def forbidden(*args, **kwargs):
         raise AssertionError("invalid selection must run nothing")
 
-    monkeypatch.setattr("dev.dull.orchestrator.cli.subprocess.run", forbidden)
+    monkeypatch.setattr("devdull.orchestrator.cli.subprocess.run", forbidden)
     assert main(["run", *arguments]) == 2
 
 
 def test_empty_environment_is_visible_and_cannot_pass_a_run(monkeypatch, capsys):
-    monkeypatch.setattr("dev.dull.orchestrator.cli.discover", lambda: [])
+    monkeypatch.setattr("devdull.orchestrator.cli.discover", lambda: [])
     assert main(["list"]) == 0
     assert "No registered tools" in capsys.readouterr().out
     assert main(["run", "--jobs", "1"]) == 2
@@ -292,7 +292,7 @@ def test_unavailable_tool_does_not_prevent_ready_tool_execution(
         calls.append(command[-1])
         return SimpleNamespace(returncode=0)
 
-    monkeypatch.setattr("dev.dull.orchestrator.cli.subprocess.Popen", fake_popen(run))
+    monkeypatch.setattr("devdull.orchestrator.cli.subprocess.Popen", fake_popen(run))
     assert main(["run", "--jobs", "1"]) == 2
     assert calls == ["second"]
     assert "UNAVAILABLE" in capsys.readouterr().out
@@ -307,7 +307,7 @@ def test_launch_error_is_reported_and_later_tools_run(monkeypatch, tools, capsys
             raise PermissionError("denied")
         return SimpleNamespace(returncode=0)
 
-    monkeypatch.setattr("dev.dull.orchestrator.cli.subprocess.Popen", fake_popen(run))
+    monkeypatch.setattr("devdull.orchestrator.cli.subprocess.Popen", fake_popen(run))
     assert main(["run", "--jobs", "1"]) == 2
     assert calls == ["first", "second"]
     errors = capsys.readouterr().err
@@ -319,7 +319,7 @@ def test_markdown_summary_includes_unstarted_tools_after_error(
     monkeypatch, tools, tmp_path
 ):
     monkeypatch.setattr(
-        "dev.dull.orchestrator.cli.subprocess.Popen",
+        "devdull.orchestrator.cli.subprocess.Popen",
         fake_popen(lambda *args, **kwargs: SimpleNamespace(returncode=2)),
     )
     report = tmp_path / "summary.md"
@@ -340,7 +340,7 @@ def test_markdown_failure_preserves_findings_status(
     monkeypatch, tools, tmp_path, capsys, tool_status, expected
 ):
     monkeypatch.setattr(
-        "dev.dull.orchestrator.cli.subprocess.Popen",
+        "devdull.orchestrator.cli.subprocess.Popen",
         fake_popen(lambda *args, **kwargs: SimpleNamespace(returncode=tool_status)),
     )
     destination = tmp_path / "directory.md"
@@ -356,7 +356,7 @@ def test_invalid_markdown_destination_does_not_run_tools(
     def forbidden(*args, **kwargs):
         raise AssertionError("invalid summary path must not run tools")
 
-    monkeypatch.setattr("dev.dull.orchestrator.cli.subprocess.Popen", forbidden)
+    monkeypatch.setattr("devdull.orchestrator.cli.subprocess.Popen", forbidden)
     assert main(["run", "--summary-markdown", str(tmp_path / "summary.txt")]) == 2
     assert "must end in .md" in capsys.readouterr().err
 
@@ -368,7 +368,7 @@ def test_worker_invokes_default_arguments_and_resets_program_name(monkeypatch):
         received.append((arguments, sys.argv[:]))
         return 1
 
-    monkeypatch.setattr("dev.dull.orchestrator.worker.EntryPoint.load", lambda _: entry)
+    monkeypatch.setattr("devdull.orchestrator.worker.EntryPoint.load", lambda _: entry)
     monkeypatch.setattr(sys, "argv", ["worker", "sample:main", "example"])
     assert worker_main() == 1
     assert received == [([], ["example"])]
@@ -376,7 +376,7 @@ def test_worker_invokes_default_arguments_and_resets_program_name(monkeypatch):
 
 @pytest.mark.parametrize("entry", [object(), lambda _: None])
 def test_worker_rejects_invalid_callables_and_exit_codes(monkeypatch, capsys, entry):
-    monkeypatch.setattr("dev.dull.orchestrator.worker.EntryPoint.load", lambda _: entry)
+    monkeypatch.setattr("devdull.orchestrator.worker.EntryPoint.load", lambda _: entry)
     monkeypatch.setattr(sys, "argv", ["worker", "sample:main", "example"])
     assert worker_main() == 2
     assert "TypeError" in capsys.readouterr().err
@@ -386,7 +386,7 @@ def test_worker_classifies_plugin_crashes_as_tool_errors(monkeypatch, capsys):
     def crash(arguments):
         raise RuntimeError("plugin crashed")
 
-    monkeypatch.setattr("dev.dull.orchestrator.worker.EntryPoint.load", lambda _: crash)
+    monkeypatch.setattr("devdull.orchestrator.worker.EntryPoint.load", lambda _: crash)
     monkeypatch.setattr(sys, "argv", ["worker", "sample:main", "example"])
     assert worker_main() == 2
     assert "RuntimeError: plugin crashed" in capsys.readouterr().err
@@ -434,7 +434,7 @@ def test_worker_forwards_report_arguments(monkeypatch):
         received.append((options, sys.argv[:]))
         return 0
 
-    monkeypatch.setattr("dev.dull.orchestrator.worker.EntryPoint.load", lambda _: entry)
+    monkeypatch.setattr("devdull.orchestrator.worker.EntryPoint.load", lambda _: entry)
     monkeypatch.setattr(sys, "argv", ["worker", "sample:main", "example", *arguments])
     assert worker_main() == 0
     assert received == [(arguments, ["example", *arguments])]
@@ -455,8 +455,8 @@ def test_invalid_report_registration_prevents_all_execution(
     def forbidden(*args, **kwargs):
         raise AssertionError("invalid reports must not launch a scan")
 
-    monkeypatch.setattr("dev.dull.orchestrator.cli.subprocess.Popen", forbidden)
+    monkeypatch.setattr("devdull.orchestrator.cli.subprocess.Popen", forbidden)
     directory = tmp_path / "reports"
     assert main(["run", "--output-dir", str(directory)]) == 2
     assert not directory.exists()
-    assert "dull:" in capsys.readouterr().err
+    assert "devdull:" in capsys.readouterr().err

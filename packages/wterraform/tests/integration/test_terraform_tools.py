@@ -26,7 +26,7 @@ def run_wterraform(directory, *arguments):
         [
             sys.executable,
             "-m",
-            "dev.dull.wterraform",
+            "devdull.wterraform",
             *arguments,
         ],
         cwd=directory,
@@ -128,7 +128,7 @@ def test_invalid_tflint_config_is_an_error_not_a_passing_scan(tmp_path, samples)
 
 def test_orchestrator_discovers_and_runs_terraform_wrapper(tmp_path, samples):
     completed = subprocess.run(
-        [sys.executable, "-m", "dev.dull.orchestrator", "run", "wterraform"],
+        [sys.executable, "-m", "devdull.orchestrator", "run", "wterraform"],
         cwd=samples / "passing",
         capture_output=True,
         text=True,

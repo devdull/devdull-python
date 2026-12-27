@@ -1,9 +1,9 @@
 # Add a custom checker to /dev/dull
 
 A custom checker is a Python package that registers a `Tool` in the
-`dev.dull.tools` entry-point group. Install it in the same Python environment
-as `dull`. It then appears in `dull list` and can run independently or as part
-of `dull run`.
+`devdull.tools` entry-point group. Install it in the same Python environment
+as `devdull`. It then appears in `devdull list` and can run independently or as part
+of `devdull run`.
 
 The example below builds `wlineend`, a read-only check for a final newline in
 nonempty UTF-8 `.txt` files in the working directory. It uses Python's standard
@@ -17,22 +17,21 @@ Create this layout in a directory of your choice.
 wlineend/
   pyproject.toml
   src/
-    dev/
-      dull/
-        wlineend/
-          __init__.py
-          plugin.py
-          cli.py
+    devdull/
+      wlineend/
+        __init__.py
+        plugin.py
+        cli.py
 ```
 
-Leave `dev/` and `dev/dull/` without `__init__.py`; they are implicit namespace
-packages. The concrete `dev/dull/wlineend` package contains an `__init__.py`.
-Put this in it:
+Leave `devdull/` without `__init__.py`; it is an implicit namespace package.
+The concrete `devdull/wlineend` package contains an `__init__.py`. Put this in
+it:
 
 ```python
 from importlib.metadata import version
 
-__version__ = version("dev.dull.wlineend")
+__version__ = version("devdull.wlineend")
 ```
 
 Put the following in `wlineend/pyproject.toml`.
@@ -43,29 +42,29 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "dev.dull.wlineend"
+name = "devdull.wlineend"
 version = "0.1.0"
 requires-python = ">=3.11,<3.15"
-dependencies = ["dev.dull.common", "dev.dull.pytest"]
+dependencies = ["devdull.common", "devdull.pytest"]
 
 [project.scripts]
-wlineend = "dev.dull.wlineend.cli:main"
+wlineend = "devdull.wlineend.cli:main"
 
-[project.entry-points."dev.dull.tools"]
-wlineend = "dev.dull.wlineend.plugin:tool"
+[project.entry-points."devdull.tools"]
+wlineend = "devdull.wlineend.plugin:tool"
 
 [tool.setuptools.packages.find]
 where = ["src"]
-include = ["dev.dull.wlineend*"]
+include = ["devdull.wlineend*"]
 namespaces = true
 ```
 
-Put the descriptor in `src/dev/dull/wlineend/plugin.py`. Loading it should be
+Put the descriptor in `src/devdull/wlineend/plugin.py`. Loading it should be
 side-effect free. The registration name and `Tool.name` must match and be
 unique among installed checkers.
 
 ```python
-from dev.dull.common import Tool
+from devdull.common import Tool
 
 TOOL_NAME = "wlineend"
 DEFAULT_REPORT = "TEST-wlineend.xml"
@@ -73,7 +72,7 @@ DEFAULT_REPORT = "TEST-wlineend.xml"
 tool = Tool(
     name=TOOL_NAME,
     description="Check final newlines in UTF-8 text files",
-    entry_point="dev.dull.wlineend.cli:main",
+    entry_point="devdull.wlineend.cli:main",
     report_filename=DEFAULT_REPORT,
     supports_version=True,
 )
@@ -86,7 +85,7 @@ filename so several checkers can write to the same directory.
 
 ## 2. Implement the scan and reporting
 
-Put this in `src/dev/dull/wlineend/cli.py`. The shared reporter prints every
+Put this in `src/devdull/wlineend/cli.py`. The shared reporter prints every
 discovered file, groups findings by file, and writes the corresponding JUnit
 cases.
 
@@ -97,9 +96,9 @@ import sys
 import time
 from pathlib import Path
 
-from dev.dull.common.pytest import PytestActivityLabels
-from dev.dull.common.versions import print_version
-from dev.dull.pytest import (
+from devdull.common.pytest import PytestActivityLabels
+from devdull.common.versions import print_version
+from devdull.pytest import (
     FileScanResult,
     PytestJUnitReport,
     print_command_collection,
@@ -107,9 +106,9 @@ from dev.dull.pytest import (
     print_pytest_summary,
     write_report_safely,
 )
-from dev.dull.wlineend import __version__
+from devdull.wlineend import __version__
 
-from dev.dull.wlineend import plugin
+from devdull.wlineend import plugin
 
 
 class LineendReport(PytestJUnitReport):
@@ -215,11 +214,11 @@ and one finding. Both scan commands should exit `1`.
 ```sh
 printf 'ready\n' > good.txt
 printf 'missing newline' > bad.txt
-dull list
-dull --version
+devdull list
+devdull --version
 wlineend --version
 wlineend
-dull run wlineend --output-dir ./reports
+devdull run wlineend --output-dir ./reports
 ```
 
 Confirm that both files appear in the terminal and
@@ -230,8 +229,8 @@ Then add a `.txt` file containing invalid UTF-8 and rerun for exit `2`.
 
 - For a Python dependency, list it in `[project].dependencies` and
   `required_distributions`. For a separately installed command, use
-  `required_executables` so `dull list` can flag a missing backend on `PATH`.
-  The [Wterraform descriptor](packages/wterraform/src/dev/dull/wterraform/plugin.py)
+  `required_executables` so `devdull list` can flag a missing backend on `PATH`.
+  The [Wterraform descriptor](packages/wterraform/src/devdull/wterraform/plugin.py)
   declares two executables.
 - For subprocess backends, use `CommandScanResult.run()` to capture the actual
   command and timing. Map the backend status to the wrapper's exit codes and
@@ -241,7 +240,7 @@ Then add a `.txt` file containing invalid UTF-8 and rerun for exit `2`.
   `print_package_version()` for Python package versions and
   `executable_version()` with `print_version()` for commands that support
   `--version`.
-- `dull outdated` uses installed dependency metadata for Python packages. To
+- `devdull outdated` uses installed dependency metadata for Python packages. To
   enable release checks for an external tool, declare a `BackendSource` in
   `backend_sources`. Its name must match the key in your `--version` JSON.
   See the [controller guide](packages/dull/README.md) for source overrides and

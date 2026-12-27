@@ -4,10 +4,10 @@ import json
 import xml.etree.ElementTree as ET
 
 import pytest
-from dev.dull.pytest import FileScanResult
-from dev.dull.wjson.cli import main
-from dev.dull.wjson.discovery import discover
-from dev.dull.wjson.runner import scan
+from devdull.pytest import FileScanResult
+from devdull.wjson.cli import main
+from devdull.wjson.discovery import discover
+from devdull.wjson.runner import scan
 
 pytestmark = pytest.mark.unit
 
@@ -64,7 +64,7 @@ def test_clean_nested_objects_need_no_source_location_pass(tmp_path, monkeypatch
     def unexpected_token_pass(_source):
         pytest.fail("Clean JSON does not need a second token scan")
 
-    monkeypatch.setattr("dev.dull.wjson.runner._inspect_tokens", unexpected_token_pass)
+    monkeypatch.setattr("devdull.wjson.runner._inspect_tokens", unexpected_token_pass)
     result = inspect(tmp_path, r'[{"name": "NaN"}, {"\u006eame": "other"}]')
     assert not result.warnings
     assert not result.diagnostics
@@ -187,7 +187,7 @@ def test_read_error_is_a_tooling_error_with_inventory_retained(
     def unreadable(path):
         raise PermissionError("Cannot read source.json")
 
-    monkeypatch.setattr("dev.dull.wjson.runner._validate", unreadable)
+    monkeypatch.setattr("devdull.wjson.runner._validate", unreadable)
     assert main([]) == 2
     root = ET.parse("TEST-wjson.xml").getroot()
     assert root.get("errors") == "1"
@@ -204,7 +204,7 @@ def test_decoder_capacity_failure_is_not_misreported_as_invalid_json(
     def too_deep(*args, **kwargs):
         raise RecursionError("capacity")
 
-    monkeypatch.setattr("dev.dull.wjson.runner.json.loads", too_deep)
+    monkeypatch.setattr("devdull.wjson.runner.json.loads", too_deep)
     assert main([]) == 2
     root = ET.parse("TEST-wjson.xml").getroot()
     assert root.get("failures") == "0"

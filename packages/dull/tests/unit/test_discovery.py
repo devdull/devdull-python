@@ -5,8 +5,8 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from dev.dull.common import TOOL_ENTRY_POINT_GROUP, Tool
-from dev.dull.orchestrator.discovery import discover
+from devdull.common import TOOL_ENTRY_POINT_GROUP, Tool
+from devdull.orchestrator.discovery import discover
 
 pytestmark = pytest.mark.unit
 
@@ -38,7 +38,7 @@ def test_metadata_discovery_is_sorted_and_records_origin(monkeypatch):
         return [provider("second"), provider("first")]
 
     monkeypatch.setattr(
-        "dev.dull.orchestrator.discovery.metadata.entry_points", entry_points
+        "devdull.orchestrator.discovery.metadata.entry_points", entry_points
     )
     capabilities = discover()
     assert [item.name for item in capabilities] == ["first", "second"]
@@ -66,7 +66,7 @@ def test_broken_registration_does_not_hide_other_tools(
     monkeypatch, registration, message
 ):
     monkeypatch.setattr(
-        "dev.dull.orchestrator.discovery.metadata.entry_points",
+        "devdull.orchestrator.discovery.metadata.entry_points",
         lambda **_: [registration, provider("good")],
     )
     bad, good = discover()
@@ -83,7 +83,7 @@ def test_missing_requirements_are_listed_together(monkeypatch):
         ("missing-exe", "present-exe"),
     )
     monkeypatch.setattr(
-        "dev.dull.orchestrator.discovery.metadata.entry_points",
+        "devdull.orchestrator.discovery.metadata.entry_points",
         lambda **_: [provider("sample", tool)],
     )
 
@@ -91,10 +91,10 @@ def test_missing_requirements_are_listed_together(monkeypatch):
         raise PackageNotFoundError(name)
 
     monkeypatch.setattr(
-        "dev.dull.orchestrator.discovery.metadata.version", missing_version
+        "devdull.orchestrator.discovery.metadata.version", missing_version
     )
     monkeypatch.setattr(
-        "dev.dull.orchestrator.discovery.shutil.which",
+        "devdull.orchestrator.discovery.shutil.which",
         lambda name: "/bin/present" if name == "present-exe" else None,
     )
     (capability,) = discover()
@@ -108,7 +108,7 @@ def test_duplicate_names_are_unavailable_and_not_loaded(monkeypatch):
         provider("same", error=AssertionError("must not load")) for _ in range(2)
     ]
     monkeypatch.setattr(
-        "dev.dull.orchestrator.discovery.metadata.entry_points",
+        "devdull.orchestrator.discovery.metadata.entry_points",
         lambda **_: registrations,
     )
     assert all(item.problem == "Duplicate tool registration" for item in discover())

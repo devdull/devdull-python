@@ -3,8 +3,8 @@ from pathlib import Path
 
 import pytest
 
-from dev.dull.common.pytest import PytestActivityLabels
-from dev.dull.pytest import FileScanResult, PytestJUnitReport, print_pytest_summary
+from devdull.common.pytest import PytestActivityLabels
+from devdull.pytest import FileScanResult, PytestJUnitReport, print_pytest_summary
 
 
 pytestmark = pytest.mark.unit

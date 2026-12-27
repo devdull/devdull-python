@@ -3,15 +3,15 @@ requires = ["setuptools==84.2.1"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "dev.dull.wyamllint"
+name = "devdull.wyamllint"
 version = "0.1.0"
 description = "Per-file pytest reporting wrapper for yamllint"
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.11,<3.15"
 dependencies = [
-    "dev.dull.common",
-    "dev.dull.pytest",
+    "devdull.common",
+    "devdull.pytest",
     "yamllint>=1.29.0",
 ]
 classifiers = [
@@ -22,13 +22,13 @@ classifiers = [
     "Operating System :: OS Independent",
 ]
 
-[project.entry-points."dev.dull.tools"]
-wyamllint = "dev.dull.wyamllint.plugin:tool"
+[project.entry-points."devdull.tools"]
+wyamllint = "devdull.wyamllint.plugin:tool"
 
 [project.scripts]
-wyamllint = "dev.dull.wyamllint.cli:main"
+wyamllint = "devdull.wyamllint.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
-include = ["dev.dull.wyamllint*"]
+include = ["devdull.wyamllint*"]
 namespaces = true

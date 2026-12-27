@@ -2,7 +2,7 @@
 
 # /dev/dull · Common
 
-`dev.dull.common` provides shared identity and diagnostic contracts for the
+`devdull.common` provides shared identity and diagnostic contracts for the
 [/dev/dull workspace](../../README.md). This package lets tools and report
 writers agree on diagnostic fields and tool-specific labels.
 
@@ -20,7 +20,7 @@ The [reporting package](../pytest/README.md) uses these contracts;
 ## Use
 
 ```python
-from dev.dull.common import DIAGNOSTIC_FILENAME, PytestActivityLabels
+from devdull.common import DIAGNOSTIC_FILENAME, PytestActivityLabels
 
 labels = PytestActivityLabels(
     violation_type="ExampleViolation",

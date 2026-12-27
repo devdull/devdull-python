@@ -7,14 +7,14 @@ import xml.etree.ElementTree as ET
 
 import pytest
 
-from dev.dull.wcheckov.cli import main
+from devdull.wcheckov.cli import main
 
 
 @pytest.mark.unit
 def test_missing_checkov_preserves_discovered_files(tmp_path, monkeypatch, capsys):
     source = tmp_path / "main.tf"
     source.write_text("locals { enabled = true }\n", encoding="utf-8")
-    monkeypatch.setattr("dev.dull.wcheckov.runner.shutil.which", lambda _: None)
+    monkeypatch.setattr("devdull.wcheckov.runner.shutil.which", lambda _: None)
     report = tmp_path / "report.xml"
 
     assert main(["-o", str(report), str(tmp_path)]) == 2

@@ -1,4 +1,4 @@
-# `dev.dull.wpymarkdown`
+# `devdull.wpymarkdown`
 
 `wpymarkdown` wraps PyMarkdown and writes a JUnit testcase for every Markdown
 file scanned. It reports the wrapper and linter versions together.
@@ -22,5 +22,5 @@ minimum supported version because it adds YAML configuration-file support.
 ## Optional orchestration
 
 Run this wrapper with its defaults alongside other installed tools using
-`dull run wpymarkdown`. See the [controller guide](../dull/README.md) for
+`devdull run wpymarkdown`. See the [controller guide](../dull/README.md) for
 discovery, tool selection and execution.

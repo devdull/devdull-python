@@ -16,7 +16,7 @@ uv run wjson config/ settings.json
 uv run wjson --fail-on-duplicate-keys
 uv run wjson --duplicate-keys allow
 uv run wjson -o reports/TEST-json.xml config/
-uv run dull run wjson
+uv run devdull run wjson
 ```
 
 Requires Python 3.11–3.14. By default, the current directory is searched

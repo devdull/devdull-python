@@ -8,7 +8,7 @@ import shutil
 import subprocess
 from typing import Any
 
-from dev.dull.wruff.common.constants import (
+from devdull.wruff.common.constants import (
     ARGUMENT_SEPARATOR, DIAGNOSTIC_END_LOCATION, DIAGNOSTIC_FILENAME,
     DIAGNOSTIC_LOCATION, DIAGNOSTIC_MESSAGE, LOCATION_COLUMN, LOCATION_ROW,
     RUFF_EXECUTABLE, TEXT_ENCODING, VERSION_OPTION, VERSION_TIMEOUT_SECONDS,

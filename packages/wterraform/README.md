@@ -18,7 +18,7 @@ uv run wterraform --version
 uv run wterraform iac/
 uv run wterraform main.tf environments/staging.tfvars
 uv run wterraform -c .tflint.hcl -o reports/TEST-terraform.xml iac/
-uv run dull run wterraform
+uv run devdull run wterraform
 ```
 
 The default path is the current directory; the default report is

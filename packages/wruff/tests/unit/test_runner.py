@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from dev.dull.wruff.runner import Scan, hidden_exclusion_option, ruff_version, scan, validate_options
+from devdull.wruff.runner import Scan, hidden_exclusion_option, ruff_version, scan, validate_options
 
 
 pytestmark = pytest.mark.unit
@@ -12,7 +12,7 @@ pytestmark = pytest.mark.unit
 
 @pytest.fixture
 def ruff_commands(monkeypatch):
-    monkeypatch.setattr("dev.dull.wruff.runner.shutil.which", lambda _: "ruff")
+    monkeypatch.setattr("devdull.wruff.runner.shutil.which", lambda _: "ruff")
     return (
         ["ruff", "check", hidden_exclusion_option({".github"}), "--no-fix", "--no-fix-only", "--show-files", "--", "."],
         ["ruff", "check", hidden_exclusion_option({".github"}), "--no-fix", "--no-fix-only", "--output-format", "json", "--", "."],
@@ -52,7 +52,7 @@ def test_new_lint_options_are_forwarded_unchanged(fp, ruff_commands):
 
 
 def test_forwarded_arguments_do_not_add_an_empty_path_separator(fp, monkeypatch):
-    monkeypatch.setattr("dev.dull.wruff.runner.shutil.which", lambda _: "ruff")
+    monkeypatch.setattr("devdull.wruff.runner.shutil.which", lambda _: "ruff")
     common = ["ruff", "check", "src", "--ignore", "F841", hidden_exclusion_option({".github"}), "--no-fix", "--no-fix-only"]
     discovery = [*common, "--show-files"]
     check = [*common, "--output-format", "json"]
@@ -66,7 +66,7 @@ def test_forwarded_arguments_do_not_add_an_empty_path_separator(fp, monkeypatch)
 
 def test_commands_record_their_own_elapsed_time(fp, ruff_commands, monkeypatch):
     ticks = iter([10.0, 10.14, 20.0, 20.26])
-    monkeypatch.setattr("dev.dull.wruff.runner.time", SimpleNamespace(perf_counter=lambda: next(ticks)))
+    monkeypatch.setattr("devdull.wruff.runner.time", SimpleNamespace(perf_counter=lambda: next(ticks)))
     discovery, check = ruff_commands
     fp.register(discovery, stdout="")
     fp.register(check, stdout="[]")
@@ -77,7 +77,7 @@ def test_commands_record_their_own_elapsed_time(fp, ruff_commands, monkeypatch):
 
 
 def test_missing_ruff(monkeypatch):
-    monkeypatch.setattr("dev.dull.wruff.runner.shutil.which", lambda _: None)
+    monkeypatch.setattr("devdull.wruff.runner.shutil.which", lambda _: None)
     with pytest.raises(FileNotFoundError, match="PATH"):
         scan(["."], [], Scan(), {".github"})
 
@@ -116,7 +116,7 @@ def test_execution_error(fp, ruff_commands):
 
 @pytest.mark.parametrize("error", [PermissionError("denied"), subprocess.TimeoutExpired(["ruff", "--version"], 5)])
 def test_unavailable_version_does_not_fail(fp, monkeypatch, error):
-    monkeypatch.setattr("dev.dull.wruff.runner.shutil.which", lambda _: "ruff")
+    monkeypatch.setattr("devdull.wruff.runner.shutil.which", lambda _: "ruff")
     def fail(process):
         raise error
     fp.register(["ruff", "--version"], callback=fail)

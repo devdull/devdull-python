@@ -7,9 +7,9 @@ from pathlib import Path
 
 import pytest
 
-from dev.dull.orchestrator.cli import main as dull
-from dev.dull.wmypy import __version__
-from dev.dull.wmypy.cli import main
+from devdull.orchestrator.cli import main as dull
+from devdull.wmypy import __version__
+from devdull.wmypy.cli import main
 
 pytestmark = pytest.mark.integration
 
@@ -64,7 +64,7 @@ def test_controller_uses_mypy_config_and_common_platform_folders(
     monkeypatch.chdir(tmp_path)
     Path("pyproject.toml").write_text(
         '[tool.mypy]\nfiles = ["src"]\nexclude = "excluded/"\n'
-        '[tool.dull.discovery]\ninclude-folders = [".project"]\n',
+        '[tool.devdull.discovery]\ninclude-folders = [".project"]\n',
         encoding="utf-8",
     )
     expected = {

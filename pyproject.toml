@@ -17,20 +17,20 @@ members = [
 ]
 
 [tool.uv.sources]
-"dev.dull.wjson" = { workspace = true }
-"dev.dull.wterraform" = { workspace = true }
-"dev.dull.wcheckov" = { workspace = true }
-"dev.dull" = { workspace = true }
-"dev.dull.common" = { workspace = true }
-"dev.dull.pytest" = { workspace = true }
-"dev.dull.wyamllint" = { workspace = true }
-"dev.dull.wbandit" = { workspace = true }
-"dev.dull.wpylint" = { workspace = true }
-"dev.dull.wmypy" = { workspace = true }
-"dev.dull.wruff" = { workspace = true }
-"dev.dull.wcodespell" = { workspace = true }
-"dev.dull.wpymarkdown" = { workspace = true }
-"dev.dull.wpysentry" = { workspace = true }
+"devdull.wjson" = { workspace = true }
+"devdull.wterraform" = { workspace = true }
+"devdull.wcheckov" = { workspace = true }
+"devdull" = { workspace = true }
+"devdull.common" = { workspace = true }
+"devdull.pytest" = { workspace = true }
+"devdull.wyamllint" = { workspace = true }
+"devdull.wbandit" = { workspace = true }
+"devdull.wpylint" = { workspace = true }
+"devdull.wmypy" = { workspace = true }
+"devdull.wruff" = { workspace = true }
+"devdull.wcodespell" = { workspace = true }
+"devdull.wpymarkdown" = { workspace = true }
+"devdull.wpysentry" = { workspace = true }
 
 [dependency-groups]
 dev = [
@@ -67,38 +67,38 @@ markers = [
 addopts = [
     "--strict-markers",
     "--junitxml=TEST-pytest.xml",
-    "--cov=dev.dull.wjson",
-    "--cov=dev.dull.wterraform",
-    "--cov=dev.dull.wcheckov",
-    "--cov=dev.dull.orchestrator",
-    "--cov=dev.dull.wruff",
-    "--cov=dev.dull.wyamllint",
-    "--cov=dev.dull.wbandit",
-    "--cov=dev.dull.wpylint",
-    "--cov=dev.dull.wmypy",
-    "--cov=dev.dull.wcodespell",
-    "--cov=dev.dull.wpymarkdown",
-    "--cov=dev.dull.wpysentry",
+    "--cov=devdull.wjson",
+    "--cov=devdull.wterraform",
+    "--cov=devdull.wcheckov",
+    "--cov=devdull.orchestrator",
+    "--cov=devdull.wruff",
+    "--cov=devdull.wyamllint",
+    "--cov=devdull.wbandit",
+    "--cov=devdull.wpylint",
+    "--cov=devdull.wmypy",
+    "--cov=devdull.wcodespell",
+    "--cov=devdull.wpymarkdown",
+    "--cov=devdull.wpysentry",
     "--cov-report=term-missing",
     "--cov-report=xml:coverage.xml",
 ]
 
 [tool.mypy]
 files = [
-    "packages/wjson/src/dev/dull",
-    "packages/wterraform/src/dev/dull",
-    "packages/wcheckov/src/dev/dull",
-    "packages/dull/src/dev/dull",
-    "packages/wruff/src/dev/dull",
-    "packages/common/src/dev/dull",
-    "packages/pytest/src/dev/dull",
-    "packages/wyamllint/src/dev/dull",
-    "packages/wbandit/src/dev/dull",
-    "packages/wpylint/src/dev/dull",
-    "packages/wmypy/src/dev/dull",
-    "packages/wcodespell/src/dev/dull",
-    "packages/wpymarkdown/src/dev/dull",
-    "packages/wpysentry/src/dev/dull",
+    "packages/wjson/src/devdull",
+    "packages/wterraform/src/devdull",
+    "packages/wcheckov/src/devdull",
+    "packages/dull/src/devdull",
+    "packages/wruff/src/devdull",
+    "packages/common/src/devdull",
+    "packages/pytest/src/devdull",
+    "packages/wyamllint/src/devdull",
+    "packages/wbandit/src/devdull",
+    "packages/wpylint/src/devdull",
+    "packages/wmypy/src/devdull",
+    "packages/wcodespell/src/devdull",
+    "packages/wpymarkdown/src/devdull",
+    "packages/wpysentry/src/devdull",
 ]
 mypy_path = "$MYPY_CONFIG_FILE_DIR/packages/wjson/src,$MYPY_CONFIG_FILE_DIR/packages/wterraform/src,$MYPY_CONFIG_FILE_DIR/packages/wcheckov/src,$MYPY_CONFIG_FILE_DIR/packages/dull/src,$MYPY_CONFIG_FILE_DIR/packages/wruff/src,$MYPY_CONFIG_FILE_DIR/packages/common/src,$MYPY_CONFIG_FILE_DIR/packages/pytest/src,$MYPY_CONFIG_FILE_DIR/packages/wyamllint/src,$MYPY_CONFIG_FILE_DIR/packages/wbandit/src,$MYPY_CONFIG_FILE_DIR/packages/wpylint/src,$MYPY_CONFIG_FILE_DIR/packages/wmypy/src,$MYPY_CONFIG_FILE_DIR/packages/wcodespell/src,$MYPY_CONFIG_FILE_DIR/packages/wpymarkdown/src,$MYPY_CONFIG_FILE_DIR/packages/wpysentry/src"
 explicit_package_bases = true
@@ -134,7 +134,7 @@ exclude_dirs = [
 ignore-words-list = "astroid"
 skip = 'dull-output.txt,*/dull-output.txt,*\dull-output.txt'
 
-[tool.dull.discovery]
+[tool.devdull.discovery]
 # Extra dot-prefixed folder names to scan alongside the common defaults.
 include-folders = []
 
