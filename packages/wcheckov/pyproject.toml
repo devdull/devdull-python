@@ -32,4 +32,8 @@ wcheckov = "devdull.wcheckov.cli:main"
 [tool.setuptools.packages.find]
 where = ["src"]
 include = ["devdull.wcheckov*"]
+exclude = ["tests", "tests.*"]
 namespaces = true
+
+[tool.setuptools.exclude-package-data]
+"*" = ["tests", "tests/*"]

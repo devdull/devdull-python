@@ -14,6 +14,8 @@ the requested directory gets a separate terminal result and JUnit testcase.
 Pass a specific project directory to limit discovery to that subtree. When a
 workspace already has a shared `uv.lock`, Wpysentry reads the lockfile directly
 and audits the root and members with their own locked dependencies.
+Projects using `pip.lock`, `Pipfile.lock`, `poetry.lock`, `requirements.txt`,
+or `pylock*.toml` are also discovered and passed to PySentry unchanged.
 
 Per-project reporting does not require the `uv` command. PySentry uses each
 project's lockfile when available. For projects without a lockfile, configure

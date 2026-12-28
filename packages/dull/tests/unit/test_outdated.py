@@ -3,6 +3,7 @@
 import json
 import subprocess
 from dataclasses import replace
+from pathlib import Path
 
 import pytest
 from devdull.common import Tool
@@ -16,14 +17,28 @@ from packaging.version import Version
 pytestmark = pytest.mark.unit
 
 
-def _capability(name, **options):
-    tool = Tool(name, "Checks", f"{name}:main", supports_version=True, **options)
+def _capability(
+    name: str,
+    *,
+    backend_sources: tuple[BackendSource, ...] = (),
+    required_distributions: tuple[str, ...] = (),
+) -> Capability:
+    """Implement the  capability helper."""
+    tool = Tool(
+        name,
+        "Checks",
+        f"{name}:main",
+        supports_version=True,
+        backend_sources=backend_sources,
+        required_distributions=required_distributions,
+    )
     return Capability(name, name, "1.0", ".", tool)
 
 
 def test_outdated_compares_each_backend_and_intersects_constraints(
-    tmp_path, monkeypatch, capsys
-):
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Test outdated compares each backend and intersects constraints."""
     monkeypatch.chdir(tmp_path)
     (tmp_path / "pyproject.toml").write_text(
         '[tool.devdull.outdated.ruff]\nsource = "https://mirror.example/simple/ruff/"\n'
@@ -45,7 +60,8 @@ def test_outdated_compares_each_backend_and_intersects_constraints(
         "wruff": {"ruff": "1.0"},
     }
 
-    def run(command, **_options):
+    def run(command: list[str], **_options: object) -> subprocess.CompletedProcess[str]:
+        """Implement the run helper."""
         wrapper = command[-2]
         assert command[-1] == "--version"
         output = json.dumps(
@@ -53,7 +69,10 @@ def test_outdated_compares_each_backend_and_intersects_constraints(
         )
         return subprocess.CompletedProcess(command, 0, output, "")
 
-    def newest(source, constraint, *, local_python):
+    def newest(
+        source: BackendSource, constraint: SpecifierSet, *, local_python: bool
+    ) -> Version:
+        """Implement the newest helper."""
         if source.name == "ruff":
             assert local_python
             assert source.url == "https://mirror.example/simple/ruff/"
@@ -76,7 +95,10 @@ def test_outdated_compares_each_backend_and_intersects_constraints(
     assert rows["tflint"]["latest_allowed"] == "2.1"
 
 
-def test_outdated_reports_lookup_failure_and_continues(tmp_path, monkeypatch, capsys):
+def test_outdated_reports_lookup_failure_and_continues(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Test outdated reports lookup failure and continues."""
     monkeypatch.chdir(tmp_path)
     tool = _capability(
         "wrapper",
@@ -86,7 +108,8 @@ def test_outdated_reports_lookup_failure_and_continues(tmp_path, monkeypatch, ca
         ),
     )
 
-    def newest(source, *_args, **_options):
+    def newest(source: BackendSource, *_args: object, **_options: object) -> Version:
+        """Implement the newest helper."""
         if source.name == "failed":
             raise TimeoutError("request timed out")
         return Version("1.0")
@@ -105,8 +128,9 @@ def test_outdated_reports_lookup_failure_and_continues(tmp_path, monkeypatch, ca
 
 
 def test_python_index_filters_yanked_prerelease_incompatible_and_out_of_range(
-    monkeypatch,
-):
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Test python index filters yanked prerelease incompatible and out of range."""
     files = [
         {"filename": "example-1.2-py3-none-any.whl"},
         {"filename": "example-1.3-py3-none-any.whl", "requires-python": ">=99"},
@@ -127,7 +151,10 @@ def test_python_index_filters_yanked_prerelease_incompatible_and_out_of_range(
     ) == Version("1.4")
 
 
-def test_native_releases_use_platform_assets_and_github_pagination(monkeypatch):
+def test_native_releases_use_platform_assets_and_github_pagination(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Test native releases use platform assets and github pagination."""
     monkeypatch.setattr(releases, "_native_platform", lambda: ("linux", "amd64"))
     github = BackendSource("tflint", "github", "https://example.org/tflint")
     terraform = replace(
@@ -150,7 +177,8 @@ def test_native_releases_use_platform_assets_and_github_pagination(monkeypatch):
             },
             "",
         ),
-        github.url + "?per_page=100": (
+        github.url
+        + "?per_page=100": (
             [
                 {"tag_name": "v3.0", "assets": [asset]},
                 {"tag_name": "v2.5", "assets": [{"name": "tflint_linux_arm64.zip"}]},

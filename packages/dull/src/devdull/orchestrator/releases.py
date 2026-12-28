@@ -10,6 +10,7 @@ from typing import Any
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
+from devdull.common.tools import BackendSource
 from packaging.specifiers import InvalidSpecifier, SpecifierSet
 from packaging.tags import Tag, sys_tags
 from packaging.utils import (
@@ -19,8 +20,6 @@ from packaging.utils import (
     parse_wheel_filename,
 )
 from packaging.version import InvalidVersion, Version
-
-from devdull.common.tools import BackendSource
 
 _PYTHON_INDEX = "application/vnd.pypi.simple.v1+json"
 _GITHUB_RELEASES = "application/vnd.github+json"
@@ -38,7 +37,7 @@ def validate_source(url: str) -> None:
 def _get_json(url: str, accept: str) -> tuple[Any, str]:
     validate_source(url)
     request = Request(url, headers={"Accept": accept, "User-Agent": "dev-devdull"})
-    with urlopen(request, timeout=8) as response:
+    with urlopen(request, timeout=8) as response:  # nosec B310: HTTPS validated
         validate_source(response.geturl())
         return json.load(response), response.headers.get("Link", "")
 
@@ -64,7 +63,7 @@ def _python_releases(
 ) -> Iterator[Version]:
     data, _ = _get_json(url, _PYTHON_INDEX)
     if not isinstance(data, dict) or not isinstance(data.get("files"), list):
-        raise ValueError("Expected Python Simple Index JSON metadata.")
+        raise TypeError("Expected Python Simple Index JSON metadata.")
     exact_pin = any(
         spec.operator in ("==", "===") and not spec.version.endswith(".*")
         for spec in constraint
@@ -100,7 +99,7 @@ def _native_platform() -> tuple[str, str]:
 def _hashicorp_releases(url: str) -> Iterator[str]:
     data, _ = _get_json(url, "application/json")
     if not isinstance(data, dict) or not isinstance(data.get("versions"), dict):
-        raise ValueError("Expected a HashiCorp release index.")
+        raise TypeError("Expected a HashiCorp release index.")
     operating_system, architecture = _native_platform()
     for release in data["versions"].values():
         if any(
@@ -117,11 +116,11 @@ def _github_releases(url: str, name: str, prereleases: bool) -> Iterator[str]:
     visited = set()
     while page:
         if page in visited:
-            raise ValueError("Release metadata contains a pagination loop.")
+            raise TypeError("Release metadata contains a pagination loop.")
         visited.add(page)
         data, link = _get_json(page, _GITHUB_RELEASES)
         if not isinstance(data, list):
-            raise ValueError("Expected a GitHub release list.")
+            raise TypeError("Expected a GitHub release list.")
         for release in data:
             if release.get("draft") or (release.get("prerelease") and not prereleases):
                 continue

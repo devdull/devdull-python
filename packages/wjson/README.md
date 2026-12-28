@@ -1,6 +1,7 @@
-<img src="../../images/dullcheck-app-mark-large.png" alt="/dev/dull icon" width="80">
-
 # /dev/dull · Wjson
+
+<!-- pyml disable-next-line MD033 -->
+<img src="../../images/dullcheck-app-mark-large.png" alt="/dev/dull icon" width="80">
 
 `wjson` validates JSON files read-only and audits every file using the suite's
 pytest-style terminal output and one JUnit testcase per file. It uses Python's
@@ -41,19 +42,23 @@ Duplicate keys are checked within each object, including nested objects and
 escaped equivalents such as `"name"` and `"\u006eame"`. Reusing a key in a different
 object is valid. Choose the duplicate-key policy:
 
+<!-- pyml disable line-length -->
 | Option | Behaviour |
 | --- | --- |
 | Default / `--duplicate-keys warn` | Warn, but keep the file passing |
 | `--duplicate-keys error` / `--fail-on-duplicate-keys` | Fail the file |
 | `--duplicate-keys allow` | Do not fail on duplicates; warn that enforcement was skipped |
+<!-- pyml enable line-length -->
 
 Diagnostics identify the repeated key's line and column and where it first
 appeared, with guidance to remove or rename it. Wjson does not choose which value
 to keep or modify the source. For example:
 
+<!-- pyml disable line-length -->
 ```text
 duplicate-key: "enabled" repeated; first defined at 2:3. Remove or rename the duplicate key. (8:3)
 ```
+<!-- pyml enable line-length -->
 
 The terminal includes a warnings summary. JUnit keeps warning-only files passing,
 with warning details and structured JSON in each testcase's `system-out`.

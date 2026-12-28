@@ -3,23 +3,28 @@
 import json
 import subprocess
 import xml.etree.ElementTree as ET
+from collections.abc import Callable
+from pathlib import Path
 
 import pytest
 
 pytestmark = pytest.mark.integration
 
 
-def _run(directory, *args):
+def _run(directory: Path, *args: str) -> subprocess.CompletedProcess[str]:
+    """Implement the  run helper."""
     return subprocess.run(
         ["wpylint", *args], cwd=directory, capture_output=True, text=True, check=False
     )
 
 
-def test_clean_and_mixed_scan_respect_configuration(tmp_path):
+def test_clean_and_mixed_scan_respect_configuration(tmp_path: Path) -> None:
+    """Test clean and mixed scan respect configuration."""
     config = tmp_path / "pyproject.toml"
     config.write_text(
         '[tool.pylint.main]\nignore = ["ignored.py"]\n'
-        '[tool.pylint.messages_control]\ndisable = ["all"]\nenable = ["unused-import"]\n'
+        "[tool.pylint.messages_control]\n"
+        'disable = ["all"]\nenable = ["unused-import"]\n'
         '[tool.pylint.reports]\noutput-format = "text:extra.txt"\n',
         encoding="utf-8",
     )
@@ -62,22 +67,30 @@ def test_clean_and_mixed_scan_respect_configuration(tmp_path):
         "passing.py",
     ]
     failure = report.find(".//failure")
+    assert failure is not None
+    assert failure.text is not None
     assert json.loads(failure.text)[0]["pylint"]["messageId"] == "W0611"
     assert not (tmp_path / "extra.txt").exists()
     assert {path: path.read_bytes() for path in before} == before
 
 
-def test_missing_pylint_config_publishes_tooling_error(tmp_path):
+def test_missing_pylint_config_publishes_tooling_error(tmp_path: Path) -> None:
+    """Test missing pylint config publishes tooling error."""
     source = tmp_path / "source.py"
     source.write_text("VALUE = 1\n", encoding="utf-8")
     completed = _run(tmp_path, "--rcfile", "missing.toml", str(source))
     assert completed.returncode == 2, completed.stdout + completed.stderr
     assert "ERRORS" in completed.stdout
     report = ET.parse(tmp_path / "TEST-wpylint.xml").getroot()
-    assert report.find(".//error").get("type") == "PylintError"
+    error = report.find(".//error")
+    assert error is not None
+    assert error.attrib["type"] == "PylintError"
 
 
-def test_errors_only_reports_every_file_and_points_at_syntax_error(tmp_path):
+def test_errors_only_reports_every_file_and_points_at_syntax_error(
+    tmp_path: Path,
+) -> None:
+    """Test errors only reports every file and points at syntax error."""
     warning = tmp_path / "warning.py"
     warning.write_text('"""Warning fixture."""\n\nimport os\n', encoding="utf-8")
     broken = tmp_path / "broken.py"
@@ -98,8 +111,13 @@ def test_errors_only_reports_every_file_and_points_at_syntax_error(tmp_path):
         "skipped": "0",
     }
     failure = report.find(".//failure")
+    assert failure is not None
+    assert failure.text is not None
     assert json.loads(failure.text)[0]["location"] == {"row": 1, "column": 9}
 
 
-def test_required_tools_are_available(check_tool_requirements):
+def test_required_tools_are_available(
+    check_tool_requirements: Callable[[str], None],
+) -> None:
+    """Test required tools are available."""
     check_tool_requirements("wpylint")

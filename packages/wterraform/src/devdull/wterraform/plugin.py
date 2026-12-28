@@ -10,6 +10,8 @@ tool = Tool(
     required_executables=("terraform", "tflint"),
     report_filename="TEST-wterraform.xml",
     supports_version=True,
+    supports_pre_commit=True,
+    pre_commit_suffixes=(".tf", ".tfvars", ".tfvar", ".tf.json", ".tfvars.json"),
     backend_sources=(
         BackendSource(
             "terraform",

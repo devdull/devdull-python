@@ -22,7 +22,6 @@ JSON_FORMAT = "json"
 FULL_FORMAT = "full"
 INCOMPATIBLE_SHORT_OPTIONS = frozenset("woeh")
 OUTPUT_FILE_SHORT_OPTION = "o"
-DISCOVERY_LABEL = "show files"
 # Wruff owns execution and reporting; Ruff owns its evolving lint option syntax.
 # These modes conflict with a finite, read-only JSON scan.
 INCOMPATIBLE_OPTIONS = {
@@ -44,10 +43,7 @@ INCOMPATIBLE_OPTIONS = {
     VERSION_OPTION,
 }
 
-# Terminal statuses, colours and Ruff guidance.
-SUCCESS_STATUS = "PASSED"
-FAILURE_STATUS = "FAILED"
-SKIPPED_STATUS = "SKIPPED"
+# Terminal colours and Ruff guidance.
 TERMINAL_WIDTH = 80
 FAILURES_TITLE = "FAILURES"
 ERRORS_TITLE = "ERRORS"
@@ -69,7 +65,5 @@ RUFF_FIX_COMMAND = "ruff check --fix"
 RUFF_UNSAFE_FIX_COMMAND = "ruff check --fix --unsafe-fixes"
 
 # Session metadata.
-SESSION_TITLE = "Wruff session starts"
 CONFIG_OPTION = "--config"
 ISOLATED_OPTION = "--isolated"
-REPORT_FORMAT = "JUnit XML"

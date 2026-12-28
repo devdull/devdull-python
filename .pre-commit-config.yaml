@@ -1,0 +1,11 @@
+---
+repos:
+  - repo: local
+    hooks:
+      - id: devdull-pre-commit
+        name: /dev/dull latest commit checks
+        entry: devdull precommit
+        language: system
+        pass_filenames: false
+        always_run: true
+        verbose: true

@@ -1,5 +1,8 @@
 """Execute externally installed Ruff without choosing lint policy."""
 
+# Subprocess settings intentionally match the other command-backed wrappers.
+# pylint: disable=duplicate-code
+
 import json
 import os
 import shutil
@@ -20,10 +23,10 @@ from devdull.common.constants import (
     TEXT_ENCODING,
 )
 from devdull.common.discovery import hidden_path_globs
+from devdull.common.pytest import ScanPhase
 from devdull.pytest import FileScanResult
 from devdull.wruff.common.constants import (
     ARGUMENT_SEPARATOR,
-    DISCOVERY_LABEL,
     DISCOVERY_OPTION,
     FULL_FORMAT,
     INCOMPATIBLE_OPTIONS,
@@ -64,9 +67,7 @@ def _discovery_options(options: list[str]) -> tuple[list[str], list[str]]:
             if (
                 option in {OUTPUT_FILE_OPTION, OUTPUT_FORMAT_OPTION}
                 and "=" not in argument
-            ):
-                next(arguments, None)
-            elif (
+            ) or (
                 short_mode
                 and argument.find(OUTPUT_FILE_SHORT_OPTION) == len(argument) - 1
             ):
@@ -91,7 +92,7 @@ def validate_options(options: list[str]) -> None:
 class CommandRun:
     """Record a Ruff invocation and the time it spent running."""
 
-    name: str
+    name: ScanPhase
     arguments: list[str]
     elapsed: float = 0.0
 
@@ -125,7 +126,7 @@ def ruff_version() -> str | None:
 
 
 def _execute(
-    executable: str, arguments: list[str], result: Scan, name: str
+    executable: str, arguments: list[str], result: Scan, name: ScanPhase
 ) -> subprocess.CompletedProcess[str]:
     # Ruff's output-file environment setting can otherwise bypass stdout.
     environment = os.environ.copy()
@@ -174,7 +175,7 @@ def scan(
         executable,
         [*common, DISCOVERY_OPTION, *path_arguments],
         result,
-        DISCOVERY_LABEL,
+        ScanPhase.SHOW_FILES,
     )
     discovery.check_returncode()
     result.files = list(
@@ -187,7 +188,7 @@ def scan(
         executable,
         [*common, OUTPUT_FORMAT_OPTION, JSON_FORMAT, *path_arguments],
         result,
-        JSON_FORMAT,
+        ScanPhase.JSON,
     )
     if checked.returncode not in (0, 1):
         checked.check_returncode()
@@ -208,7 +209,7 @@ def _render_diagnostics(
         executable,
         [*options, OUTPUT_FORMAT_OPTION, FULL_FORMAT, *path_arguments],
         result,
-        FULL_FORMAT,
+        ScanPhase.FULL,
     )
     if rendered.returncode not in (0, 1):
         rendered.check_returncode()
@@ -220,29 +221,29 @@ def _read_diagnostics(stdout: str) -> list[dict[str, Any]]:
     try:
         diagnostics = json.loads(stdout)
         if not isinstance(diagnostics, list):
-            raise ValueError("expected an array")
+            raise TypeError("expected an array")
         for item in diagnostics:
             _validate_diagnostic(item)
         return diagnostics
     except ValueError as exc:
-        raise ValueError(f"Invalid Ruff JSON diagnostics: {exc}") from exc
+        raise TypeError(f"Invalid Ruff JSON diagnostics: {exc}") from exc
 
 
 def _validate_diagnostic(item: Any) -> None:
     if not isinstance(item, dict):
-        raise ValueError("expected a diagnostic object")
+        raise TypeError("expected a diagnostic object")
     if not isinstance(item.get(DIAGNOSTIC_FILENAME), str):
-        raise ValueError("expected a diagnostic filename")
+        raise TypeError("expected a diagnostic filename")
     if not isinstance(item.get(DIAGNOSTIC_MESSAGE), str):
-        raise ValueError("expected a diagnostic message")
+        raise TypeError("expected a diagnostic message")
     for key in (DIAGNOSTIC_LOCATION, DIAGNOSTIC_END_LOCATION):
         _validate_location(item.get(key), key)
 
 
 def _validate_location(location: Any, name: str) -> None:
     if not isinstance(location, dict):
-        raise ValueError(f"expected {name} object")
+        raise TypeError(f"expected {name} object")
     if not all(
         isinstance(location.get(axis), int) for axis in (LOCATION_ROW, LOCATION_COLUMN)
     ):
-        raise ValueError(f"expected {name} row and column")
+        raise TypeError(f"expected {name} row and column")

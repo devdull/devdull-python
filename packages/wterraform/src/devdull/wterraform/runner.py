@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from devdull.common import TEXT_ENCODING
+from devdull.common.pytest import ScanPhase
 from devdull.pytest import CommandScanResult, FileScanResult
 from devdull.wterraform.discovery import VARIABLE_SUFFIXES, discover, is_source
 
@@ -53,7 +54,9 @@ def tool_versions() -> str:
 
 def scan(paths: list[str], config: str | None, result: CommandScanResult) -> None:
     """Populate the inventory first so errors cannot erase the file audit."""
-    with result.operation("discovery", "Select Terraform sources and module inputs"):
+    with result.operation(
+        ScanPhase.DISCOVERY, "Select Terraform sources and module inputs"
+    ):
         files = discover(paths)
     result.files = [str(path) for path in files]
     configuration = str(Path(config).resolve()) if config else None
@@ -87,7 +90,7 @@ def _format(path: Path, result: CommandScanResult) -> None:
     if path.suffix == ".tfvar":
         arguments[-1] = "-"
         input_path = path
-    checked = result.run(arguments, phase="format", input_path=input_path)
+    checked = result.run(arguments, phase=ScanPhase.FORMAT, input_path=input_path)
     if checked.returncode == 0:
         return
     location = SOURCE_LOCATION.search(checked.stderr)
@@ -123,7 +126,7 @@ def _lint(
         arguments.append(f"--config={config}")
     if variable_file:
         arguments.append(f"--var-file={variable_file}")
-    checked = result.run(arguments, phase="lint", cwd=module)
+    checked = result.run(arguments, phase=ScanPhase.LINT, cwd=module)
     if checked.returncode not in (0, 1, 2):
         checked.check_returncode()
     _read_lint(checked, module, result)
@@ -156,12 +159,12 @@ def _diagnostic(module: Path, item: Any, error: bool) -> dict[str, Any]:
     filename = span["filename"]
     start = span["start"]
     if not isinstance(filename, str) or not isinstance(item["message"], str):
-        raise ValueError("expected a source filename and message")
+        raise TypeError("expected a source filename and message")
     if not all(isinstance(start[key], int) for key in ("line", "column")):
-        raise ValueError("expected a source line and column")
+        raise TypeError("expected a source line and column")
     path = (module / filename).resolve()
     if not is_source(path):
-        raise ValueError(f"TFLint error is outside Terraform source: {filename}")
+        raise TypeError(f"TFLint error is outside Terraform source: {filename}")
     code = "tflint-error" if error else item["rule"]["name"]
     message = " ".join(filter(None, [item.get("summary"), item["message"]]))
     return {

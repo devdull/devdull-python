@@ -1,3 +1,4 @@
+---
 # Example for this source repository. See README.md for consumer installation.
 trigger:
   - main

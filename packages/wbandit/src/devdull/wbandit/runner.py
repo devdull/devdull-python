@@ -11,7 +11,6 @@ from pathlib import Path
 
 from bandit.cli.main import _get_options_from_ini  # type: ignore[import-untyped]
 from bandit.core.constants import EXCLUDE  # type: ignore[import-untyped]
-
 from devdull.common.discovery import (
     OUTPUT_DIRECTORIES,
     VIRTUALENV_PATTERNS,
@@ -121,7 +120,7 @@ def _collect_report(
             or not isinstance(findings, list)
             or not isinstance(errors, list)
         ):
-            raise ValueError("unexpected report structure")
+            raise TypeError("unexpected report structure")
         result.files.extend(
             str(Path(filename).resolve())
             for filename in metrics

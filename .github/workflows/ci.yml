@@ -1,6 +1,7 @@
+---
 name: CI
 
-on:
+"on":
   push:
   pull_request:
   workflow_dispatch:
@@ -78,10 +79,10 @@ jobs:
         run: wmypy
       - name: Check source with Pylint
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: wpylint packages/wjson/src/devdull/wjson packages/wterraform/src/devdull/wterraform packages/wcheckov/src/devdull/wcheckov packages/dull/src/devdull/orchestrator packages/wruff/src/devdull/wruff packages/common/src/devdull/common packages/pytest/src/devdull/pytest packages/wyamllint/src/devdull/wyamllint packages/wbandit/src/devdull/wbandit packages/wpylint/src/devdull/wpylint packages/wmypy/src/devdull/wmypy packages/wpymarkdown/src/devdull/wpymarkdown packages/wcodespell/src/devdull/wcodespell packages/wpysentry/src/devdull/wpysentry
+        run: wpylint packages/wjson/src/devdull/wjson packages/wterraform/src/devdull/wterraform packages/wcheckov/src/devdull/wcheckov packages/dull/src/devdull/orchestrator packages/wruff/src/devdull/wruff packages/common/src/devdull/common packages/pytest/src/devdull/pytest packages/wyamllint/src/devdull/wyamllint packages/wtomllint/src/devdull/wtomllint packages/wbandit/src/devdull/wbandit packages/wpylint/src/devdull/wpylint packages/wmypy/src/devdull/wmypy packages/wpymarkdown/src/devdull/wpymarkdown packages/wcodespell/src/devdull/wcodespell packages/wpysentry/src/devdull/wpysentry
       - name: Check source and tests with Ruff
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: python -m ruff check packages/wjson/src/devdull packages/wjson/tests/unit packages/wjson/tests/integration packages/wterraform/src/devdull packages/wterraform/tests/unit packages/wterraform/tests/integration packages/wcheckov/src/devdull packages/wcheckov/tests packages/dull/src/devdull packages/dull/tests packages/wruff/src/devdull packages/common/src/devdull packages/pytest/src/devdull packages/wyamllint/src/devdull packages/wbandit/src/devdull packages/wpymarkdown/src/devdull packages/wcodespell/src/devdull packages/wpysentry/src/devdull packages/pytest/tests packages/wyamllint/tests/integration packages/wbandit/tests/integration packages/wpylint/src/devdull packages/wpylint/tests packages/wmypy/src/devdull packages/wmypy/tests packages/wruff/tests/unit packages/wruff/tests/integration packages/wpymarkdown/tests/integration packages/wcodespell/tests/unit packages/wcodespell/tests/integration packages/wpysentry/tests packages/conftest.py --no-fix --no-fix-only --output-format junit --output-file TEST-ruff-native.xml
+        run: python -m ruff check packages/wjson/src/devdull packages/wjson/tests/unit packages/wjson/tests/integration packages/wterraform/src/devdull packages/wterraform/tests/unit packages/wterraform/tests/integration packages/wcheckov/src/devdull packages/wcheckov/tests packages/dull/src/devdull packages/dull/tests packages/wruff/src/devdull packages/common/src/devdull packages/pytest/src/devdull packages/wyamllint/src/devdull packages/wbandit/src/devdull packages/wpymarkdown/src/devdull packages/wcodespell/src/devdull packages/wpysentry/src/devdull packages/pytest/tests packages/wyamllint/tests/integration packages/wtomllint/src/devdull packages/wtomllint/tests packages/wbandit/tests/integration packages/wpylint/src/devdull packages/wpylint/tests packages/wmypy/src/devdull packages/wmypy/tests packages/wruff/tests/unit packages/wruff/tests/integration packages/wpymarkdown/tests/integration packages/wcodespell/tests/unit packages/wcodespell/tests/integration packages/wpysentry/tests packages/conftest.py --no-fix --no-fix-only --output-format junit --output-file TEST-ruff-native.xml
       - name: Run unit tests
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: python -m pytest -m unit --junitxml=TEST-unit.xml
@@ -90,7 +91,7 @@ jobs:
         run: python -m pytest -m integration --junitxml=TEST-integration.xml --cov-append
       - name: Inspect source with Wruff
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: wruff packages/wjson/src/devdull packages/wjson/tests/unit packages/wjson/tests/integration packages/wterraform/src/devdull packages/wterraform/tests/unit packages/wterraform/tests/integration packages/wcheckov/src/devdull packages/wcheckov/tests packages/dull/src/devdull packages/dull/tests packages/wruff/src/devdull packages/common/src/devdull packages/pytest/src/devdull packages/wyamllint/src/devdull packages/wbandit/src/devdull packages/wpymarkdown/src/devdull packages/wcodespell/src/devdull packages/wpysentry/src/devdull packages/pytest/tests packages/wyamllint/tests/integration packages/wbandit/tests/integration packages/wpylint/src/devdull packages/wpylint/tests packages/wmypy/src/devdull packages/wmypy/tests packages/wruff/tests/unit packages/wruff/tests/integration packages/wpymarkdown/tests/integration packages/wcodespell/tests/unit packages/wcodespell/tests/integration packages/wpysentry/tests packages/conftest.py
+        run: wruff packages/wjson/src/devdull packages/wjson/tests/unit packages/wjson/tests/integration packages/wterraform/src/devdull packages/wterraform/tests/unit packages/wterraform/tests/integration packages/wcheckov/src/devdull packages/wcheckov/tests packages/dull/src/devdull packages/dull/tests packages/wruff/src/devdull packages/common/src/devdull packages/pytest/src/devdull packages/wyamllint/src/devdull packages/wbandit/src/devdull packages/wpymarkdown/src/devdull packages/wcodespell/src/devdull packages/wpysentry/src/devdull packages/pytest/tests packages/wyamllint/tests/integration packages/wtomllint/src/devdull packages/wtomllint/tests packages/wbandit/tests/integration packages/wpylint/src/devdull packages/wpylint/tests packages/wmypy/src/devdull packages/wmypy/tests packages/wruff/tests/unit packages/wruff/tests/integration packages/wpymarkdown/tests/integration packages/wcodespell/tests/unit packages/wcodespell/tests/integration packages/wpysentry/tests packages/conftest.py
       - name: Upload test and lint reports
         uses: actions/upload-artifact@v7.0.2
         if: always()
@@ -186,6 +187,7 @@ jobs:
         run: |
           wruff --version
           wyamllint --version
+          wtomllint --version
           wbandit --version
           wpylint --version
           wmypy --version
@@ -241,6 +243,7 @@ jobs:
         run: |
           wruff --version
           wyamllint --version
+          wtomllint --version
           wbandit --version
           wpylint --version
           wmypy --version
@@ -279,7 +282,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
       - name: Set up QEMU for release architectures
-        if: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.create_release == 'true' }}
+        if: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.create_release == true }}
         uses: docker/setup-qemu-action@v4
         with:
           platforms: arm64
@@ -305,20 +308,21 @@ jobs:
           printf '"""Sample module."""\n\nVALUE = 1\n' > "$RUNNER_TEMP/project/good.py"
           printf '{"enabled": true}\n' > "$RUNNER_TEMP/project/config.json"
           printf '%s\n' '---' 'enabled: true' > "$RUNNER_TEMP/project/config.yaml"
+          printf 'enabled = true\n' > "$RUNNER_TEMP/project/config.toml"
           printf '# Sample\n\nValid project.\n' > "$RUNNER_TEMP/project/README.md"
           printf 'terraform {\n  required_version = ">= 1.0"\n}\n' > "$RUNNER_TEMP/project/main.tf"
           docker run --rm --user "$(id -u):$(id -g)" \
             --mount "type=bind,src=$RUNNER_TEMP/project,dst=/workspace,readonly" \
             --mount "type=bind,src=$RUNNER_TEMP/reports,dst=/reports" \
             "dev-dull:py${PYTHON_VERSION}" run \
-            wruff wyamllint wbandit wpymarkdown wcodespell wterraform wcheckov wjson wpylint wmypy --output-dir /reports
+            wruff wyamllint wtomllint wbandit wpymarkdown wcodespell wterraform wcheckov wjson wpylint wmypy --output-dir /reports
           python - <<'PYTHON'
           import os
           from pathlib import Path
           import xml.etree.ElementTree as ET
           project = Path(os.environ["RUNNER_TEMP"]) / "project"
           reports = list((project.parent / "reports").glob("TEST-*.xml"))
-          assert len(reports) == 10, reports
+          assert len(reports) == 11, reports
           for report in reports:
               root = ET.parse(report).getroot()
               assert not root.findall(".//failure"), report
@@ -363,17 +367,17 @@ jobs:
           retention-days: 14
       - name: Set GHCR image names
         id: images
-        if: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.create_release == 'true' }}
+        if: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.create_release == true }}
         run: echo "base=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
       - name: Sign in to GitHub Container Registry
-        if: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.create_release == 'true' }}
+        if: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.create_release == true }}
         uses: docker/login-action@v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Publish multi-platform release images
-        if: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.create_release == 'true' }}
+        if: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.create_release == true }}
         uses: docker/build-push-action@v7
         with:
           context: .
@@ -397,7 +401,7 @@ jobs:
   release:
     name: Publish GitHub release
     needs: [build, build-any, container, resolve-build-metadata]
-    if: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.create_release == 'true' }}
+    if: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.create_release == true }}
     runs-on: ubuntu-latest
     permissions:
       contents: write

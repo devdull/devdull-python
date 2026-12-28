@@ -1,4 +1,4 @@
-# Copy to .gitlab-ci.yml in this source repository.
+---
 image: python:3.14
 
 stages:

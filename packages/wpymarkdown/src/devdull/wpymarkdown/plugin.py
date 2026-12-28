@@ -10,4 +10,6 @@ tool = Tool(
     required_executables=(),
     report_filename="TEST-wpymarkdown.xml",
     supports_version=True,
+    supports_pre_commit=True,
+    pre_commit_suffixes=(".md", ".markdown"),
 )

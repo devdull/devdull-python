@@ -1,10 +1,16 @@
 """Collect mypy's source inventory and file-completion callbacks in a child process."""
 
+# Wrapper backends intentionally follow the same safe recursive discovery.
+# pylint: disable=duplicate-code
+
 import json
 import os
 import sys
 from pathlib import Path
 from typing import Any
+
+# pylint: enable=no-name-in-module
+from devdull.common.discovery import is_generated_directory, is_generated_file
 
 # Mypyc extensions expose these names at runtime, but Pylint cannot inspect them.
 # pylint: disable=no-name-in-module
@@ -16,9 +22,6 @@ from mypy.fscache import FileSystemCache
 from mypy.main import process_options
 from mypy.modulefinder import BuildSource, matches_exclude, matches_gitignore
 from mypy.options import BuildType, Options
-# pylint: enable=no-name-in-module
-
-from devdull.common.discovery import is_generated_directory, is_generated_file
 
 
 def _platform_targets(

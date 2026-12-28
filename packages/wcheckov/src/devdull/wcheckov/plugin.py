@@ -12,6 +12,8 @@ tool = Tool(
     required_executables=("checkov",),
     report_filename=DEFAULT_REPORT,
     supports_version=True,
+    supports_pre_commit=True,
+    pre_commit_suffixes=(".tf",),
     backend_sources=(
         BackendSource("checkov", "python-index", "https://pypi.org/simple/checkov/"),
     ),

@@ -1,5 +1,8 @@
 """Discover Terraform source and run Checkov's local policies."""
 
+# Recursive source discovery intentionally follows the same safety contract.
+# pylint: disable=duplicate-code
+
 import json
 import os
 import shutil
@@ -8,6 +11,7 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
+from devdull.common.discovery import is_project_excluded
 from devdull.pytest import CommandScanResult
 
 EXECUTABLE = "checkov"
@@ -45,6 +49,9 @@ def discover(paths: list[str]) -> list[str]:
         target = Path(argument).resolve()
         if target.is_dir():
             for directory, children, names in os.walk(target, onerror=_walk_error):
+                if is_project_excluded(Path(directory)):
+                    children[:] = []
+                    continue
                 children[:] = [
                     name
                     for name in children
@@ -53,9 +60,15 @@ def discover(paths: list[str]) -> list[str]:
                 files.update(
                     str((Path(directory) / name).resolve())
                     for name in names
-                    if name.endswith(".tf") and (Path(directory) / name).is_file()
+                    if name.endswith(".tf")
+                    and (Path(directory) / name).is_file()
+                    and not is_project_excluded(Path(directory) / name)
                 )
-        elif target.is_file() and target.suffix == ".tf":
+        elif (
+            target.is_file()
+            and target.suffix == ".tf"
+            and not is_project_excluded(target)
+        ):
             files.add(str(target))
         else:
             raise ValueError(f"Terraform .tf file or directory not found: {argument}")
@@ -115,7 +128,7 @@ def scan(paths: list[str], checks: list[str], result: CommandScanResult) -> None
 def _diagnostics(stdout: str, files: set[str]) -> list[dict[str, Any]]:
     report = json.loads(stdout)
     if not isinstance(report, dict):
-        raise ValueError("Expected a Checkov JSON report object.")
+        raise TypeError("Expected a Checkov JSON report object.")
     if "results" not in report:
         # With no resources Checkov emits just its zero-count summary.
         if (

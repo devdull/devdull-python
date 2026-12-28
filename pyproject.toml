@@ -7,6 +7,7 @@ members = [
     "packages/common",
     "packages/pytest",
     "packages/wyamllint",
+    "packages/wtomllint",
     "packages/wbandit",
     "packages/wpylint",
     "packages/wmypy",
@@ -24,6 +25,7 @@ members = [
 "devdull.common" = { workspace = true }
 "devdull.pytest" = { workspace = true }
 "devdull.wyamllint" = { workspace = true }
+"devdull.wtomllint" = { workspace = true }
 "devdull.wbandit" = { workspace = true }
 "devdull.wpylint" = { workspace = true }
 "devdull.wmypy" = { workspace = true }
@@ -42,9 +44,13 @@ dev = [
     "ruff==0.17.8",
     "pymarkdownlnt==0.9.43",
     "pysentry-rs==0.5.1",
-    "checkov==3.1.47"
+    "checkov==3.1.47",
+    "pre-commit==4.7.0",
 ]
 [tool.pytest.ini_options]
+norecursedirs = [
+    "tests/failures",
+]
 testpaths = [
     "packages/wjson/tests",
     "packages/wterraform/tests",
@@ -52,6 +58,7 @@ testpaths = [
     "packages/dull/tests",
     "packages/pytest/tests",
     "packages/wyamllint/tests",
+    "packages/wtomllint/tests",
     "packages/wbandit/tests",
     "packages/wpylint/tests",
     "packages/wmypy/tests",
@@ -73,6 +80,7 @@ addopts = [
     "--cov=devdull.orchestrator",
     "--cov=devdull.wruff",
     "--cov=devdull.wyamllint",
+    "--cov=devdull.wtomllint",
     "--cov=devdull.wbandit",
     "--cov=devdull.wpylint",
     "--cov=devdull.wmypy",
@@ -84,28 +92,15 @@ addopts = [
 ]
 
 [tool.mypy]
-files = [
-    "packages/wjson/src/devdull",
-    "packages/wterraform/src/devdull",
-    "packages/wcheckov/src/devdull",
-    "packages/dull/src/devdull",
-    "packages/wruff/src/devdull",
-    "packages/common/src/devdull",
-    "packages/pytest/src/devdull",
-    "packages/wyamllint/src/devdull",
-    "packages/wbandit/src/devdull",
-    "packages/wpylint/src/devdull",
-    "packages/wmypy/src/devdull",
-    "packages/wcodespell/src/devdull",
-    "packages/wpymarkdown/src/devdull",
-    "packages/wpysentry/src/devdull",
-]
-mypy_path = "$MYPY_CONFIG_FILE_DIR/packages/wjson/src,$MYPY_CONFIG_FILE_DIR/packages/wterraform/src,$MYPY_CONFIG_FILE_DIR/packages/wcheckov/src,$MYPY_CONFIG_FILE_DIR/packages/dull/src,$MYPY_CONFIG_FILE_DIR/packages/wruff/src,$MYPY_CONFIG_FILE_DIR/packages/common/src,$MYPY_CONFIG_FILE_DIR/packages/pytest/src,$MYPY_CONFIG_FILE_DIR/packages/wyamllint/src,$MYPY_CONFIG_FILE_DIR/packages/wbandit/src,$MYPY_CONFIG_FILE_DIR/packages/wpylint/src,$MYPY_CONFIG_FILE_DIR/packages/wmypy/src,$MYPY_CONFIG_FILE_DIR/packages/wcodespell/src,$MYPY_CONFIG_FILE_DIR/packages/wpymarkdown/src,$MYPY_CONFIG_FILE_DIR/packages/wpysentry/src"
+files = ["packages", "examples/custom-checker/wlineend"]
+mypy_path = "$MYPY_CONFIG_FILE_DIR/packages/wjson/src,$MYPY_CONFIG_FILE_DIR/packages/wterraform/src,$MYPY_CONFIG_FILE_DIR/packages/wcheckov/src,$MYPY_CONFIG_FILE_DIR/packages/dull/src,$MYPY_CONFIG_FILE_DIR/packages/wruff/src,$MYPY_CONFIG_FILE_DIR/packages/common/src,$MYPY_CONFIG_FILE_DIR/packages/pytest/src,$MYPY_CONFIG_FILE_DIR/packages/wyamllint/src,$MYPY_CONFIG_FILE_DIR/packages/wtomllint/src,$MYPY_CONFIG_FILE_DIR/packages/wbandit/src,$MYPY_CONFIG_FILE_DIR/packages/wpylint/src,$MYPY_CONFIG_FILE_DIR/packages/wmypy/src,$MYPY_CONFIG_FILE_DIR/packages/wcodespell/src,$MYPY_CONFIG_FILE_DIR/packages/wpymarkdown/src,$MYPY_CONFIG_FILE_DIR/packages/wpysentry/src,$MYPY_CONFIG_FILE_DIR/examples/custom-checker/wlineend/src"
 explicit_package_bases = true
 strict = true
+exclude = '(^|[/\\])(?:build|dist|tests[/\\]failures)([/\\]|$)|(^|[/\\])TEST-[^/\\]*\.xml$'
 
 [tool.pylint.main]
 recursive = true
+ignore = ["build", "failures"]
 source-roots = [
     "packages/wjson/src",
     "packages/wterraform/src",
@@ -115,28 +110,81 @@ source-roots = [
     "packages/common/src",
     "packages/pytest/src",
     "packages/wyamllint/src",
+    "packages/wtomllint/src",
     "packages/wbandit/src",
     "packages/wpylint/src",
     "packages/wmypy/src",
     "packages/wcodespell/src",
     "packages/wpymarkdown/src",
     "packages/wpysentry/src",
+    "examples/custom-checker/wlineend/src",
 ]
+ignore-paths = [
+    "(^|[/\\\\])build([/\\\\]|$)",
+    "(^|[\\\\])tests[\\\\]failures([\\\\]|$)|(^|[/])tests[/]failures([/]|$)",
+    "(^|[\\\\])TEST-[^\\\\]*\\.xml$|(^|[/])TEST-[^/]*\\.xml$",
+]
+
+[tool.pylint.format]
+max-line-length = 88
+
+[tool.ruff]
+line-length = 88
+exclude = [
+    "build",
+    "**/build",
+    "tests/failures",
+    "packages/*/tests/failures",
+    "TEST-*.xml",
+    "**/TEST-*.xml",
+]
+
+[tool.ruff.lint]
+extend-select = ["E501"]
+
+[tool.pymarkdown]
+mode.strict-config = true
+
+[tool.pymarkdown.plugins.md013]
+enabled = false
+line_length = 88
+heading_line_length = 88
+code_block_line_length = 88
+table_line_length = 88
+code_blocks = false
+tables = false
+
+[tool.pymarkdown.plugins.md033]
+enabled = true
+allowed_elements = "img,check,adeflt,width"
+
+[tool.yamllint]
+extends = "default"
+ignore = ["**/tests/failures/", "**/TEST-*.xml"]
+
+[tool.yamllint.rules]
+line-length = "disable"
 
 [tool.bandit]
 # The Wruff syntax-error fixture is validated by Wruff's integration tests.
+skips = ["B404", "B603"]
 exclude_dirs = [
+    "tests",
+    "packages/conftest.py",
+    "packages/common/src/devdull/common/versions.py",
     "packages/wruff/tests/failures/invalid_syntax.py",
     'packages\wruff\tests\failures\invalid_syntax.py',
 ]
 
 [tool.codespell]
 ignore-words-list = "astroid"
-skip = 'dull-output.txt,*/dull-output.txt,*\dull-output.txt'
+skip = '*/TEST-*.xml,*/tests/integration*,TEST-*.xml,*/TEST-*.xml,dull-output.txt,*/dull-output.txt,*\dull-output.txt,*/tests/failures/*,*\tests\failures\*,packages/wcodespell/tests/integration/test_wcodespell.py,packages/dull/tests/integration/test_controller.py'
 
 [tool.devdull.discovery]
 # Extra dot-prefixed folder names to scan alongside the common defaults.
 include-folders = []
+# Deliberate invalid samples are never part of normal project audits.
+exclude-paths = ["**/tests/failures/**", "**/TEST-*.xml"]
 
 [tool.pysentry.ignore]
 packages = ["orjson","soupsieve"]

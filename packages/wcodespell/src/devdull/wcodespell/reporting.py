@@ -25,7 +25,10 @@ class WcodespellJUnitReport(PytestJUnitReport):
         """Keep location at line level when Codespell's output is ambiguous."""
         location = diagnostic["location"]
         if location["column"] is None:
-            return f"{diagnostic['code']}: {diagnostic['message']} (line {location['row']})"
+            return (
+                f"{diagnostic['code']}: {diagnostic['message']} "
+                f"(line {location['row']})"
+            )
         return super().format_diagnostic(diagnostic)
 
     @classmethod

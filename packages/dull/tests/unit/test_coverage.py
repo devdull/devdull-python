@@ -1,15 +1,16 @@
 """Check project coverage counts without invoking external tools."""
 
 import xml.etree.ElementTree as ET
+from pathlib import Path
 
 import pytest
-
 from devdull.orchestrator.coverage import ProjectCoverage, project_files
 
 pytestmark = pytest.mark.unit
 
 
-def test_inventory_excludes_generated_outputs_and_environments(tmp_path):
+def test_inventory_excludes_generated_outputs_and_environments(tmp_path: Path) -> None:
+    """Test inventory excludes generated outputs and environments."""
     expected = {tmp_path / "app.py", tmp_path / "config.json", tmp_path / "README.md"}
     for path in expected:
         path.touch()
@@ -34,7 +35,8 @@ def test_inventory_excludes_generated_outputs_and_environments(tmp_path):
     )
 
 
-def report(path, cases):
+def report(path: Path, cases: list[tuple[str | Path, str | None]]) -> None:
+    """Implement the report helper."""
     root = ET.Element("testsuite")
     for filename, status in cases:
         case = ET.SubElement(root, "testcase", file=str(filename))
@@ -44,8 +46,10 @@ def report(path, cases):
 
 
 def test_coverage_counts_unique_passed_and_failed_files_but_not_skips_or_directories(
-    tmp_path,
-):
+    tmp_path: Path,
+) -> None:
+    """Test coverage counts unique passed and failed files but not skips or
+    directories."""
     files = {tmp_path / name for name in ["good.py", "bad.py", "skipped.py"]}
     path = tmp_path / "TEST.xml"
     coverage = ProjectCoverage(tmp_path, files, {0: path}, {0: None})
@@ -63,7 +67,8 @@ def test_coverage_counts_unique_passed_and_failed_files_but_not_skips_or_directo
     assert coverage.labels[0] == "2/3 [66.7%]"
 
 
-def test_missing_stale_and_malformed_reports_are_unavailable(tmp_path):
+def test_missing_stale_and_malformed_reports_are_unavailable(tmp_path: Path) -> None:
+    """Test missing stale and malformed reports are unavailable."""
     path = tmp_path / "TEST.xml"
     coverage = ProjectCoverage(tmp_path, set(), {0: path}, {0: None})
     coverage.record(0)
@@ -78,7 +83,8 @@ def test_missing_stale_and_malformed_reports_are_unavailable(tmp_path):
     assert coverage.labels[0] == "N/A"
 
 
-def test_project_audit_does_not_claim_coverage_of_project_files(tmp_path):
+def test_project_audit_does_not_claim_coverage_of_project_files(tmp_path: Path) -> None:
+    """Test project audit does not claim coverage of project files."""
     path = tmp_path / "TEST.xml"
     coverage = ProjectCoverage(tmp_path, {tmp_path / "app.py"}, {0: path}, {0: None})
     report(path, [(tmp_path, None)])
@@ -86,7 +92,8 @@ def test_project_audit_does_not_claim_coverage_of_project_files(tmp_path):
     assert coverage.labels[0] == "N/A (project audit)"
 
 
-def test_empty_project_has_zero_coverage_without_division_error(tmp_path):
+def test_empty_project_has_zero_coverage_without_division_error(tmp_path: Path) -> None:
+    """Test empty project has zero coverage without division error."""
     path = tmp_path / "TEST.xml"
     coverage = ProjectCoverage(tmp_path, set(), {0: path}, {0: None})
     report(path, [])

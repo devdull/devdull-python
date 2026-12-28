@@ -1,7 +1,7 @@
 """Exercise installed metadata and real child processes, including extensions."""
 
-import json
 import importlib
+import json
 import os
 import queue
 import subprocess
@@ -21,6 +21,7 @@ pytestmark = pytest.mark.integration
     [
         "wruff",
         "wyamllint",
+        "wtomllint",
         "wbandit",
         "wpylint",
         "wmypy",
@@ -32,7 +33,13 @@ pytestmark = pytest.mark.integration
         "wjson",
     ],
 )
-def test_wrapper_displays_session_before_scan(tmp_path, monkeypatch, capsys, name):
+def test_wrapper_displays_session_before_scan(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    name: str,
+) -> None:
+    """Test wrapper displays session before scan."""
     module = importlib.import_module(f"devdull.{name}.cli")
     if name == "wcheckov":
         monkeypatch.setattr(module, "tool_version", lambda: "checkov test")
@@ -45,7 +52,8 @@ def test_wrapper_displays_session_before_scan(tmp_path, monkeypatch, capsys, nam
     observed = []
     target = tmp_path / ("project" if name == "wpysentry" else "example.txt")
 
-    def scan(*args):
+    def scan(*args: object) -> None:
+        """Implement the scan helper."""
         observed.append(capsys.readouterr().out)
         next(arg for arg in args if isinstance(arg, FileScanResult)).files.append(
             str(target)
@@ -65,8 +73,9 @@ def test_wrapper_displays_session_before_scan(tmp_path, monkeypatch, capsys, nam
     assert f"collected 1 {'projects' if name == 'wpysentry' else 'files'}" in output
 
 
-@pytest.fixture
-def external_plugins(tmp_path):
+@pytest.fixture(name="external_plugins")
+def fixture_external_plugins(tmp_path: Path) -> Path:  # pylint: disable=redefined-outer-name
+    """Provide the external plugins fixture."""
     installed = tmp_path / "extension-packages"
     installed.mkdir()
     for name, code in [("sample-a", 1), ("sample-b", 0)]:
@@ -85,7 +94,9 @@ def external_plugins(tmp_path):
             f'tool = Tool({name!r}, "External checks", "{module}:main")\n'
             "def main(arguments):\n"
             '    with Path("calls.jsonl").open("a", encoding="utf-8") as stream:\n'
-            f'        stream.write(json.dumps({{"name": {name!r}, "args": arguments, "argv": sys.argv, "cwd": str(Path.cwd()), "python": sys.executable}}) + "\\n")\n'
+            f"        stream.write(json.dumps({{'name': {name!r}, "
+            '"args": arguments, "argv": sys.argv, "cwd": str(Path.cwd()), '
+            '"python": sys.executable}) + "\\n")\n'
             f'    print("child output: {name}")\n'
             f"    return {code}\n",
             encoding="utf-8",
@@ -93,7 +104,10 @@ def external_plugins(tmp_path):
     return installed
 
 
-def run_dull(directory, *arguments, extensions=None):
+def run_dull(
+    directory: Path, *arguments: str, extensions: Path | None = None
+) -> subprocess.CompletedProcess[str]:
+    """Implement the run dull helper."""
     environment = {**os.environ, "PYTHONIOENCODING": "utf-8"}
     if extensions:
         environment["PYTHONPATH"] = os.pathsep.join(
@@ -112,8 +126,9 @@ def run_dull(directory, *arguments, extensions=None):
 
 @pytest.mark.parametrize("verbose", [False, True])
 def test_list_discovers_third_party_metadata_without_scanning(
-    tmp_path, external_plugins, verbose
-):
+    tmp_path: Path, external_plugins: Path, verbose: bool
+) -> None:
+    """Test list discovers third party metadata without scanning."""
     options = ["--verbose"] if verbose else []
     completed = run_dull(tmp_path, "list", *options, extensions=external_plugins)
     assert completed.returncode == 0, completed.stderr
@@ -126,8 +141,9 @@ def test_list_discovers_third_party_metadata_without_scanning(
 
 @pytest.mark.parametrize("fail_fast", [False, True])
 def test_external_tools_preserve_defaults_and_continue_after_findings(
-    tmp_path, external_plugins, fail_fast
-):
+    tmp_path: Path, external_plugins: Path, fail_fast: bool
+) -> None:
+    """Test external tools preserve defaults and continue after findings."""
     options = ["--jobs", "1", *(["--fail-fast"] if fail_fast else [])]
     completed = run_dull(
         tmp_path, "run", "sample-a", "sample-b", *options, extensions=external_plugins
@@ -145,7 +161,10 @@ def test_external_tools_preserve_defaults_and_continue_after_findings(
     assert "sample-b PASSED (exit 0" in completed.stdout
 
 
-def test_selected_tools_preserve_requested_order(tmp_path, external_plugins):
+def test_selected_tools_preserve_requested_order(
+    tmp_path: Path, external_plugins: Path
+) -> None:
+    """Test selected tools preserve requested order."""
     completed = run_dull(
         tmp_path,
         "run",
@@ -163,12 +182,18 @@ def test_selected_tools_preserve_requested_order(tmp_path, external_plugins):
 
 
 def test_markdown_summary_and_exit_status_for_real_child_processes(
-    tmp_path, external_plugins
-):
+    tmp_path: Path, external_plugins: Path
+) -> None:
+    """Test markdown summary and exit status for real child processes."""
     summary = tmp_path / "reports" / "summary.md"
     completed = run_dull(
-        tmp_path, "run", "--summary-markdown", str(summary),
-        "sample-a", "sample-b", extensions=external_plugins,
+        tmp_path,
+        "run",
+        "--summary-markdown",
+        str(summary),
+        "sample-a",
+        "sample-b",
+        extensions=external_plugins,
     )
     assert completed.returncode == 1, completed.stderr
     content = summary.read_text(encoding="utf-8")
@@ -179,8 +204,9 @@ def test_markdown_summary_and_exit_status_for_real_child_processes(
 
 
 def test_parallel_tools_run_together_and_fail_fast_waits_for_running_tools(
-    tmp_path, external_plugins
-):
+    tmp_path: Path, external_plugins: Path
+) -> None:
+    """Test parallel tools run together and fail fast waits for running tools."""
     for name in ("sample-a", "sample-b", "sample-c"):
         module = name.replace("-", "_")
         metadata = external_plugins / f"{module}-1.2.3.dist-info"
@@ -198,8 +224,10 @@ def test_parallel_tools_run_together_and_fail_fast_waits_for_running_tools(
             "def main(arguments):\n"
             f"    Path({name!r}).touch()\n"
             "    deadline = time.monotonic() + 10\n"
-            '    while not Path("sample-a").exists() or not Path("sample-b").exists():\n'
-            '        if time.monotonic() > deadline: raise RuntimeError("no concurrent scan")\n'
+            '    while (not Path("sample-a").exists() or '
+            'not Path("sample-b").exists()):\n'
+            "        if time.monotonic() > deadline: "
+            'raise RuntimeError("no concurrent scan")\n'
             "        time.sleep(0.01)\n"
             + ("    time.sleep(0.5)\n" if name == "sample-b" else "")
             + f'    print("finished {name}")\n'
@@ -228,8 +256,9 @@ def test_parallel_tools_run_together_and_fail_fast_waits_for_running_tools(
 
 
 def test_session_header_is_visible_before_controller_worker_finishes(
-    tmp_path, external_plugins
-):
+    tmp_path: Path, external_plugins: Path
+) -> None:
+    """Test session header is visible before controller worker finishes."""
     (external_plugins / "sample_a.py").write_text(
         "import time\nfrom pathlib import Path\n"
         "from devdull.common import Tool\n"
@@ -257,10 +286,13 @@ def test_session_header_is_visible_before_controller_worker_finishes(
         text=True,
         encoding="utf-8",
     ) as process:
-        lines = queue.Queue()
+        lines: queue.Queue[str] = queue.Queue()
+        stdout_stream = process.stdout
+        assert stdout_stream is not None
 
-        def wait_for_header():
-            for line in process.stdout:
+        def wait_for_header() -> None:
+            """Implement the wait for header helper."""
+            for line in stdout_stream:
                 if "report: JUnit XML --" in line:
                     lines.put(line)
                     return
@@ -277,10 +309,33 @@ def test_session_header_is_visible_before_controller_worker_finishes(
     assert "finished scanner" in stdout
 
 
+def test_package_scan_uses_parent_yamllint_settings(tmp_path: Path) -> None:
+    """Resolve the workspace configuration from a package without YAML settings."""
+    config = tmp_path / "pyproject.toml"
+    config.write_text(
+        '[tool.yamllint]\nextends = "default"\nignore = "ignored.yaml"\n'
+        '[tool.yamllint.rules]\ntrailing-spaces = "disable"\n',
+        encoding="utf-8",
+    )
+    package = tmp_path / "package"
+    package.mkdir()
+    (package / "pyproject.toml").write_text('[project]\nname = "sample"\n')
+    (package / "settings.yaml").write_text("---\nkey: 1  \n")
+    (package / "ignored.yaml").write_text("broken: [\n")
+
+    completed = run_dull(tmp_path, "run", "wyamllint", "--package", "package")
+
+    assert completed.returncode == 0, completed.stdout + completed.stderr
+    assert f"configfile: {config} [tool.yamllint]" in completed.stdout
+    cases = ET.parse(package / "TEST-wyamllint.xml").findall(".//testcase")
+    assert [case.attrib["file"] for case in cases] == ["settings.yaml"]
+
+
 @pytest.mark.parametrize("source,expected", [("value = 1\n", 0), ("import os\n", 1)])
 def test_actual_wrappers_write_their_separate_default_reports(
-    tmp_path, source, expected
-):
+    tmp_path: Path, source: str, expected: int
+) -> None:
+    """Test actual wrappers write their separate default reports."""
     (tmp_path / "example.py").write_text(source, encoding="utf-8")
     (tmp_path / "example.yaml").write_text("---\nvalue: 1\n", encoding="utf-8")
     completed = run_dull(tmp_path, "run", "wruff", "wyamllint")
@@ -294,7 +349,8 @@ def test_actual_wrappers_write_their_separate_default_reports(
     assert not (tmp_path / "TEST-devdull.xml").exists()
 
 
-def test_renamed_codespell_wrapper_runs_through_controller(tmp_path):
+def test_renamed_codespell_wrapper_runs_through_controller(tmp_path: Path) -> None:
+    """Test renamed codespell wrapper runs through controller."""
     (tmp_path / "example.txt").write_text("teh\n", encoding="utf-8")
     completed = run_dull(tmp_path, "run", "wcodespell")
     assert completed.returncode == 1, completed.stderr
@@ -303,7 +359,10 @@ def test_renamed_codespell_wrapper_runs_through_controller(tmp_path):
     assert "wcodespell FAILED" in completed.stdout
 
 
-def test_json_listing_can_be_consumed_directly_from_stdout(tmp_path, external_plugins):
+def test_json_listing_can_be_consumed_directly_from_stdout(
+    tmp_path: Path, external_plugins: Path
+) -> None:
+    """Test json listing can be consumed directly from stdout."""
     completed = run_dull(tmp_path, "list", "--json", extensions=external_plugins)
     assert completed.returncode == 0, completed.stderr
     payload = json.loads(completed.stdout)
@@ -316,9 +375,10 @@ def test_json_listing_can_be_consumed_directly_from_stdout(tmp_path, external_pl
 
 
 @pytest.mark.parametrize("source,expected", [("value = 1\n", 0), ("import os\n", 1)])
-def test_reports_can_be_written_outside_the_analysed_project(
-    tmp_path, source, expected
-):
+def test_reports_can_be_written_outside_the_analysed_project(  # pylint: disable=too-many-locals
+    tmp_path: Path, source: str, expected: int
+) -> None:
+    """Test reports can be written outside the analysed project."""
     project = tmp_path / "project"
     project.mkdir()
     (project / "example.py").write_text(source, encoding="utf-8")
@@ -326,8 +386,14 @@ def test_reports_can_be_written_outside_the_analysed_project(
     reports = tmp_path / "reports" / "nested"
     summary = reports / "summary.md"
     completed = run_dull(
-        project, "run", "wruff", "wjson", "--output-dir", str(reports),
-        "--summary-markdown", str(summary),
+        project,
+        "run",
+        "wruff",
+        "wjson",
+        "--output-dir",
+        str(reports),
+        "--summary-markdown",
+        str(summary),
     )
     assert completed.returncode == expected, completed.stderr
     ruff = ET.parse(reports / "TEST-wruff.xml").getroot()
@@ -344,7 +410,9 @@ def test_reports_can_be_written_outside_the_analysed_project(
     assert "devdull [run wruff]:" in session_output
     assert f"{project / 'example.py'} " in session_output
     summary_lines = summary_output.splitlines()
-    for line, tool, progress in zip(summary_lines[:2], ("wruff", "wjson"), (50, 100), strict=True):
+    for line, tool, progress in zip(
+        summary_lines[:2], ("wruff", "wjson"), (50, 100), strict=True
+    ):
         assert line.startswith(f"{tool} ")
         assert line.endswith(f"[{progress:3d}%] | Files covered: 1/2 [50.0%]")
     assert f"(2 tools, exit {expected})" in summary_lines[-1]
@@ -353,7 +421,10 @@ def test_reports_can_be_written_outside_the_analysed_project(
     assert (project / "example.py").read_text(encoding="utf-8") == source
 
 
-def test_existing_file_as_report_directory_fails_before_scanning(tmp_path):
+def test_existing_file_as_report_directory_fails_before_scanning(
+    tmp_path: Path,
+) -> None:
+    """Test existing file as report directory fails before scanning."""
     output = tmp_path / "reports"
     output.write_text("retain me", encoding="utf-8")
     completed = run_dull(tmp_path, "run", "wjson", "--output-dir", str(output))

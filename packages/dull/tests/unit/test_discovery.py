@@ -3,6 +3,7 @@
 from importlib.metadata import PackageNotFoundError
 from pathlib import Path
 from types import SimpleNamespace
+from typing import Never
 
 import pytest
 from devdull.common import TOOL_ENTRY_POINT_GROUP, Tool
@@ -11,8 +12,13 @@ from devdull.orchestrator.discovery import discover
 pytestmark = pytest.mark.unit
 
 
-def provider(name, descriptor=None, error=None):
-    def load():
+def provider(
+    name: str, descriptor: object = None, error: Exception | None = None
+) -> SimpleNamespace:
+    """Implement the provider helper."""
+
+    def load() -> object:
+        """Implement the load helper."""
         if error:
             raise error
         return (
@@ -32,8 +38,13 @@ def provider(name, descriptor=None, error=None):
     )
 
 
-def test_metadata_discovery_is_sorted_and_records_origin(monkeypatch):
-    def entry_points(*, group):
+def test_metadata_discovery_is_sorted_and_records_origin(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Test metadata discovery is sorted and records origin."""
+
+    def entry_points(*, group: str) -> list[SimpleNamespace]:
+        """Implement the entry points helper."""
         assert group == TOOL_ENTRY_POINT_GROUP
         return [provider("second"), provider("first")]
 
@@ -63,8 +74,9 @@ def test_metadata_discovery_is_sorted_and_records_origin(monkeypatch):
     ],
 )
 def test_broken_registration_does_not_hide_other_tools(
-    monkeypatch, registration, message
-):
+    monkeypatch: pytest.MonkeyPatch, registration: SimpleNamespace, message: str
+) -> None:
+    """Test broken registration does not hide other tools."""
     monkeypatch.setattr(
         "devdull.orchestrator.discovery.metadata.entry_points",
         lambda **_: [registration, provider("good")],
@@ -74,7 +86,10 @@ def test_broken_registration_does_not_hide_other_tools(
     assert not good.problem
 
 
-def test_missing_requirements_are_listed_together(monkeypatch):
+def test_missing_requirements_are_listed_together(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Test missing requirements are listed together."""
     tool = Tool(
         "sample",
         "checks",
@@ -87,7 +102,8 @@ def test_missing_requirements_are_listed_together(monkeypatch):
         lambda **_: [provider("sample", tool)],
     )
 
-    def missing_version(name):
+    def missing_version(name: str) -> Never:
+        """Implement the missing version helper."""
         raise PackageNotFoundError(name)
 
     monkeypatch.setattr(
@@ -103,7 +119,10 @@ def test_missing_requirements_are_listed_together(monkeypatch):
     assert capability.executables == ("present-exe: /bin/present",)
 
 
-def test_duplicate_names_are_unavailable_and_not_loaded(monkeypatch):
+def test_duplicate_names_are_unavailable_and_not_loaded(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Test duplicate names are unavailable and not loaded."""
     registrations = [
         provider("same", error=AssertionError("must not load")) for _ in range(2)
     ]

@@ -1,3 +1,4 @@
+<!-- pyml disable-next-line MD033,MD041 -->
 <img src="../../images/dullcheck-app-mark-large.png" alt="/dev/dull icon" width="80">
 
 # /dev/dull · Controller
@@ -126,6 +127,40 @@ a file ignored by a checker can still be part of the project total. Missing,
 stale or unreadable JUnit reports show `N/A`. Project-level dependency audits
 show `N/A (project audit)` rather than claiming coverage of individual files.
 An empty inventory shows `0/0 [0.0%]`.
+
+## Configure tool modes
+
+Set tool modes in the working project's `pyproject.toml`.
+
+```toml
+[tool.devdull.tools]
+wruff = "enable"
+wcheckov = "disable"
+wpysentry = "warning"
+```
+
+- `enable` runs a tool normally and is the default for omitted tools.
+- `disable` removes a tool from the controller's listings, version checks,
+  update checks, and runs, including pre-commit.
+- `warning` lets a tool run and keeps its original exit code in the summary.
+  Tool failures and errors appear as warnings in the JUnit testcase
+  `system-out` and let the remaining tools run. A warning alone does not
+  make the controller exit nonzero.
+
+Standalone wrapper commands use their normal settings and exit codes.
+
+For finer control, put the same table in a package's own `pyproject.toml`.
+Only the listed tool modes override parent settings. The controller reads
+the settings from outermost to innermost and stops at the repository boundary.
+Run from the package directory or select it from the workspace root:
+
+```sh
+devdull run --package packages/wruff
+```
+
+The package directory becomes the working directory for the scan. Paths
+passed to `--output-dir` and `--summary-markdown` are relative to where you
+invoke the controller.
 
 ## Register another tool
 

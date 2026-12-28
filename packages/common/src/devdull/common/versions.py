@@ -5,6 +5,39 @@ import subprocess
 import sys
 from collections.abc import Callable
 from importlib.metadata import PackageNotFoundError
+from typing import TypedDict
+
+from devdull.common.constants import TEXT_ENCODING
+
+
+class ToolVersion(TypedDict):
+    """Version JSON exchanged by wrappers and the controller."""
+
+    name: str
+    version: str
+    backends: dict[str, str | None]
+
+
+def parse_tool_version(output: str, name: str) -> ToolVersion | None:
+    """Read version details from a wrapper that uses the shared JSON format."""
+    try:
+        details: object = json.loads(output)
+    except ValueError:
+        return None
+    if not isinstance(details, dict) or details.get("name") != name:
+        return None
+    version = details.get("version")
+    backends = details.get("backends")
+    if not isinstance(version, str) or not isinstance(backends, dict):
+        return None
+    versions: dict[str, str | None] = {}
+    for backend, value in backends.items():
+        if not isinstance(backend, str) or (
+            value is not None and not isinstance(value, str)
+        ):
+            return None
+        versions[backend] = value
+    return ToolVersion(name=name, version=version, backends=versions)
 
 
 def executable_version(executable: str, *, label: str | None = None) -> str | None:
@@ -13,7 +46,7 @@ def executable_version(executable: str, *, label: str | None = None) -> str | No
         result = subprocess.run(
             [executable, "--version"],
             capture_output=True,
-            encoding="utf-8",
+            encoding=TEXT_ENCODING,
             errors="replace",
             timeout=5,
             check=True,
@@ -32,15 +65,7 @@ def print_version(
     backends: dict[str, str | None],
 ) -> int:
     """Print the wrapper version and its backend versions, then return the status."""
-    print(
-        json.dumps(
-            {
-                "name": name,
-                "version": version,
-                "backends": backends,
-            }
-        )
-    )
+    print(json.dumps(ToolVersion(name=name, version=version, backends=backends)))
     return 0
 
 

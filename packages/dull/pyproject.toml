@@ -9,7 +9,7 @@ description = "Discover and run installed /dev/dull tools with their defaults"
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.11,<3.15"
-dependencies = ["devdull.common", "packaging>=24.2"]
+dependencies = ["defusedxml>=0.7.1,<0.8", "devdull.common", "packaging>=24.2"]
 
 [project.scripts]
 devdull = "devdull.orchestrator.cli:main"
@@ -17,4 +17,8 @@ devdull = "devdull.orchestrator.cli:main"
 [tool.setuptools.packages.find]
 where = ["src"]
 include = ["devdull.orchestrator*"]
+exclude = ["tests", "tests.*"]
 namespaces = true
+
+[tool.setuptools.exclude-package-data]
+"*" = ["tests", "tests/*"]

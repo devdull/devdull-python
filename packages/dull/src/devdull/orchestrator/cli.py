@@ -11,30 +11,40 @@ import tempfile
 import threading
 import time
 from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
-from contextlib import redirect_stdout
+from contextlib import chdir, redirect_stdout
+from dataclasses import replace
+from enum import StrEnum
 from pathlib import Path
-from typing import IO, Any, TypedDict
+from typing import IO
 
+from defusedxml import ElementTree as ET  # type: ignore[import-untyped]
+from devdull.common.constants import MAX_LINE_LENGTH, TEXT_ENCODING
 from devdull.common.discovery import (
     PlatformScan,
     add_platform_argument,
     resolve_platform_scan,
 )
+from devdull.common.precommit import precommit_has_paths
+from devdull.common.tool_modes import ToolMode, load_tool_modes
 from devdull.common.tools import Tool
+from devdull.common.versions import ToolVersion, parse_tool_version
 from devdull.orchestrator import __version__
 from devdull.orchestrator.coverage import ProjectCoverage
 from devdull.orchestrator.discovery import Capability, discover
 from devdull.orchestrator.outdated import show_outdated
+from devdull.orchestrator.warnings import write_warnings
 
 WORKER_MODULE = "devdull.orchestrator.worker"
 VERSION_TIMEOUT_SECONDS = 15
 _OUTPUT_LOCK = threading.Lock()
 
 
-class _ToolVersion(TypedDict):
-    name: str
-    version: str
-    backends: dict[str, str | None]
+class _RunStatus(StrEnum):
+    PASSED = "PASSED"
+    FAILED = "FAILED"
+    ERROR = "ERROR"
+    UNAVAILABLE = "UNAVAILABLE"
+    WARNING = "WARNING"
 
 
 class _ShowVersions(argparse.Action):  # pylint: disable=too-few-public-methods
@@ -47,8 +57,11 @@ class _ShowVersions(argparse.Action):  # pylint: disable=too-few-public-methods
         values: object,
         option_string: str | None = None,
     ) -> None:
-        with redirect_stdout(sys.stderr):
-            capabilities = discover()
+        try:
+            with redirect_stdout(sys.stderr):
+                capabilities, _ = _configured_capabilities()
+        except (OSError, ValueError) as exc:
+            parser.error(str(exc))
         print(
             json.dumps(
                 {
@@ -71,7 +84,18 @@ def main(argv: list[str] | None = None) -> int:
         nargs=0,
         help="Show controller, installed wrapper, and backend versions as JSON.",
     )
-    commands = parser.add_subparsers(dest="command", required=True)
+    quick = parser.add_mutually_exclusive_group()
+    quick.add_argument(
+        "--outdated",
+        action="store_true",
+        help="Check allowed backend updates without invoking the subcommand.",
+    )
+    commands = parser.add_subparsers(dest="command")
+    commands.add_parser(
+        "precommit",
+        help="Check files from the latest commit with all capable wrappers.",
+        allow_abbrev=False,
+    )
     listing = commands.add_parser(
         "list",
         help="Show installed tools and dependency readiness.",
@@ -105,6 +129,12 @@ def main(argv: list[str] | None = None) -> int:
         help="Tool names; default: all installed, sorted by name.",
     )
     run.add_argument(
+        "--package",
+        type=Path,
+        metavar="DIR",
+        help="Run in a package directory and apply its tool mode overrides.",
+    )
+    run.add_argument(
         "-j",
         "--jobs",
         type=_positive_integer,
@@ -129,44 +159,139 @@ def main(argv: list[str] | None = None) -> int:
     )
     add_platform_argument(run)
     args = parser.parse_args(argv)
-    if args.command == "outdated" and args.json:
+    _configure_global_workflow(parser, args)
+    try:
+        return _dispatch_in_package(args)
+    except (OSError, ValueError) as exc:
+        print(" ERRORS ".center(80, "="), file=sys.stderr)
+        print(f"devdull: {exc}", file=sys.stderr)
+        return 2
+
+
+def _dispatch_in_package(args: argparse.Namespace) -> int:
+    package = getattr(args, "package", None)
+    if package is None:
+        return _dispatch(args)
+    package = package.expanduser().resolve()
+    if not (package / "pyproject.toml").is_file():
+        raise ValueError(f"Package directory must contain pyproject.toml: {package}")
+    for option in ("output_dir", "summary_markdown"):
+        if (destination := getattr(args, option)) is not None:
+            setattr(args, option, destination.expanduser().resolve())
+    with chdir(package):
+        return _dispatch(args)
+
+
+def _dispatch(args: argparse.Namespace) -> int:
+    if args.command in ("list", "outdated") and args.json:
         with redirect_stdout(sys.stderr):
-            capabilities = discover()
+            capabilities, installed = _configured_capabilities()
     else:
-        capabilities = discover()
+        capabilities, installed = _configured_capabilities()
     if args.command == "list":
         if args.json:
             _print_json(capabilities)
         else:
             _list(capabilities, args.verbose)
         return 0
-    try:
-        selected = _select(capabilities, args.tools)
-        if args.command == "outdated":
-            return show_outdated(
-                selected,
-                lambda capability: _tool_version(capability)["backends"],
-                as_json=args.json,
-            )
-        scope = (
-            resolve_platform_scan(args.platform)
-            if any(
-                capability.tool
-                and not capability.problem
-                and capability.tool.accepts_platform_scope
-                for capability in selected
-            )
-            else None
+    selected = (
+        []
+        if installed and not capabilities and not args.tools
+        else _select(capabilities, args.tools)
+    )
+    if args.command == "outdated":
+        return show_outdated(
+            selected,
+            lambda capability: _tool_version(capability)["backends"],
+            as_json=args.json,
         )
-        if args.summary_markdown and args.summary_markdown.suffix.lower() != ".md":
-            raise ValueError("Markdown summary destination must end in .md.")
-        output_dir = _prepare_reports(selected, args.output_dir)
-        coverage = ProjectCoverage.create(selected, output_dir, args.summary_markdown)
-    except (OSError, ValueError) as exc:
-        print(" ERRORS ".center(80, "="), file=sys.stderr)
-        print(f"devdull: {exc}", file=sys.stderr)
-        return 2
+    if not selected:
+        print("No enabled tools.")
+        return 0
+    if args.pre_commit:
+        selected = _precommit_capabilities(selected)
+        if not selected:
+            print("No installed tool has files to inspect from HEAD.")
+            return 0
+    scope = (
+        resolve_platform_scan(args.platform)
+        if any(
+            capability.tool
+            and not capability.problem
+            and capability.tool.accepts_platform_scope
+            for capability in selected
+        )
+        else None
+    )
+    if args.summary_markdown and args.summary_markdown.suffix.lower() != ".md":
+        raise ValueError("Markdown summary destination must end in .md.")
+    output_dir = _prepare_reports(selected, args.output_dir)
+    coverage = ProjectCoverage.create(selected, output_dir, args.summary_markdown)
+    if args.pre_commit:
+        return _run_precommit(selected, args, scope)
     return _run(selected, args, coverage, scope)
+
+
+def _configured_capabilities() -> tuple[list[Capability], bool]:
+    """Apply project modes consistently to all controller commands."""
+    modes = load_tool_modes()
+    installed = discover()
+    configured = [
+        replace(capability, mode=modes.get(capability.name, ToolMode.ENABLE))
+        for capability in installed
+        if modes.get(capability.name) is not ToolMode.DISABLE
+    ]
+    return configured, bool(installed)
+
+
+def _configure_global_workflow(
+    parser: argparse.ArgumentParser, args: argparse.Namespace
+) -> None:
+    """Translate global convenience flags into the existing run workflows."""
+    if args.command == "precommit":
+        args.pre_commit = True
+        args.command = "run"
+        args.tools = []
+        args.jobs = 1
+        args.fail_fast = False
+        args.output_dir = None
+        args.summary_markdown = None
+        args.platform = None
+        return
+    args.pre_commit = False
+    if not args.command and not args.outdated:
+        parser.error("a command, precommit, or --outdated is required")
+    if args.command and args.outdated:
+        parser.error("global --outdated cannot be combined with a command")
+    if args.outdated:
+        args.command = "outdated"
+        args.tools = []
+        args.json = False
+
+
+def _precommit_capabilities(capabilities: list[Capability]) -> list[Capability]:
+    """Keep only registered wrappers that advertise the shared CLI option."""
+    return [
+        capability
+        for capability in capabilities
+        if capability.tool is not None
+        and capability.tool.supports_pre_commit
+        and precommit_has_paths(
+            capability.tool.pre_commit_suffixes,
+            capability.tool.pre_commit_excludes,
+        )
+    ]
+
+
+def _run_precommit(
+    selected: list[Capability], args: argparse.Namespace, scope: PlatformScan | None
+) -> int:
+    """Run a latest-commit check without leaving per-tool reports in the tree."""
+    with tempfile.TemporaryDirectory(prefix="devdull-pre-commit-") as directory:
+        args.output_dir = Path(directory)
+        output_dir = _prepare_reports(selected, args.output_dir)
+        coverage = ProjectCoverage.create(selected, output_dir, None)
+        return _run(selected, args, coverage, scope)
 
 
 def _prepare_reports(
@@ -216,9 +341,9 @@ def _print_json(capabilities: list[Capability]) -> None:
             "description": capability.tool.description if capability.tool else None,
             "distribution": capability.distribution,
             "location": capability.location,
-            "report_filename": capability.tool.report_filename
-            if capability.tool
-            else None,
+            "report_filename": (
+                capability.tool.report_filename if capability.tool else None
+            ),
             "executables": dict(item.split(": ", 1) for item in capability.executables),
             "problem": capability.problem or None,
         }
@@ -247,9 +372,8 @@ def _list(capabilities: list[Capability], verbose: bool) -> None:
         return
     _print_capability_table(capabilities)
     ready = sum(not capability.problem for capability in capabilities)
-    print(
-        f"\n{len(capabilities)} tools: {ready} ready, {len(capabilities) - ready} unavailable"
-    )
+    unavailable = len(capabilities) - ready
+    print(f"\n{len(capabilities)} tools: {ready} ready, {unavailable} unavailable")
     for capability in capabilities:
         if capability.problem:
             print(f"  {capability.name}: {capability.problem}")
@@ -266,9 +390,11 @@ def _print_capability_table(capabilities: list[Capability]) -> None:
             capability.name,
             capability.version,
             "UNAVAILABLE" if capability.problem else "READY",
-            capability.tool.description
-            if capability.tool
-            else "Registration could not be loaded",
+            (
+                capability.tool.description
+                if capability.tool
+                else "Registration could not be loaded"
+            ),
         )
         for capability in capabilities
     )
@@ -322,7 +448,7 @@ def _worker_command(tool: Tool, *arguments: str) -> list[str]:
     ]
 
 
-def _tool_version(capability: Capability) -> _ToolVersion:
+def _tool_version(capability: Capability) -> ToolVersion:
     version = capability.version
     backends: dict[str, str | None] = {}
     problem = capability.problem
@@ -331,12 +457,12 @@ def _tool_version(capability: Capability) -> _ToolVersion:
             result = subprocess.run(
                 _worker_command(capability.tool, "--version"),
                 capture_output=True,
-                encoding="utf-8",
+                encoding=TEXT_ENCODING,
                 errors="replace",
                 timeout=VERSION_TIMEOUT_SECONDS,
                 check=False,
             )
-            details = _version_details(result.stdout, capability.name)
+            details = parse_tool_version(result.stdout, capability.name)
             if details is not None:
                 version = details["version"]
                 backends = details["backends"]
@@ -359,38 +485,21 @@ def _tool_version(capability: Capability) -> _ToolVersion:
     }
 
 
-def _version_details(output: str, name: str) -> dict[str, Any] | None:
-    """Recognize the shared JSON format while allowing legacy version commands."""
-    try:
-        details = json.loads(output)
-    except ValueError:
-        return None
-    if not isinstance(details, dict) or details.get("name") != name:
-        return None
-    backends = details.get("backends")
-    if not isinstance(details.get("version"), str) or not isinstance(backends, dict):
-        return None
-    if any(
-        value is not None and not isinstance(value, str) for value in backends.values()
-    ):
-        return None
-    return details
-
-
 def _invoke(
-    capability: Capability, output_dir: Path | None, scope: PlatformScan | None
-) -> tuple[int, str, str, str]:
+    capability: Capability,
+    output_dir: Path | None,
+    scope: PlatformScan | None,
+    pre_commit: bool = False,
+) -> tuple[int, _RunStatus, str, str]:
     if capability.problem or capability.tool is None:
-        return 2, "UNAVAILABLE", "", f"devdull: {capability.name}: {capability.problem}\n"
+        return (
+            2,
+            _RunStatus.UNAVAILABLE,
+            "",
+            f"devdull: {capability.name}: {capability.problem}\n",
+        )
     try:
-        arguments = []
-        if output_dir is not None:
-            if capability.tool.report_filename is None:
-                raise ValueError("No JUnit report filename registered")
-            arguments = [
-                capability.tool.report_option,
-                str(output_dir / capability.tool.report_filename),
-            ]
+        arguments = _worker_arguments(capability.tool, output_dir, pre_commit)
         environment = os.environ.copy()
         if scope is not None and capability.tool.accepts_platform_scope:
             environment.update(scope.worker_environment())
@@ -398,37 +507,68 @@ def _invoke(
         displayed = (
             subprocess.list2cmdline(command) if os.name == "nt" else shlex.join(command)
         )
-        with _OUTPUT_LOCK:
-            print(f"devdull [run {capability.name}]: {displayed}", flush=True)
-        with (
-            tempfile.TemporaryFile(
-                mode="w+t", encoding="utf-8", errors="replace"
-            ) as out,
-            tempfile.TemporaryFile(
-                mode="w+t", encoding="utf-8", errors="replace"
-            ) as err,
-        ):
-            with subprocess.Popen(
-                command,
-                cwd=Path.cwd(),
-                env=environment,
-                stdout=subprocess.PIPE,
-                stderr=err,
-                text=True,
-                encoding="utf-8",
-                errors="replace",
-            ) as process:
-                if process.stdout is None:
-                    raise OSError("Unable to capture tool output")
-                _read_output(capability.name, process.stdout, out)
-                code = process.wait()
-            out.seek(0)
-            err.seek(0)
-            stdout, stderr = out.read(), err.read()
+        if not pre_commit:
+            with _OUTPUT_LOCK:
+                print(f"devdull [run {capability.name}]: {displayed}", flush=True)
+        code, stdout, stderr = _capture_tool(
+            capability.name, command, environment, pre_commit
+        )
     except (OSError, ValueError) as exc:
-        return 2, "ERROR", "", f"devdull: {capability.name}: {exc}\n"
-    status = "PASSED" if code == 0 else "FAILED" if code == 1 else "ERROR"
+        return 2, _RunStatus.ERROR, "", f"devdull: {capability.name}: {exc}\n"
+    status = {0: _RunStatus.PASSED, 1: _RunStatus.FAILED}.get(code, _RunStatus.ERROR)
     return code, status, stdout, stderr
+
+
+def _worker_arguments(
+    tool: Tool, output_dir: Path | None, pre_commit: bool
+) -> list[str]:
+    """Build wrapper options owned by the controller."""
+    arguments = ["--pre-commit"] if pre_commit else []
+    if tool.supports_line_length:
+        arguments.append(f"--line-length={MAX_LINE_LENGTH}")
+    if output_dir is not None:
+        if tool.report_filename is None:
+            raise ValueError("No JUnit report filename registered")
+        arguments.extend([tool.report_option, str(output_dir / tool.report_filename)])
+    return arguments
+
+
+def _capture_tool(
+    name: str,
+    command: list[str],
+    environment: dict[str, str],
+    pre_commit: bool = False,
+) -> tuple[int, str, str]:
+    """Run one worker while streaming its session header and capturing the rest."""
+    with (
+        tempfile.TemporaryFile(
+            mode="w+t", encoding=TEXT_ENCODING, errors="replace"
+        ) as out,
+        tempfile.TemporaryFile(
+            mode="w+t", encoding=TEXT_ENCODING, errors="replace"
+        ) as err,
+    ):
+        with subprocess.Popen(
+            command,
+            cwd=Path.cwd(),
+            env=environment,
+            stdout=subprocess.PIPE,
+            stderr=err,
+            text=True,
+            encoding=TEXT_ENCODING,
+            errors="replace",
+        ) as process:
+            if process.stdout is None:
+                raise OSError("Unable to capture tool output")
+            if pre_commit:
+                for line in process.stdout:
+                    out.write(line)
+            else:
+                _read_output(name, process.stdout, out)
+            code = process.wait()
+        out.seek(0)
+        err.seek(0)
+        return code, out.read(), err.read()
 
 
 def _read_output(name: str, stream: IO[str], output: IO[str]) -> None:
@@ -455,13 +595,17 @@ def _read_output(name: str, stream: IO[str], output: IO[str]) -> None:
         output.writelines(header)
 
 
-def _show_output(name: str, status: str, stdout: str, stderr: str) -> None:
+def _show_output(name: str, status: _RunStatus, stdout: str, stderr: str) -> None:
     with _OUTPUT_LOCK:
         if stdout:
             print("\n" + f" {name} output ".center(80, "="))
             print(stdout, end="" if stdout.endswith("\n") else "\n", flush=True)
         if stderr:
-            section = "ERRORS" if status in ("ERROR", "UNAVAILABLE") else "stderr"
+            section = {
+                _RunStatus.ERROR: "ERRORS",
+                _RunStatus.UNAVAILABLE: "ERRORS",
+                _RunStatus.WARNING: "WARNINGS",
+            }.get(status, "stderr")
             print("\n" + f" {section} [{name}] ".center(80, "="), file=sys.stderr)
             print(
                 stderr,
@@ -476,7 +620,11 @@ def _print_run_start(
     jobs: int,
     coverage: ProjectCoverage,
     scope: PlatformScan | None,
+    pre_commit: bool = False,
 ) -> None:
+    if pre_commit:
+        print(f"devdull pre-commit: {len(capabilities)} linters", flush=True)
+        return
     print(" Dull session starts ".center(80, "="))
     print(
         f"platform {sys.platform} -- Python {platform.python_version()}, "
@@ -501,9 +649,9 @@ def _run(
 ) -> int:
     session_started = time.perf_counter()
     jobs = min(args.jobs, len(capabilities))
-    _print_run_start(capabilities, jobs, coverage, scope)
-    results: dict[int, tuple[int, str, float]] = {}
-    pending: dict[Future[tuple[int, str, str, str]], tuple[int, float]] = {}
+    _print_run_start(capabilities, jobs, coverage, scope, args.pre_commit)
+    results: dict[int, tuple[int, _RunStatus, float]] = {}
+    pending: dict[Future[tuple[int, _RunStatus, str, str]], tuple[int, float]] = {}
     remaining = iter(range(len(capabilities)))
     stop = False
     with ThreadPoolExecutor(max_workers=jobs) as executor:
@@ -514,44 +662,168 @@ def _run(
                     break
                 pending[
                     executor.submit(
-                        _invoke, capabilities[index], coverage.output_dir, scope
+                        _invoke,
+                        capabilities[index],
+                        coverage.output_dir,
+                        scope,
+                        args.pre_commit,
                     )
                 ] = (
                     index,
                     time.perf_counter(),
                 )
+                if args.pre_commit:
+                    print(
+                        f"{capabilities[index].name.removeprefix('w')}: ",
+                        end="",
+                        flush=True,
+                    )
             if not pending:
                 break
             for future in wait(pending, return_when=FIRST_COMPLETED)[0]:
                 index, started = pending.pop(future)
-                result = future.result()
-                coverage.record(index)
+                result = _record_result(
+                    index, capabilities[index], future.result(), coverage
+                )
                 results[index] = (result[0], result[1], time.perf_counter() - started)
-                _show_output(capabilities[index].name, *result[1:])
-                if args.fail_fast and result[0] not in (0, 1):
+                if not args.pre_commit:
+                    _show_output(capabilities[index].name, *result[1:])
+                if args.pre_commit:
+                    _print_precommit_result(
+                        result[1],
+                        (len(results), len(capabilities)),
+                        coverage.labels.get(index, "N/A"),
+                        _report_counts(coverage.reports.get(index)),
+                        time.perf_counter() - started,
+                    )
+                if result[1] != _RunStatus.WARNING and _should_stop(
+                    args.fail_fast, args.pre_commit, result[0]
+                ):
                     stop = True
     return _finish_run(
         capabilities,
         results,
-        args.summary_markdown,
+        args,
         coverage,
         time.perf_counter() - session_started,
     )
 
 
+def _record_result(
+    index: int,
+    capability: Capability,
+    result: tuple[int, _RunStatus, str, str],
+    coverage: ProjectCoverage,
+) -> tuple[int, _RunStatus, str, str]:
+    """Preserve measured coverage and the worker's exit code for warnings."""
+    coverage.record(index)
+    code, status, stdout, stderr = result
+    if not code or capability.mode is not ToolMode.WARNING:
+        return result
+    if report := coverage.reports.get(index):
+        details = stderr.strip() or stdout.strip() or f"{status} (exit {code})"
+        try:
+            write_warnings(
+                report, capability.name, details, fresh=coverage.has_fresh_report(index)
+            )
+        except (OSError, ValueError) as exc:
+            return (
+                2,
+                _RunStatus.ERROR,
+                stdout,
+                f"{stderr}\ndevdull: cannot write warnings: {exc}\n",
+            )
+    return code, _RunStatus.WARNING, stdout, stderr
+
+
+def _print_precommit_result(  # pylint: disable=too-many-arguments,too-many-locals
+    status: _RunStatus,
+    progress: tuple[int, int],
+    coverage: str | None = None,
+    report_counts: tuple[int, int, int, int, int] | None = None,
+    elapsed: float | None = None,
+) -> None:
+    """Append a compact result to the checker name already on the line."""
+    completed, total = progress
+    percent = completed * 100 // total
+    width = 20
+    filled = min(width, percent * width // 100)
+    progress_bar = "#" * filled + "-" * (width - filled)
+    detail = status.lower()
+    summary = f" | Files covered: {coverage}" if coverage else ""
+    if elapsed is not None:
+        summary += f" | Time: {elapsed:.1f}s"
+    if report_counts is not None:
+        passed, failed, skipped, errors, diagnostics = report_counts
+        summary += (
+            f" | Files: {passed} passed, {failed} failed, "
+            f"{skipped} skipped, {errors} errors"
+        )
+        if diagnostics:
+            summary += f" ({diagnostics} diagnostics)"
+    print(
+        f"{detail} [{percent:3d}%] [{progress_bar}] "
+        f"({completed}/{total}){summary}",
+        flush=True,
+    )
+
+
+def _report_counts(report: Path | None) -> tuple[int, int, int, int, int]:
+    """Read per-file outcomes and diagnostic counts from a fresh JUnit report."""
+    if report is None or not report.is_file():
+        return 0, 0, 0, 0, 0
+    try:
+        cases = ET.parse(report).getroot().iter("testcase")
+        passed = failed = skipped = errors = diagnostics = 0
+        for case in cases:
+            if case.find("error") is not None:
+                errors += 1
+                continue
+            if case.find("skipped") is not None:
+                skipped += 1
+                continue
+            failure = case.find("failure")
+            if failure is None:
+                passed += 1
+                continue
+            failed += 1
+            if not failure.text:
+                continue
+            try:
+                details = json.loads(failure.text)
+            except (TypeError, ValueError):
+                continue
+            if isinstance(details, list):
+                diagnostics += len(details)
+        return passed, failed, skipped, errors, diagnostics
+    except (OSError, ET.ParseError):
+        return 0, 0, 0, 0, 0
+
+
+def _should_stop(fail_fast: bool, pre_commit: bool, code: int) -> bool:
+    """Preserve normal fail-fast behavior without stopping pre-commit coverage."""
+    return fail_fast and not pre_commit and code not in (0, 1)
+
+
 def _finish_run(
     capabilities: list[Capability],
-    results: dict[int, tuple[int, str, float]],
-    summary_markdown: Path | None,
+    results: dict[int, tuple[int, _RunStatus, float]],
+    args: argparse.Namespace,
     coverage: ProjectCoverage | None,
     elapsed: float,
 ) -> int:
     passed = sum(code == 0 for code, _, _ in results.values())
-    failed = sum(code == 1 for code, _, _ in results.values())
-    errors = len(results) - passed - failed
+    failed = sum(
+        code == 1 and status != _RunStatus.WARNING
+        for code, status, _ in results.values()
+    )
+    warned = sum(status == _RunStatus.WARNING for _, status, _ in results.values())
+    errors = len(results) - passed - failed - warned
     skipped = len(capabilities) - len(results)
     status = 1 if failed else 2 if errors else 0
-    _summarize(capabilities, results, coverage)
+    if not args.pre_commit:
+        _summarize(capabilities, results, coverage)
+    summary_markdown = args.summary_markdown
     if summary_markdown is not None:
         try:
             _write_markdown_summary(
@@ -571,22 +843,22 @@ def _finish_run(
         for label, count in (
             ("failed", failed),
             ("passed", passed),
+            ("warning" if warned == 1 else "warnings", warned),
             ("skipped", skipped),
             ("error" if errors == 1 else "errors", errors),
         )
         if count
     )
     print(
-        f" {totals} in {elapsed:.2f}s ({len(capabilities)} tools, exit {status}) ".center(
-            80, "="
-        )
+        f" {totals} in {elapsed:.2f}s "
+        f"({len(capabilities)} tools, exit {status}) ".center(80, "=")
     )
     return status
 
 
 def _summarize(
     capabilities: list[Capability],
-    results: dict[int, tuple[int, str, float]],
+    results: dict[int, tuple[int, _RunStatus, float]],
     coverage: ProjectCoverage | None,
 ) -> None:
     print("\n" + " short test summary info [devdull] ".center(80, "="))
@@ -604,7 +876,7 @@ def _summarize(
 def _write_markdown_summary(
     destination: Path,
     capabilities: list[Capability],
-    results: dict[int, tuple[int, str, float]],
+    results: dict[int, tuple[int, _RunStatus, float]],
     overall: int,
     coverage: ProjectCoverage | None,
 ) -> None:
@@ -629,7 +901,7 @@ def _write_markdown_summary(
     temporary: Path | None = None
     try:
         with tempfile.NamedTemporaryFile(
-            mode="w", encoding="utf-8", dir=destination.parent, delete=False
+            mode="w", encoding=TEXT_ENCODING, dir=destination.parent, delete=False
         ) as stream:
             temporary = Path(stream.name)
             stream.write("\n".join(lines) + "\n")

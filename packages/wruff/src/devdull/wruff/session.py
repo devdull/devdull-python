@@ -1,29 +1,25 @@
 """Describe the actual scan environment and Ruff invocations."""
 
 import os
-import platform
 import shlex
 import subprocess
-import sys
 from pathlib import Path
 
-from devdull.pytest import print_pytest_start
+from devdull.pytest import print_pytest_collection, print_pytest_start
 from devdull.wruff import __version__
-from devdull.wruff.common.constants import (
-    CONFIG_OPTION,
-    ISOLATED_OPTION,
-    REPORT_FORMAT,
-    SESSION_TITLE,
-    TERMINAL_WIDTH,
-)
-from devdull.wruff.runner import Scan, ruff_version
+from devdull.wruff.common.constants import CONFIG_OPTION, ISOLATED_OPTION
 from devdull.wruff.reporting import WruffJUnitReport
+from devdull.wruff.runner import Scan, ruff_version
 
 
 def print_start(arguments: list[str], output: Path) -> None:
     """Display the requested Ruff inputs before running the scan."""
     print_pytest_start(
-        WruffJUnitReport, __version__, [], _configuration(arguments), output,
+        WruffJUnitReport,
+        __version__,
+        [],
+        _configuration(arguments),
+        output,
         tool_version=lambda: ruff_version() or "ruff unavailable",
         testpaths="resolved by Ruff from arguments",
         tool_arguments=format_command(arguments) or ". (Ruff default)",
@@ -33,37 +29,16 @@ def print_start(arguments: list[str], output: Path) -> None:
 def print_discovery(result: Scan) -> None:
     """Display the observed files and actual Ruff commands after scanning."""
     directories = sorted({str(Path(filename).parent) for filename in result.files})
-    print(f"discovered testpaths: {', '.join(directories) or 'none (no files discovered)'}")
-    for command in result.commands:
-        print(
-            f"ruff [{command.name}] ({command.elapsed:.1f} s): {format_command(command.arguments)}"
-        )
-    print(f"collected {len(set(result.files))} files\n")
-
-
-def print_session(result: Scan, arguments: list[str], output: Path) -> None:
-    """Show observed metadata without recreating Ruff's configuration resolver."""
-    print(f" {SESSION_TITLE} ".center(TERMINAL_WIDTH, "="))
     print(
-        f"platform {sys.platform} -- Python {platform.python_version()}, "
-        f"wruff-{__version__}, {ruff_version() or 'ruff unavailable'} -- {sys.executable}"
+        "discovered testpaths: "
+        f"{', '.join(directories) or 'none (no files discovered)'}"
     )
-    directories = sorted({str(Path(filename).parent) for filename in result.files})
-    metadata = {
-        "rootdir": str(Path.cwd()),
-        "configfile": _configuration(arguments),
-        "testpaths": ", ".join(directories) or "none (no files discovered)",
-        "ruff args": format_command(arguments) or ". (Ruff default)",
-        "mode": "read-only",
-        "report": f"{REPORT_FORMAT} -- {output.resolve()}",
-    }
-    for name, value in metadata.items():
-        print(f"{name}: {value}")
     for command in result.commands:
         print(
-            f"ruff [{command.name}] ({command.elapsed:.1f} s): {format_command(command.arguments)}"
+            f"ruff [{command.name}] ({command.elapsed:.1f} s): "
+            f"{format_command(command.arguments)}"
         )
-    print(f"collected {len(set(result.files))} files\n")
+    print_pytest_collection(result)
 
 
 def format_command(arguments: list[str]) -> str:

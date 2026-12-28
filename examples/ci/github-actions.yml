@@ -1,7 +1,8 @@
+---
 # Copy to .github/workflows/wruff.yml in this source repository.
 name: Wruff
 
-on: [push, pull_request]
+"on": [push, pull_request]
 
 permissions:
   contents: read

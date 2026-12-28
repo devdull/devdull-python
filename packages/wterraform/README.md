@@ -1,6 +1,7 @@
-<img src="../../images/dullcheck-app-mark-large.png" alt="/dev/dull icon" width="80">
-
 # /dev/dull · Wterraform
+
+<!-- pyml disable-next-line MD033 -->
+<img src="../../images/dullcheck-app-mark-large.png" alt="/dev/dull icon" width="80">
 
 `wterraform` combines read-only `terraform fmt` checks and TFLint into the shared
 pytest-style CLI output and **one JUnit testcase per file**, including passes.

@@ -1,8 +1,18 @@
 """JSON validation defaults and diagnostic identities."""
 
+from enum import StrEnum, auto
+
+
+class DuplicateKeyPolicy(StrEnum):
+    """How Wjson handles duplicate object keys."""
+
+    WARN = auto()
+    ERROR = auto()
+    ALLOW = auto()
+
+
 DEFAULT_REPORT = "TEST-wjson.xml"
-DUPLICATE_POLICIES = ("warn", "error", "allow")
-DEFAULT_DUPLICATE_POLICY = "warn"
+DEFAULT_DUPLICATE_POLICY = DuplicateKeyPolicy.WARN
 DUPLICATE_CODE = "duplicate-key"
 SYNTAX_CODE = "json-syntax"
 CONSTANT_CODE = "json-constant"

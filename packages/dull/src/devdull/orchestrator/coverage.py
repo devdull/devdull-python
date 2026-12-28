@@ -1,7 +1,7 @@
 """Measure completed file audits against a stable project inventory."""
 
 import os
-import xml.etree.ElementTree as ET
+import xml.etree.ElementTree as ET  # nosec B405: trusted local JUnit reports
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -116,10 +116,10 @@ class ProjectCoverage:
         """Count unique completed file cases, including files with lint findings."""
         self.labels[index] = "N/A"
         report = self.reports.get(index)
-        if report is None or _signature(report) == self.previous[index]:
+        if report is None or not self.has_fresh_report(index):
             return
         try:
-            cases = ET.parse(report).getroot().iter("testcase")
+            cases = ET.parse(report).getroot().iter("testcase")  # nosec B314
             covered = set()
             project_audit = False
             for case in cases:
@@ -142,3 +142,11 @@ class ProjectCoverage:
             return
         percentage = len(covered) * 100 / len(self.files) if self.files else 0.0
         self.labels[index] = f"{len(covered)}/{len(self.files)} [{percentage:.1f}%]"
+
+    def has_fresh_report(self, index: int) -> bool:
+        """Return whether the current run replaced or wrote its registered report."""
+        path = self.reports.get(index)
+        if path is None:
+            return False
+        signature = _signature(path)
+        return signature is not None and signature != self.previous[index]

@@ -1,11 +1,15 @@
 """Check real Terraform/TFLint results, per-file reports and non-modification."""
 
+# Wrapper integration suites intentionally share subprocess fixture structure.
+# pylint: disable=duplicate-code
+
 import json
 import os
 import shutil
 import subprocess
 import sys
 import xml.etree.ElementTree as ET
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -13,15 +17,19 @@ import pytest
 pytestmark = pytest.mark.integration
 
 
-@pytest.fixture
-def samples(tmp_path):
+@pytest.fixture(name="samples")
+def fixture_samples(tmp_path: Path) -> Path:
+    """Provide a temporary copy of the sample Terraform configurations."""
     source = Path(__file__).resolve().parents[1] / "failures"
     destination = tmp_path / "samples"
     shutil.copytree(source, destination)
     return destination
 
 
-def run_wterraform(directory, *arguments):
+def run_wterraform(
+    directory: Path, *arguments: str
+) -> subprocess.CompletedProcess[str]:
+    """Run the wterraform tool with the given arguments in the specified directory."""
     return subprocess.run(
         [
             sys.executable,
@@ -48,8 +56,10 @@ def run_wterraform(directory, *arguments):
     ],
 )
 def test_real_sample_outcomes_and_unchanged_bytes(
-    tmp_path, samples, sample, expected, files
-):
+    tmp_path: Path, samples: Path, sample: str, expected: int, files: int
+) -> None:
+    """Test that running wterraform on a sample produces the expected outcome and
+    does not modify files."""
     directory = samples / sample
     original = {path: path.read_bytes() for path in directory.iterdir()}
     completed = run_wterraform(tmp_path, str(directory))
@@ -72,8 +82,10 @@ def test_real_sample_outcomes_and_unchanged_bytes(
 
 
 def test_recursive_inventory_and_multiple_diagnostics_per_failed_file(
-    tmp_path, samples
-):
+    tmp_path: Path, samples: Path
+) -> None:
+    """Test that wterraform correctly inventories files recursively and reports multiple
+    diagnostics per failed file."""
     original = {
         path: path.read_bytes() for path in samples.rglob("*") if path.is_file()
     }
@@ -83,12 +95,18 @@ def test_recursive_inventory_and_multiple_diagnostics_per_failed_file(
     assert root.get("tests") == "6"
     assert root.get("errors") == "0"
     syntax = root.find(".//testcase[@name='samples/syntax/main.tf']/failure")
+    assert syntax is not None
+    assert syntax.text is not None
     diagnostics = json.loads(syntax.text)
     assert {item["tool"] for item in diagnostics} == {"terraform fmt", "tflint"}
     assert all(path.read_bytes() == content for path, content in original.items())
 
 
-def test_single_file_keeps_siblings_in_audit_and_honours_config(tmp_path, samples):
+def test_single_file_keeps_siblings_in_audit_and_honours_config(
+    tmp_path: Path, samples: Path
+) -> None:
+    """Test that running wterraform on a single file keeps sibling files in the audit
+    and respects the custom configuration."""
     config = tmp_path / "custom.tflint.hcl"
     config.write_text("config {\n  disabled_by_default = true\n}\n", encoding="utf-8")
     module = samples / "lint"
@@ -100,7 +118,11 @@ def test_single_file_keeps_siblings_in_audit_and_honours_config(tmp_path, sample
     assert ET.parse(tmp_path / "TEST-wterraform.xml").getroot().get("tests") == "2"
 
 
-def test_nonstandard_varfile_spelling_and_json_context_are_checked(tmp_path, samples):
+def test_nonstandard_varfile_spelling_and_json_context_are_checked(
+    tmp_path: Path, samples: Path
+) -> None:
+    """Test that nonstandard varfile spellings and JSON context files are correctly
+    checked by wterraform."""
     module = samples / "passing"
     alias = module / "test.tfvar"
     alias.write_text('message="hello"\n', encoding="utf-8")
@@ -111,11 +133,17 @@ def test_nonstandard_varfile_spelling_and_json_context_are_checked(tmp_path, sam
     assert root.get("tests") == "4"
     assert root.get("errors") == "0"
     failure = root.find(".//testcase[@name='samples/passing/test.tfvar']/failure")
+    assert failure is not None
+    assert failure.text is not None
     assert json.loads(failure.text)[0]["code"] == "terraform-fmt"
     assert alias.read_text() == 'message="hello"\n'
 
 
-def test_invalid_tflint_config_is_an_error_not_a_passing_scan(tmp_path, samples):
+def test_invalid_tflint_config_is_an_error_not_a_passing_scan(
+    tmp_path: Path, samples: Path
+) -> None:
+    """Test that an invalid TFLint configuration results in an error and not a passing
+    scan."""
     config = tmp_path / "invalid.hcl"
     config.write_text("config {\n", encoding="utf-8")
     completed = run_wterraform(tmp_path, str(samples / "passing"), "-c", str(config))
@@ -126,7 +154,10 @@ def test_invalid_tflint_config_is_an_error_not_a_passing_scan(tmp_path, samples)
     assert "PASSED" not in completed.stdout
 
 
-def test_orchestrator_discovers_and_runs_terraform_wrapper(tmp_path, samples):
+def test_orchestrator_discovers_and_runs_terraform_wrapper(  # pylint: disable=unused-argument
+    tmp_path: Path, samples: Path
+) -> None:
+    """Test that the orchestrator can discover and run the wterraform wrapper."""
     completed = subprocess.run(
         [sys.executable, "-m", "devdull.orchestrator", "run", "wterraform"],
         cwd=samples / "passing",
@@ -141,5 +172,8 @@ def test_orchestrator_discovers_and_runs_terraform_wrapper(tmp_path, samples):
     assert (samples / "passing" / "TEST-wterraform.xml").is_file()
 
 
-def test_required_tools_are_available(check_tool_requirements):
+def test_required_tools_are_available(
+    check_tool_requirements: Callable[[str], None],
+) -> None:
+    """Test that the required tools for wterraform are available."""
     check_tool_requirements("wterraform")

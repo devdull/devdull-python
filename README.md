@@ -1,6 +1,7 @@
-<img src="images/dullcheck-app-mark-large.png" adeflt="/dev/dull icon" width="80">
-
 # /dev/dull
+
+<!-- pyml disable-next-line MD033 -->
+<img src="images/dullcheck-app-mark-large.png" adeflt="/dev/dull icon" width="80">
 
 [![Build](https://github.com/dullcheck/wuff-dev/actions/workflows/ci.yml/badge.svg)](https://github.com/dullcheck/wuff-dev/actions/workflows/ci.yml)
 
@@ -11,6 +12,7 @@ passing files, so you can verify what was checked.
 
 This repository is a uv workspace containing these sibling Python packages:
 
+<!-- pyml disable line-length -->
 | Package | Purpose |
 | --- | --- |
 | [Controller](packages/dull/README.md) | Discover installed wrappers and optionally run them together with `devdull` |
@@ -19,6 +21,7 @@ This repository is a uv workspace containing these sibling Python packages:
 | [Wcheckov](packages/wcheckov/README.md) | Read-only Checkov security checks for Terraform source |
 | [Wterraform](packages/wterraform/README.md) | Read-only Terraform formatting and TFLint checks with per-file JUnit results |
 | [Wyamllint](packages/wyamllint/README.md) | Read-only yamllint wrapper with per-file JUnit results |
+| [Wtomllint](packages/wtomllint/README.md) | Read-only TOML syntax checks with per-file terminal and JUnit results |
 | [Wpylint](packages/wpylint/README.md) | Read-only Pylint checks with per-file terminal and JUnit results |
 | [Wmypy](packages/wmypy/README.md) | Read-only mypy checks with per-file terminal and JUnit results |
 | [Wbandit](packages/wbandit/README.md) | Read-only Bandit wrapper with per-file JUnit results |
@@ -27,6 +30,7 @@ This repository is a uv workspace containing these sibling Python packages:
 | [Wpysentry](packages/wpysentry/README.md) | PySentry dependency audits with per-project JUnit results |
 | [`devdull.pytest`](packages/pytest/README.md) | Shared per-file JUnit reporting implementation |
 | [`devdull.common`](packages/common/README.md) | Shared identity, diagnostic constants and reporting contracts |
+<!-- pyml enable line-length -->
 
 All wrappers use the shared reporting package and depend on the common
 package. Each app has its own `pyproject.toml`, source directory and package
@@ -113,13 +117,50 @@ Activate it with `source .venv/bin/activate` on macOS/Linux, or
 `.\.venv\Scripts\Activate.ps1` in Windows PowerShell. Then install the packages
 and check the available tools:
 
+<!-- pyml disable line-length -->
 ```sh
-python -m pip install ./packages/common ./packages/pytest ./packages/dull ./packages/wruff ./packages/wjson ./packages/wterraform ./packages/wcheckov ./packages/wyamllint ./packages/wbandit ./packages/wpylint ./packages/wmypy ./packages/wpymarkdown ./packages/wcodespell ./packages/wpysentry
+python -m pip install ./packages/common ./packages/pytest ./packages/dull ./packages/wruff ./packages/wjson ./packages/wterraform ./packages/wcheckov ./packages/wyamllint ./packages/wtomllint ./packages/wbandit ./packages/wpylint ./packages/wmypy ./packages/wpymarkdown ./packages/wcodespell ./packages/wpysentry
 devdull list
 ```
+<!-- pyml enable line-length -->
 
 With either method, activate `.venv` as above, then run `devdull run` from the
 directory you want to check, or select tools with `devdull run wruff wjson`.
+
+### Pre-commit checks
+
+Install the Python-based pre-commit hook after syncing development dependencies:
+
+```sh
+uv sync --all-packages --all-groups
+uv run pre-commit install
+```
+
+The committed [`.pre-commit-config.yaml`](.pre-commit-config.yaml) runs:
+
+```sh
+devdull precommit
+```
+
+Activate the project environment before committing so the hook can find
+`devdull` on `PATH`. When rebuilding changed workspace distributions without a
+version bump, force wheel refresh:
+
+```sh
+uv sync --all-packages --all-groups --no-editable --reinstall
+```
+
+The command inspects only existing files added, copied, modified, or renamed
+in the latest commit (`HEAD`). Each registered wrapper receives
+`--pre-commit`, filters those paths to the file types it supports, and writes
+reports to a temporary directory. All relevant wrappers finish and print one
+compact status/coverage line each. The final line summarizes totals, then the
+hook exits non-zero if any wrapper reports findings or errors. Run a wrapper
+directly for detailed diagnostics. Run `devdull --outdated` for the global
+equivalent of `devdull outdated`.
+
+See the [standalone pre-commit example](examples/pre-commit/README.md) for a
+configuration to copy into another codebase.
 
 Wrappers for external Python linters install them as package dependencies.
 [Wjson](packages/wjson/README.md) uses Python's standard-library JSON parser.
@@ -178,12 +219,14 @@ errors remain scan errors.
 Install development dependencies with `uv sync --all-packages --all-groups`,
 then run workspace checks from the repository root:
 
+<!-- pyml disable line-length -->
 ```sh
 uv run python -m pytest
 uv run wmypy
-uv run wpylint packages/wjson/src/devdull/wjson packages/wterraform/src/devdull/wterraform packages/wcheckov/src/devdull/wcheckov packages/dull/src/devdull/orchestrator packages/wruff/src/devdull/wruff packages/common/src/devdull/common packages/pytest/src/devdull/pytest packages/wyamllint/src/devdull/wyamllint packages/wbandit/src/devdull/wbandit packages/wpylint/src/devdull/wpylint packages/wmypy/src/devdull/wmypy packages/wpymarkdown/src/devdull/wpymarkdown packages/wcodespell/src/devdull/wcodespell packages/wpysentry/src/devdull/wpysentry
-uv run python -m ruff check packages/wjson/src/devdull packages/wjson/tests/unit packages/wjson/tests/integration packages/wterraform/src/devdull packages/wterraform/tests/unit packages/wterraform/tests/integration packages/wcheckov/src/devdull packages/wcheckov/tests packages/dull/src/devdull packages/dull/tests packages/wruff/src/devdull packages/common/src/devdull packages/pytest/src/devdull packages/wyamllint/src/devdull packages/wbandit/src/devdull packages/wpymarkdown/src/devdull packages/wcodespell/src/devdull packages/wpysentry/src/devdull packages/pytest/tests packages/wyamllint/tests/integration packages/wbandit/tests/integration packages/wpylint/src/devdull packages/wpylint/tests packages/wmypy/src/devdull packages/wmypy/tests packages/wruff/tests/unit packages/wruff/tests/integration packages/wpymarkdown/tests/integration packages/wcodespell/tests/unit packages/wcodespell/tests/integration packages/wpysentry/tests/unit
+uv run wpylint packages/wjson/src/devdull/wjson packages/wterraform/src/devdull/wterraform packages/wcheckov/src/devdull/wcheckov packages/dull/src/devdull/orchestrator packages/wruff/src/devdull/wruff packages/common/src/devdull/common packages/pytest/src/devdull/pytest packages/wyamllint/src/devdull/wyamllint packages/wtomllint/src/devdull/wtomllint packages/wbandit/src/devdull/wbandit packages/wpylint/src/devdull/wpylint packages/wmypy/src/devdull/wmypy packages/wpymarkdown/src/devdull/wpymarkdown packages/wcodespell/src/devdull/wcodespell packages/wpysentry/src/devdull/wpysentry
+uv run python -m ruff check packages/wjson/src/devdull packages/wjson/tests/unit packages/wjson/tests/integration packages/wterraform/src/devdull packages/wterraform/tests/unit packages/wterraform/tests/integration packages/wcheckov/src/devdull packages/wcheckov/tests packages/dull/src/devdull packages/dull/tests packages/wruff/src/devdull packages/common/src/devdull packages/pytest/src/devdull packages/wyamllint/src/devdull packages/wbandit/src/devdull packages/wpymarkdown/src/devdull packages/wcodespell/src/devdull packages/wpysentry/src/devdull packages/pytest/tests packages/wyamllint/tests/integration packages/wtomllint/src/devdull packages/wtomllint/tests packages/wbandit/tests/integration packages/wpylint/src/devdull packages/wpylint/tests packages/wmypy/src/devdull packages/wmypy/tests packages/wruff/tests/unit packages/wruff/tests/integration packages/wpymarkdown/tests/integration packages/wcodespell/tests/unit packages/wcodespell/tests/integration packages/wpysentry/tests/unit
 ```
+<!-- pyml enable line-length -->
 
 Tests are marked `unit` or `integration`; select either with
 `uv run python -m pytest -m unit` or `uv run python -m pytest -m integration`.

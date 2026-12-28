@@ -32,4 +32,8 @@ wpysentry = "devdull.wpysentry.cli:main"
 [tool.setuptools.packages.find]
 where = ["src"]
 include = ["devdull.wpysentry*"]
+exclude = ["tests", "tests.*"]
 namespaces = true
+
+[tool.setuptools.exclude-package-data]
+"*" = ["tests", "tests/*"]

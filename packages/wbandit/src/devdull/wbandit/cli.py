@@ -11,6 +11,7 @@ import tomllib
 from pathlib import Path
 
 from devdull.common.discovery import add_platform_argument, resolve_platform_scan
+from devdull.common.precommit import add_precommit_argument, resolve_tool_paths
 from devdull.common.versions import print_version
 from devdull.pytest import (
     CommandScanResult,
@@ -20,6 +21,7 @@ from devdull.pytest import (
     write_report_safely,
 )
 from devdull.wbandit import __version__
+from devdull.wbandit.plugin import tool
 from devdull.wbandit.reporting import WbanditJUnitReport
 from devdull.wbandit.runner import bandit_version, scan
 
@@ -43,7 +45,9 @@ def _project_config() -> str | None:
 def main(argv: list[str] | None = None) -> int:
     """Run Bandit and publish a per-file JUnit report."""
     parser = argparse.ArgumentParser(
-        description="Scan Python security issues and report one pytest testcase per file."
+        description=(
+            "Scan Python security issues and report one pytest testcase per file."
+        )
     )
     parser.add_argument("paths", nargs="*", help="Files or directories to scan.")
     parser.add_argument(
@@ -56,6 +60,7 @@ def main(argv: list[str] | None = None) -> int:
         help="Include virtual environment directories in the scan.",
     )
     parser.add_argument("--version", action="store_true", help="Show both versions.")
+    add_precommit_argument(parser)
     add_platform_argument(parser)
     args = parser.parse_args(argv)
     if args.version:
@@ -69,6 +74,9 @@ def _run(args: argparse.Namespace) -> int:
     output = Path(args.output)
     error = None
     try:
+        args.paths = resolve_tool_paths(args, tool)
+        if args.pre_commit and not args.paths:
+            return 0
         if output.suffix.lower() != ".xml":
             output = Path(DEFAULT_REPORT)
             raise ValueError(

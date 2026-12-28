@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "devdull.wlineend"
+version = "0.1.0"
+description = "Example /dev/dull checker for missing final newlines"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.11,<3.15"
+dependencies = ["devdull.common", "devdull.pytest"]
+
+[project.scripts]
+wlineend = "devdull.wlineend.cli:main"
+
+[project.entry-points."devdull.tools"]
+wlineend = "devdull.wlineend.plugin:tool"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["devdull.wlineend*"]
+exclude = ["tests", "tests.*"]
+namespaces = true
+
+[tool.setuptools.exclude-package-data]
+"*" = ["tests", "tests/*"]
+
+[tool.mypy]
+mypy_path = "$MYPY_CONFIG_FILE_DIR/src,$MYPY_CONFIG_FILE_DIR/../../../packages/common/src,$MYPY_CONFIG_FILE_DIR/../../../packages/pytest/src"
+explicit_package_bases = true
+namespace_packages = true
+strict = true

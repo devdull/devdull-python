@@ -3,19 +3,21 @@
 import json
 import re
 from bisect import bisect_right
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Iterator
+from typing import Any
 
+from devdull.common.pytest import ScanPhase
 from devdull.pytest import FileScanResult
 from devdull.wjson.constants import (
     CONSTANT_CODE,
     DUPLICATE_CODE,
-    DUPLICATE_POLICIES,
     ENCODING_CODE,
     JSON_ENCODING,
     NON_JSON_CONSTANTS,
     SYNTAX_CODE,
+    DuplicateKeyPolicy,
 )
 from devdull.wjson.discovery import discover
 
@@ -54,30 +56,34 @@ class JsonSource:
 
 def scan(paths: list[str], duplicate_keys: str, result: FileScanResult) -> None:
     """Validate every discovered file and retain warning/failure distinctions."""
-    with result.operation("discovery", "Select JSON files recursively"):
+    with result.operation(ScanPhase.DISCOVERY, "Select JSON files recursively"):
         files = discover(paths)
     result.files = [str(path) for path in files]
-    if duplicate_keys not in DUPLICATE_POLICIES:
-        raise ValueError(f"Unknown duplicate-key policy: {duplicate_keys}")
-    with result.operation("validation", "Validate each file with Python's json parser"):
+    try:
+        policy = DuplicateKeyPolicy(duplicate_keys)
+    except ValueError as exc:
+        raise ValueError(f"Unknown duplicate-key policy: {duplicate_keys}") from exc
+    with result.operation(
+        ScanPhase.VALIDATION, "Validate each file with Python's json parser"
+    ):
         for path in files:
             for diagnostic in _validate(path):
                 if diagnostic["code"] == DUPLICATE_CODE:
-                    _record_duplicate(diagnostic, duplicate_keys, result)
+                    _record_duplicate(diagnostic, policy, result)
                 else:
                     result.diagnostics.append(diagnostic)
             result.completed_files.add(str(path))
 
 
 def _record_duplicate(
-    diagnostic: dict[str, Any], policy: str, result: FileScanResult
+    diagnostic: dict[str, Any], policy: DuplicateKeyPolicy, result: FileScanResult
 ) -> None:
-    diagnostic["policy"] = policy
-    if policy == "error":
+    diagnostic["policy"] = policy.value
+    if policy is DuplicateKeyPolicy.ERROR:
         result.diagnostics.append(diagnostic)
         return
     diagnostic["severity"] = "warning"
-    if policy == "allow":
+    if policy is DuplicateKeyPolicy.ALLOW:
         diagnostic["check_status"] = "skipped"
         diagnostic["message"] = (
             "Duplicate-key enforcement skipped (--duplicate-keys allow). "

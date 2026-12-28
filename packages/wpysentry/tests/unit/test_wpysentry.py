@@ -1,25 +1,46 @@
+"""Tests for wpysentry."""
+
 import json
 import subprocess
 import tomllib
 import xml.etree.ElementTree as ET
 from pathlib import Path
+from typing import Protocol
 
 import pytest
 from devdull.wpysentry.cli import main
+from devdull.wpysentry.workspace import project_directories
+from pytest_subprocess import FakeProcess
 
 pytestmark = pytest.mark.unit
 
 
-@pytest.fixture
-def audit_response(monkeypatch):
-    calls = []
+class AuditResponse(Protocol):  # pylint: disable=too-many-locals,too-few-public-methods
+    """Install a fake backend response and return the recorded commands."""
 
-    def install(report, status=0, stderr=""):
-        def run(arguments, **_kwargs):
+    def __call__(
+        self, report: dict[str, object] | None, status: int = 0, stderr: str = ""
+    ) -> list[list[str]]: ...
+
+
+@pytest.fixture(name="audit_response")
+def fixture_audit_response(monkeypatch: pytest.MonkeyPatch) -> AuditResponse:
+    """Provide the audit response fixture."""
+    calls: list[list[str]] = []
+
+    def install(
+        report: dict[str, object] | None, status: int = 0, stderr: str = ""
+    ) -> list[list[str]]:
+        """Implement the install helper."""
+
+        def run(
+            arguments: list[str], **_kwargs: object
+        ) -> subprocess.CompletedProcess[str]:
+            """Implement the run helper."""
             calls.append(arguments)
             output = Path(arguments[arguments.index("--output") + 1])
             if report is not None:
-                output.write_text(json.dumps(report))
+                output.write_text(json.dumps(report), encoding="utf-8")
             return subprocess.CompletedProcess(
                 arguments, status, stdout="", stderr=stderr
             )
@@ -30,7 +51,8 @@ def audit_response(monkeypatch):
     return install
 
 
-def _clean():
+def _clean() -> dict[str, object]:
+    """Implement the  clean helper."""
     return {
         "total_packages": 1,
         "vulnerabilities": [],
@@ -42,7 +64,10 @@ def _clean():
     }
 
 
-def test_passing_audit_and_config(tmp_path, audit_response, capsys):
+def test_passing_audit_and_config(
+    tmp_path: Path, audit_response: AuditResponse, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Test passing audit and config."""
     project = tmp_path / "project"
     project.mkdir()
     config = tmp_path / "pysentry.toml"
@@ -58,19 +83,38 @@ def test_passing_audit_and_config(tmp_path, audit_response, capsys):
     assert ET.parse(output).getroot().attrib["failures"] == "0"
 
 
-def test_vulnerable_project_includes_original_audit(tmp_path, audit_response):
+@pytest.mark.parametrize(
+    "lock_name",
+    ["uv.lock", "pip.lock", "Pipfile.lock", "poetry.lock", "pylock.example.toml"],
+)
+def test_lockfiles_identify_a_python_project(tmp_path: Path, lock_name: str) -> None:
+    """Test lockfiles identify a python project."""
+    (tmp_path / lock_name).write_text("{}\n", encoding="utf-8")
+
+    assert project_directories(tmp_path) == [tmp_path]
+
+
+def test_vulnerable_project_includes_original_audit(
+    tmp_path: Path, audit_response: AuditResponse
+) -> None:
+    """Test vulnerable project includes original audit."""
     fixture = Path(__file__).resolve().parents[1] / "failures" / "vulnerable.json"
     audit_response(json.loads(fixture.read_text()), status=1)
     output = tmp_path / "TEST-wpysentry.xml"
     assert main(["-o", str(output), str(tmp_path)]) == 1
     failure = ET.parse(output).getroot().find(".//testcase/failure")
+    assert failure is not None
     assert failure.get("type") == "PySentryViolation"
+    assert failure.text is not None
     assert (
         json.loads(failure.text)[0]["audit"]["vulnerabilities"][0]["id"] == "TEST-0001"
     )
 
 
-def test_below_threshold_findings_remain_passing(tmp_path, audit_response, capsys):
+def test_below_threshold_findings_remain_passing(
+    tmp_path: Path, audit_response: AuditResponse, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Test below threshold findings remain passing."""
     report = _clean()
     report["vulnerabilities"] = [{"id": "TEST-0002", "severity": "low"}]
     audit_response(report)
@@ -80,13 +124,19 @@ def test_below_threshold_findings_remain_passing(tmp_path, audit_response, capsy
     assert "below the configured failure threshold" in captured.out
     assert "TEST-0002" in captured.out
     assert ET.parse(output).getroot().attrib["failures"] == "0"
-    warning_output = ET.parse(output).getroot().find(".//testcase/system-out").text
+    warning_output = ET.parse(output).getroot().findtext(".//testcase/system-out", "")
     assert "below the configured failure threshold" in warning_output
     assert "TEST-0002" in warning_output
 
 
 @pytest.mark.parametrize("status", [0, 2])
-def test_partial_audit_never_passes(tmp_path, audit_response, capsys, status):
+def test_partial_audit_never_passes(
+    tmp_path: Path,
+    audit_response: AuditResponse,
+    capsys: pytest.CaptureFixture[str],
+    status: int,
+) -> None:
+    """Test partial audit never passes."""
     report = _clean()
     report["partial"] = True
     report["failed_sources"] = ["example-source"]
@@ -99,14 +149,20 @@ def test_partial_audit_never_passes(tmp_path, audit_response, capsys, status):
     assert root.find(".//testcase/skipped") is not None
 
 
-def test_missing_report_is_tool_error(tmp_path, audit_response):
+def test_missing_report_is_tool_error(
+    tmp_path: Path, audit_response: AuditResponse
+) -> None:
+    """Test missing report is tool error."""
     audit_response(None)
     output = tmp_path / "TEST-wpysentry.xml"
     assert main(["-o", str(output), str(tmp_path)]) == 2
     assert ET.parse(output).getroot().find(".//testcase/error") is not None
 
 
-def test_version_combines_wrapper_and_path_pysentry(capsys, fp):
+def test_version_combines_wrapper_and_path_pysentry(
+    capsys: pytest.CaptureFixture[str], fp: FakeProcess
+) -> None:
+    """Test version combines wrapper and path pysentry."""
     fp.register(["pysentry-rs", "--version"], stdout="pysentry 0.5.9\n")
     assert main(["--version"]) == 0
     output = json.loads(capsys.readouterr().out)
@@ -116,8 +172,9 @@ def test_version_combines_wrapper_and_path_pysentry(capsys, fp):
 
 
 def test_native_warnings_are_retained_in_cli_and_junit(
-    tmp_path, audit_response, capsys
-):
+    tmp_path: Path, audit_response: AuditResponse, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Test native warnings are retained in cli and junit."""
     report = _clean()
     report["warnings"] = ["Optional advisory source unavailable"]
     audit_response(report)
@@ -128,18 +185,24 @@ def test_native_warnings_are_retained_in_cli_and_junit(
     assert "Optional advisory source unavailable" in captured.out
     root = ET.parse(output).getroot()
     assert root.get("failures") == root.get("errors") == "0"
-    assert "Optional advisory source unavailable" in root.find(".//system-out").text
+    assert "Optional advisory source unavailable" in root.findtext(".//system-out", "")
 
 
-def test_subprojects_get_independent_junit_results(tmp_path, monkeypatch, capsys):
+def test_subprojects_get_independent_junit_results(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Test subprojects get independent junit results."""
     for name in ("good", "findings", "incomplete", ".venv/ignored", "build/ignored"):
         folder = tmp_path / name
         folder.mkdir(parents=True)
         (folder / "pyproject.toml").write_text("[project]\nname = 'fixture'\n")
 
-    def run(arguments, **kwargs):
-        project = kwargs["cwd"].name
-        assert Path(arguments[-1]) == kwargs["cwd"]
+    def run(
+        arguments: list[str], *, cwd: Path, **_kwargs: object
+    ) -> subprocess.CompletedProcess[str]:
+        """Implement the run helper."""
+        project = cwd.name
+        assert Path(arguments[-1]) == cwd
         report = _clean()
         status = 0
         if project == "findings":
@@ -148,7 +211,7 @@ def test_subprojects_get_independent_junit_results(tmp_path, monkeypatch, capsys
         if project == "incomplete":
             report["partial"] = True
         output = Path(arguments[arguments.index("--output") + 1])
-        output.write_text(json.dumps(report))
+        output.write_text(json.dumps(report), encoding="utf-8")
         return subprocess.CompletedProcess(arguments, status, stdout="", stderr="")
 
     monkeypatch.setattr("devdull.pytest.pytest.subprocess.run", run)
@@ -163,7 +226,27 @@ def test_subprojects_get_independent_junit_results(tmp_path, monkeypatch, capsys
     assert root.attrib == {"tests": "4", "failures": "1", "errors": "1", "skipped": "1"}
 
 
-def test_workspace_members_use_separate_lock_scopes(tmp_path, monkeypatch):
+def test_empty_workspace_lock_passes(
+    tmp_path: Path, audit_response: AuditResponse
+) -> None:
+    """Report the workspace root when uv omits the empty package list."""
+    (tmp_path / "pyproject.toml").write_text("[tool.uv.workspace]\nmembers = []\n")
+    (tmp_path / "uv.lock").write_text(
+        'version = 1\nrevision = 5\nrequires-python = ">=3.14"\n'
+    )
+    output = tmp_path / "TEST-wpysentry.xml"
+    audit_response({**_clean(), "total_packages": 0})
+
+    assert main([str(tmp_path), "-o", str(output)]) == 0
+
+    root = ET.parse(output).getroot()
+    assert root.attrib == {"tests": "1", "failures": "0", "errors": "0", "skipped": "0"}
+
+
+def test_workspace_members_use_separate_lock_scopes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Test workspace members use separate lock scopes."""
     (tmp_path / "pyproject.toml").write_text(
         '[tool.uv.workspace]\nmembers = ["apps/*"]\n'
     )
@@ -175,9 +258,11 @@ def test_workspace_members_use_separate_lock_scopes(tmp_path, monkeypatch):
         "version = 1\n"
         '[manifest]\nmembers = ["api", "worker"]\n'
         '[manifest.dependency-groups]\ndev = [{name = "pytest"}]\n'
-        '[[package]]\nname = "api"\nversion = "1"\nsource = {editable = "apps/api"}\n'
+        '[[package]]\nname = "api"\nversion = "1"\n'
+        'source = {editable = "apps/api"}\n'
         'dependencies = [{name = "requests"}]\n'
-        '[[package]]\nname = "worker"\nversion = "1"\nsource = {editable = "apps/worker"}\n'
+        '[[package]]\nname = "worker"\nversion = "1"\n'
+        'source = {editable = "apps/worker"}\n'
         'dependencies = [{name = "click"}]\n'
         '[[package]]\nname = "pytest"\nversion = "1"\n'
         '[[package]]\nname = "requests"\nversion = "1"\n'
@@ -185,14 +270,17 @@ def test_workspace_members_use_separate_lock_scopes(tmp_path, monkeypatch):
         '[[package]]\nname = "urllib3"\nversion = "1"\n'
         '[[package]]\nname = "click"\nversion = "1"\n'
     )
-    observed = {}
+    observed: dict[Path, set[str]] = {}
 
-    def run(arguments, **kwargs):
+    def run(
+        arguments: list[str], *, cwd: Path, **_kwargs: object
+    ) -> subprocess.CompletedProcess[str]:
+        """Implement the run helper."""
         staged = Path(arguments[-1])
         lock = tomllib.loads((staged / "uv.lock").read_text())
-        observed[kwargs["cwd"]] = {package["name"] for package in lock["package"]}
+        observed[cwd] = {package["name"] for package in lock["package"]}
         output = Path(arguments[arguments.index("--output") + 1])
-        output.write_text(json.dumps(_clean()))
+        output.write_text(json.dumps(_clean()), encoding="utf-8")
         return subprocess.CompletedProcess(arguments, 0, stdout="", stderr="")
 
     monkeypatch.setattr("devdull.pytest.pytest.subprocess.run", run)

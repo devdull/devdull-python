@@ -2,8 +2,9 @@
 
 import sys
 import traceback
+from collections.abc import Callable
 from importlib.metadata import EntryPoint
-from typing import Callable, cast
+from typing import cast
 
 
 def main() -> int:
@@ -19,7 +20,9 @@ def main() -> int:
             raise TypeError(f"Tool must return an integer exit code: {target}")
         return result
     # A crashed plugin is an execution error, rather than a lint finding (1).
-    except Exception:  # pylint: disable=broad-exception-caught
+
+    # pylint: disable-next=broad-exception-caught
+    except Exception:  # noqa: BLE001
         traceback.print_exc()
         return 2
 

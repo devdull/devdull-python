@@ -5,9 +5,11 @@ import json
 import subprocess
 import sys
 import threading
+import xml.etree.ElementTree as ET
+from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
-from types import SimpleNamespace
+from typing import Never, ParamSpec, Self
 
 import pytest
 from devdull.common import Platform, Tool
@@ -20,7 +22,10 @@ from devdull.orchestrator.worker import main as worker_main
 pytestmark = pytest.mark.unit
 
 
-def capability(name, problem="", *, accepts_platform_scope=False):
+def capability(
+    name: str, problem: str = "", *, accepts_platform_scope: bool = False
+) -> Capability:
+    """Implement the capability helper."""
     return Capability(
         name,
         f"sample-{name}",
@@ -36,49 +41,186 @@ def capability(name, problem="", *, accepts_platform_scope=False):
     )
 
 
-def fake_popen(run):
-    class Process:
-        def __init__(self, code):
-            self.returncode = code
-            self.stdout = io.StringIO()
+class FakeProcess:
+    """Process double for the controller's context-managed child process."""
 
-        def __enter__(self):
-            return self
+    def __init__(self, code: int) -> None:
+        self.returncode = code
+        self.stdout = io.StringIO()
 
-        def __exit__(self, *_args):
-            self.stdout.close()
+    def __enter__(self) -> Self:
+        return self
 
-        def wait(self):
-            return self.returncode
+    def __exit__(self, *_args: object) -> None:
+        self.stdout.close()
 
-    def launch(command, **kwargs):
-        return Process(run(command, **kwargs).returncode)
+    def wait(self) -> int:
+        """Return the exit code provided by the test."""
+        return self.returncode
+
+
+P = ParamSpec("P")
+
+
+def fake_popen(run: Callable[P, int]) -> Callable[P, FakeProcess]:
+    """Wrap an exit-code callback in the controller's process double."""
+
+    def launch(*args: P.args, **kwargs: P.kwargs) -> FakeProcess:
+        return FakeProcess(run(*args, **kwargs))
 
     return launch
 
 
-@pytest.fixture
-def tools(monkeypatch):
+@pytest.fixture(name="tools")
+def fixture_tools(monkeypatch: pytest.MonkeyPatch) -> list[Capability]:
+    """Provide the tools fixture."""
     installed = [capability("first"), capability("second")]
     monkeypatch.setattr("devdull.orchestrator.cli.discover", lambda: installed)
     return installed
 
 
+@pytest.mark.usefixtures("tools")
+def test_disabled_tools_are_filtered_from_controller_commands(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    """Test disabled tools are filtered from controller commands."""
+    monkeypatch.chdir(tmp_path)
+    Path("pyproject.toml").write_text('[tool.devdull.tools]\nfirst = "disable"\n')
+    calls = []
+
+    def run(command: list[str], **_kwargs: object) -> int:
+        """Record the invocation and report success."""
+        calls.append(command[-1])
+        return 0
+
+    monkeypatch.setattr("devdull.orchestrator.cli.subprocess.Popen", fake_popen(run))
+    assert main(["list", "--json"]) == 0
+    assert [item["name"] for item in json.loads(capsys.readouterr().out)["tools"]] == [
+        "second"
+    ]
+    with pytest.raises(SystemExit) as stopped:
+        main(["--version"])
+    assert stopped.value.code == 0
+    assert [item["name"] for item in json.loads(capsys.readouterr().out)["tools"]] == [
+        "second"
+    ]
+    assert main(["outdated", "--json"]) == 0
+    assert [
+        item["wrapper"] for item in json.loads(capsys.readouterr().out)["backends"]
+    ] == ["second"]
+    assert main(["run", "first"]) == 2
+    assert main(["run"]) == 0
+    assert calls == ["second"]
+
+
+@pytest.mark.usefixtures("tools")
+def test_package_run_overrides_selected_modes_and_inherits_the_rest(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    """Test package run overrides selected modes and inherits the rest."""
+    monkeypatch.chdir(tmp_path)
+    Path("pyproject.toml").write_text(
+        '[tool.devdull.tools]\nfirst = "disable"\nsecond = "disable"\n'
+    )
+    package = tmp_path / "packages" / "sample"
+    package.mkdir(parents=True)
+    (package / "pyproject.toml").write_text('[tool.devdull.tools]\nfirst = "warning"\n')
+    calls = []
+
+    def run(command: list[str], **kwargs: object) -> int:
+        """Implement the run helper."""
+        calls.append((command[-1], kwargs["cwd"]))
+        return 1
+
+    monkeypatch.setattr("devdull.orchestrator.cli.subprocess.Popen", fake_popen(run))
+    assert main(["run"]) == 0
+    assert "No enabled tools." in capsys.readouterr().out
+    assert main(["run", "--package", "packages/sample"]) == 0
+    assert "first WARNING (exit 1" in capsys.readouterr().out
+    assert calls == [("first", package)]
+    assert Path.cwd() == tmp_path
+
+
+@pytest.mark.parametrize("code,tag", [(1, "failure"), (2, "error")])
+def test_warning_mode_keeps_junit_diagnostics_and_allows_the_run_to_finish(  # pylint: disable=too-many-arguments,too-many-positional-arguments
+    monkeypatch: pytest.MonkeyPatch,
+    tools: list[Capability],
+    capsys: pytest.CaptureFixture[str],
+    tmp_path: Path,
+    code: int,
+    tag: str,
+) -> None:
+    """Test warning mode keeps junit diagnostics and allows the run to finish."""
+    monkeypatch.chdir(tmp_path)
+    Path("pyproject.toml").write_text(
+        '[tool.devdull.tools]\nfirst = "warning"\n', encoding="utf-8"
+    )
+    tool = tools[0].tool
+    assert tool is not None
+    tools[0] = replace(
+        tools[0], tool=replace(tool, report_filename="TEST-first.xml")
+    )
+    calls = []
+
+    def run(command: list[str], **_kwargs: object) -> int:
+        """Implement the run helper."""
+        calls.append(command[-1])
+        if command[-1] == "first":
+            Path("TEST-first.xml").write_text(
+                f'<testsuites><testsuite {tag}s="1"><testcase name="example">'
+                f'<{tag} message="fixture">details</{tag}>'
+                "<system-out>existing output</system-out></testcase>"
+                '<testcase name="pending"><skipped/></testcase>'
+                "</testsuite></testsuites>",
+                encoding="utf-8",
+            )
+            return code
+        return 0
+
+    monkeypatch.setattr("devdull.orchestrator.cli.subprocess.Popen", fake_popen(run))
+    assert main(["run", "--jobs", "1", "--fail-fast"]) == 0
+    assert calls == ["first", "second"]
+    terminal = capsys.readouterr().out
+    assert f"first WARNING (exit {code}" in terminal
+    assert "1 passed, 1 warning" in terminal
+    report = ET.parse("TEST-first.xml")
+    assert report.getroot().attrib == {
+        "tests": "2",
+        "failures": "0",
+        "errors": "0",
+        "skipped": "1",
+    }
+    assert report.find(".//failure") is None
+    assert report.find(".//error") is None
+    assert (
+        report.findtext(".//system-out")
+        == "existing output\n\nWARNING: fixture\ndetails"
+    )
+
+
 def test_version_uses_wrapper_output_and_falls_back_to_package_metadata(
-    monkeypatch, tools, capsys
-):
+    monkeypatch: pytest.MonkeyPatch,
+    tools: list[Capability],
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Test version uses wrapper output and falls back to package metadata."""
     tools.append(capability("third"))
     tools.append(capability("fourth"))
     for index, installed in enumerate(tools[:3]):
+        tool = installed.tool
+        assert tool is not None
         tools[index] = replace(
-            installed, tool=replace(installed.tool, supports_version=True)
+            installed, tool=replace(tool, supports_version=True)
         )
     calls = []
 
-    def run(command, **kwargs):
+    def run(
+        command: list[str], *, timeout: float, **_kwargs: object
+    ) -> subprocess.CompletedProcess[str]:
+        """Respond to the controller version probe."""
         calls.append(command)
         if command[-2] == "second":
-            raise subprocess.TimeoutExpired(command, kwargs["timeout"])
+            raise subprocess.TimeoutExpired(command, timeout)
         if command[-2] == "third":
             return subprocess.CompletedProcess(command, 0, "third 1.0\n", "")
         version = {"name": "first", "version": "1.0", "backends": {"backend": "2.0"}}
@@ -124,11 +266,16 @@ def test_version_uses_wrapper_output_and_falls_back_to_package_metadata(
 
 @pytest.mark.parametrize("verbose", [False, True])
 def test_list_reports_readiness_and_optional_details_without_running(
-    monkeypatch, tools, capsys, verbose
-):
+    monkeypatch: pytest.MonkeyPatch,
+    tools: list[Capability],
+    capsys: pytest.CaptureFixture[str],
+    verbose: bool,
+) -> None:
+    """Test list reports readiness and optional details without running."""
     tools.append(capability("unavailable", "missing dependency"))
 
-    def forbidden(*args, **kwargs):
+    def forbidden(*args: object, **kwargs: object) -> Never:
+        """Implement the forbidden helper."""
         raise AssertionError("list must not run a process")
 
     monkeypatch.setattr("devdull.orchestrator.cli.subprocess.Popen", forbidden)
@@ -144,15 +291,18 @@ def test_list_reports_readiness_and_optional_details_without_running(
     assert (f"Python: {sys.executable}" in output) == verbose
 
 
+@pytest.mark.usefixtures("tools")
 @pytest.mark.parametrize("arguments", [[], ["second", "first"]])
 def test_run_uses_defaults_current_interpreter_directory_and_order(
-    monkeypatch, tools, arguments
-):
+    monkeypatch: pytest.MonkeyPatch, arguments: list[str]
+) -> None:
+    """Test run uses defaults current interpreter directory and order."""
     calls = []
 
-    def run(command, **kwargs):
+    def run(command: list[str], **kwargs: object) -> int:
+        """Implement the run helper."""
         calls.append((command, kwargs))
-        return SimpleNamespace(returncode=0)
+        return 0
 
     monkeypatch.setattr("devdull.orchestrator.cli.subprocess.Popen", fake_popen(run))
     assert main(["run", "--jobs", "1", *arguments]) == 0
@@ -165,7 +315,33 @@ def test_run_uses_defaults_current_interpreter_directory_and_order(
     assert all("stdout" in kwargs and "stderr" in kwargs for _, kwargs in calls)
 
 
-def test_run_resolves_platform_once_for_tools_that_accept_it(monkeypatch, tools):
+def test_controller_passes_shared_line_length_to_capable_tools(
+    monkeypatch: pytest.MonkeyPatch, tools: list[Capability]
+) -> None:
+    """Test controller passes shared line length to capable tools."""
+    tool = tools[0].tool
+    assert tool is not None
+    tools[0] = replace(
+        tools[0],
+        tool=replace(tool, supports_line_length=True),
+    )
+    calls = []
+
+    def run(command: list[str], **_kwargs: object) -> int:
+        """Record the invocation and report success."""
+        calls.append(command)
+        return 0
+
+    monkeypatch.setattr("devdull.orchestrator.cli.subprocess.Popen", fake_popen(run))
+
+    assert main(["run", "--jobs", "1", "first"]) == 0
+    assert calls[0][-1] == "--line-length=88"
+
+
+def test_run_resolves_platform_once_for_tools_that_accept_it(
+    monkeypatch: pytest.MonkeyPatch, tools: list[Capability]
+) -> None:
+    """Test run resolves platform once for tools that accept it."""
     tools[0] = capability("first", accepts_platform_scope=True)
     tools.append(capability("third", accepts_platform_scope=True))
     scope = PlatformScan(Platform.GITHUB, frozenset({".github", ".custom"}))
@@ -175,13 +351,15 @@ def test_run_resolves_platform_once_for_tools_that_accept_it(monkeypatch, tools)
     resolutions = []
     environments = {}
 
-    def resolve(platform):
+    def resolve(platform: Platform | None) -> PlatformScan:
+        """Implement the resolve helper."""
         resolutions.append(platform)
         return scope
 
-    def run(command, *, env, **_kwargs):
+    def run(command: list[str], *, env: dict[str, str], **_kwargs: object) -> int:
+        """Implement the run helper."""
         environments[command[4]] = {key: env[key] for key in payload if key in env}
-        return SimpleNamespace(returncode=0)
+        return 0
 
     monkeypatch.setattr("devdull.orchestrator.cli.resolve_platform_scan", resolve)
     monkeypatch.setattr("devdull.orchestrator.cli.subprocess.Popen", fake_popen(run))
@@ -190,17 +368,22 @@ def test_run_resolves_platform_once_for_tools_that_accept_it(monkeypatch, tools)
     assert environments == {"first": payload, "second": {}, "third": payload}
 
 
+@pytest.mark.usefixtures("tools")
 @pytest.mark.parametrize(
     "codes,expected",
     [([1, 0], 1), ([7, 0], 2), ([-9, 0], 2), ([2, 1], 1), ([1, 2], 1)],
 )
 def test_failures_continue_and_findings_status_takes_precedence(
-    monkeypatch, tools, capsys, codes, expected
-):
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    codes: list[int],
+    expected: int,
+) -> None:
+    """Test failures continue and findings status takes precedence."""
     returned = iter(codes)
     monkeypatch.setattr(
         "devdull.orchestrator.cli.subprocess.Popen",
-        fake_popen(lambda *args, **kwargs: SimpleNamespace(returncode=next(returned))),
+        fake_popen(lambda *args, **kwargs: next(returned)),
     )
     assert main(["run", "--jobs", "1"]) == expected
     output = capsys.readouterr().out
@@ -209,12 +392,17 @@ def test_failures_continue_and_findings_status_takes_precedence(
     assert "second" in output
 
 
-def test_fail_fast_reports_unattempted_tools(monkeypatch, tools, capsys):
+@pytest.mark.usefixtures("tools")
+def test_fail_fast_reports_unattempted_tools(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Test fail fast reports unattempted tools."""
     calls = []
 
-    def run(command, **kwargs):
+    def run(command: list[str], **_kwargs: object) -> int:
+        """Implement the run helper."""
         calls.append(command)
-        return SimpleNamespace(returncode=2)
+        return 2
 
     monkeypatch.setattr("devdull.orchestrator.cli.subprocess.Popen", fake_popen(run))
     assert main(["run", "--jobs", "1", "--fail-fast"]) == 2
@@ -225,24 +413,30 @@ def test_fail_fast_reports_unattempted_tools(monkeypatch, tools, capsys):
     )
 
 
-def test_fail_fast_continues_after_findings(monkeypatch, tools):
+@pytest.mark.usefixtures("tools")
+def test_fail_fast_continues_after_findings(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Test fail fast continues after findings."""
     calls = []
 
-    def run(command, **kwargs):
+    def run(command: list[str], **_kwargs: object) -> int:
+        """Implement the run helper."""
         calls.append(command[-1])
-        return SimpleNamespace(returncode=1 if len(calls) == 1 else 0)
+        return 1 if len(calls) == 1 else 0
 
     monkeypatch.setattr("devdull.orchestrator.cli.subprocess.Popen", fake_popen(run))
     assert main(["run", "--jobs", "1", "--fail-fast"]) == 1
     assert calls == ["first", "second"]
 
 
-def test_default_runs_tools_concurrently(monkeypatch, tools):
+@pytest.mark.usefixtures("tools")
+def test_default_runs_tools_concurrently(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Test default runs tools concurrently."""
     barrier = threading.Barrier(2)
 
-    def run(command, **kwargs):
+    def run(_command: list[str], **_kwargs: object) -> int:
+        """Implement the run helper."""
         barrier.wait(timeout=5)
-        return SimpleNamespace(returncode=0)
+        return 0
 
     monkeypatch.setattr("devdull.orchestrator.cli.os.cpu_count", lambda: 2)
     monkeypatch.setattr("devdull.orchestrator.cli.subprocess.Popen", fake_popen(run))
@@ -250,8 +444,9 @@ def test_default_runs_tools_concurrently(monkeypatch, tools):
 
 
 def test_duplicate_unavailable_registrations_are_both_reported(
-    monkeypatch, tools, capsys
-):
+    tools: list[Capability], capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Test duplicate unavailable registrations are both reported."""
     tools[:] = [capability("first", "duplicate"), capability("first", "duplicate")]
     assert main(["run"]) == 2
     output = capsys.readouterr().out
@@ -259,38 +454,53 @@ def test_duplicate_unavailable_registrations_are_both_reported(
     assert "SKIPPED" not in output
 
 
+@pytest.mark.usefixtures("tools")
 @pytest.mark.parametrize("jobs", ["0", "-1", "invalid"])
-def test_invalid_job_count_is_rejected(monkeypatch, tools, jobs):
+def test_invalid_job_count_is_rejected(jobs: str) -> None:
+    """Test invalid job count is rejected."""
     with pytest.raises(SystemExit) as exc:
         main(["run", "--jobs", jobs])
     assert exc.value.code == 2
 
 
+@pytest.mark.usefixtures("tools")
 @pytest.mark.parametrize("arguments", [["unknown"], ["first", "first"]])
-def test_invalid_selection_runs_nothing(monkeypatch, tools, arguments):
-    def forbidden(*args, **kwargs):
+def test_invalid_selection_runs_nothing(
+    monkeypatch: pytest.MonkeyPatch, arguments: list[str]
+) -> None:
+    """Test invalid selection runs nothing."""
+
+    def forbidden(*args: object, **kwargs: object) -> Never:
+        """Implement the forbidden helper."""
         raise AssertionError("invalid selection must run nothing")
 
     monkeypatch.setattr("devdull.orchestrator.cli.subprocess.run", forbidden)
     assert main(["run", *arguments]) == 2
 
 
-def test_empty_environment_is_visible_and_cannot_pass_a_run(monkeypatch, capsys):
-    monkeypatch.setattr("devdull.orchestrator.cli.discover", lambda: [])
+def test_empty_environment_is_visible_and_cannot_pass_a_run(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Test empty environment is visible and cannot pass a run."""
+    monkeypatch.setattr("devdull.orchestrator.cli.discover", list)
     assert main(["list"]) == 0
     assert "No registered tools" in capsys.readouterr().out
     assert main(["run", "--jobs", "1"]) == 2
 
 
 def test_unavailable_tool_does_not_prevent_ready_tool_execution(
-    monkeypatch, tools, capsys
-):
+    monkeypatch: pytest.MonkeyPatch,
+    tools: list[Capability],
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Test unavailable tool does not prevent ready tool execution."""
     tools[0] = capability("first", "missing dependency")
     calls = []
 
-    def run(command, **kwargs):
+    def run(command: list[str], **_kwargs: object) -> int:
+        """Implement the run helper."""
         calls.append(command[-1])
-        return SimpleNamespace(returncode=0)
+        return 0
 
     monkeypatch.setattr("devdull.orchestrator.cli.subprocess.Popen", fake_popen(run))
     assert main(["run", "--jobs", "1"]) == 2
@@ -298,14 +508,19 @@ def test_unavailable_tool_does_not_prevent_ready_tool_execution(
     assert "UNAVAILABLE" in capsys.readouterr().out
 
 
-def test_launch_error_is_reported_and_later_tools_run(monkeypatch, tools, capsys):
+@pytest.mark.usefixtures("tools")
+def test_launch_error_is_reported_and_later_tools_run(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Test launch error is reported and later tools run."""
     calls = []
 
-    def run(command, **kwargs):
+    def run(command: list[str], **_kwargs: object) -> int:
+        """Implement the run helper."""
         calls.append(command[-1])
         if len(calls) == 1:
             raise PermissionError("denied")
-        return SimpleNamespace(returncode=0)
+        return 0
 
     monkeypatch.setattr("devdull.orchestrator.cli.subprocess.Popen", fake_popen(run))
     assert main(["run", "--jobs", "1"]) == 2
@@ -315,12 +530,14 @@ def test_launch_error_is_reported_and_later_tools_run(monkeypatch, tools, capsys
     assert "denied" in errors
 
 
+@pytest.mark.usefixtures("tools")
 def test_markdown_summary_includes_unstarted_tools_after_error(
-    monkeypatch, tools, tmp_path
-):
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Test markdown summary includes unstarted tools after error."""
     monkeypatch.setattr(
         "devdull.orchestrator.cli.subprocess.Popen",
-        fake_popen(lambda *args, **kwargs: SimpleNamespace(returncode=2)),
+        fake_popen(lambda *args, **kwargs: 2),
     )
     report = tmp_path / "summary.md"
     report.write_text("old report\n")
@@ -335,13 +552,19 @@ def test_markdown_summary_includes_unstarted_tools_after_error(
     assert "old report" not in content
 
 
+@pytest.mark.usefixtures("tools")
 @pytest.mark.parametrize("tool_status,expected", [(0, 2), (1, 1)])
-def test_markdown_failure_preserves_findings_status(
-    monkeypatch, tools, tmp_path, capsys, tool_status, expected
-):
+def test_markdown_failure_preserves_findings_status(  # pylint: disable=too-many-arguments,too-many-positional-arguments
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    tool_status: int,
+    expected: int,
+) -> None:
+    """Test markdown failure preserves findings status."""
     monkeypatch.setattr(
         "devdull.orchestrator.cli.subprocess.Popen",
-        fake_popen(lambda *args, **kwargs: SimpleNamespace(returncode=tool_status)),
+        fake_popen(lambda *args, **kwargs: tool_status),
     )
     destination = tmp_path / "directory.md"
     destination.mkdir()
@@ -350,10 +573,14 @@ def test_markdown_failure_preserves_findings_status(
     assert list(tmp_path.iterdir()) == [destination]
 
 
+@pytest.mark.usefixtures("tools")
 def test_invalid_markdown_destination_does_not_run_tools(
-    monkeypatch, tools, tmp_path, capsys
-):
-    def forbidden(*args, **kwargs):
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Test invalid markdown destination does not run tools."""
+
+    def forbidden(*args: object, **kwargs: object) -> Never:
+        """Implement the forbidden helper."""
         raise AssertionError("invalid summary path must not run tools")
 
     monkeypatch.setattr("devdull.orchestrator.cli.subprocess.Popen", forbidden)
@@ -361,10 +588,14 @@ def test_invalid_markdown_destination_does_not_run_tools(
     assert "must end in .md" in capsys.readouterr().err
 
 
-def test_worker_invokes_default_arguments_and_resets_program_name(monkeypatch):
+def test_worker_invokes_default_arguments_and_resets_program_name(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Test worker invokes default arguments and resets program name."""
     received = []
 
-    def entry(arguments):
+    def entry(arguments: list[str]) -> int:
+        """Implement the entry helper."""
         received.append((arguments, sys.argv[:]))
         return 1
 
@@ -375,15 +606,23 @@ def test_worker_invokes_default_arguments_and_resets_program_name(monkeypatch):
 
 
 @pytest.mark.parametrize("entry", [object(), lambda _: None])
-def test_worker_rejects_invalid_callables_and_exit_codes(monkeypatch, capsys, entry):
+def test_worker_rejects_invalid_callables_and_exit_codes(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], entry: object
+) -> None:
+    """Test worker rejects invalid callables and exit codes."""
     monkeypatch.setattr("devdull.orchestrator.worker.EntryPoint.load", lambda _: entry)
     monkeypatch.setattr(sys, "argv", ["worker", "sample:main", "example"])
     assert worker_main() == 2
     assert "TypeError" in capsys.readouterr().err
 
 
-def test_worker_classifies_plugin_crashes_as_tool_errors(monkeypatch, capsys):
-    def crash(arguments):
+def test_worker_classifies_plugin_crashes_as_tool_errors(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Test worker classifies plugin crashes as tool errors."""
+
+    def crash(arguments: list[str]) -> Never:
+        """Implement the crash helper."""
         raise RuntimeError("plugin crashed")
 
     monkeypatch.setattr("devdull.orchestrator.worker.EntryPoint.load", lambda _: crash)
@@ -394,10 +633,9 @@ def test_worker_classifies_plugin_crashes_as_tool_errors(monkeypatch, capsys):
 
 @pytest.mark.parametrize("empty", [False, True])
 def test_json_listing_is_parseable_and_preserves_unavailable_tools(
-    monkeypatch, tools, capsys, empty
-):
-    import json
-
+    tools: list[Capability], capsys: pytest.CaptureFixture[str], empty: bool
+) -> None:
+    """Test json listing is parseable and preserves unavailable tools."""
     if empty:
         tools.clear()
     else:
@@ -426,11 +664,13 @@ def test_json_listing_is_parseable_and_preserves_unavailable_tools(
         assert payload["tools"][-1]["problem"] == "import failed"
 
 
-def test_worker_forwards_report_arguments(monkeypatch):
+def test_worker_forwards_report_arguments(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Test worker forwards report arguments."""
     arguments = ["-o", "/reports/result.xml"]
     received = []
 
-    def entry(options):
+    def entry(options: list[str]) -> int:
+        """Implement the entry helper."""
         received.append((options, sys.argv[:]))
         return 0
 
@@ -445,14 +685,22 @@ def test_worker_forwards_report_arguments(monkeypatch):
     [(None, "second.xml"), ("../outside.xml", "second.xml"), ("same.xml", "SAME.xml")],
 )
 def test_invalid_report_registration_prevents_all_execution(
-    monkeypatch, tools, tmp_path, capsys, filenames
-):
+    monkeypatch: pytest.MonkeyPatch,
+    tools: list[Capability],
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    filenames: tuple[str | None, str],
+) -> None:
+    """Test invalid report registration prevents all execution."""
     for index, filename in enumerate(filenames):
+        tool = tools[index].tool
+        assert tool is not None
         tools[index] = replace(
-            tools[index], tool=replace(tools[index].tool, report_filename=filename)
+            tools[index], tool=replace(tool, report_filename=filename)
         )
 
-    def forbidden(*args, **kwargs):
+    def forbidden(*args: object, **kwargs: object) -> Never:
+        """Implement the forbidden helper."""
         raise AssertionError("invalid reports must not launch a scan")
 
     monkeypatch.setattr("devdull.orchestrator.cli.subprocess.Popen", forbidden)

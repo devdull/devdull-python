@@ -7,11 +7,10 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
+from devdull.wpylint.runner import PYLINT_EXCLUDED_PATH_ENV
 from pylint.lint import PyLinter, Run
 from pylint.reporters.json_reporter import JSON2Reporter
 from pylint.reporters.ureports.nodes import Section
-
-from devdull.wpylint.runner import PYLINT_EXCLUDED_PATH_ENV
 
 
 class AuditLinter(PyLinter):

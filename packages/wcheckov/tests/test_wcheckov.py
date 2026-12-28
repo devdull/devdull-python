@@ -4,14 +4,18 @@ import json
 import shutil
 import subprocess
 import xml.etree.ElementTree as ET
+from collections.abc import Callable
+from pathlib import Path
 
 import pytest
-
 from devdull.wcheckov.cli import main
 
 
 @pytest.mark.unit
-def test_missing_checkov_preserves_discovered_files(tmp_path, monkeypatch, capsys):
+def test_missing_checkov_preserves_discovered_files(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Test missing checkov preserves discovered files."""
     source = tmp_path / "main.tf"
     source.write_text("locals { enabled = true }\n", encoding="utf-8")
     monkeypatch.setattr("devdull.wcheckov.runner.shutil.which", lambda _: None)
@@ -34,7 +38,8 @@ def test_missing_checkov_preserves_discovered_files(tmp_path, monkeypatch, capsy
 @pytest.mark.skipif(
     shutil.which("checkov") is None, reason="Checkov executable unavailable"
 )
-def test_real_checkov_reports_every_file_and_parse_error(tmp_path):
+def test_real_checkov_reports_every_file_and_parse_error(tmp_path: Path) -> None:
+    """Test real checkov reports every file and parse error."""
     passing = tmp_path / "passing.tf"
     passing.write_text("locals { enabled = true }\n", encoding="utf-8")
     public = tmp_path / "public.tf"
@@ -86,7 +91,10 @@ def test_real_checkov_reports_every_file_and_parse_error(tmp_path):
         "errors": "0",
         "skipped": "0",
     }
-    failures = [json.loads(failure.text) for failure in root.findall(".//failure")]
+    failures = []
+    for failure in root.findall(".//failure"):
+        assert failure.text is not None
+        failures.append(json.loads(failure.text))
     assert [[finding["code"] for finding in file] for file in failures] == [
         ["terraform-syntax"],
         ["CKV_AWS_24"],
@@ -95,5 +103,8 @@ def test_real_checkov_reports_every_file_and_parse_error(tmp_path):
 
 
 @pytest.mark.integration
-def test_required_tools_are_available(check_tool_requirements):
+def test_required_tools_are_available(
+    check_tool_requirements: Callable[[str], None],
+) -> None:
+    """Test required tools are available."""
     check_tool_requirements("wcheckov")

@@ -72,7 +72,10 @@ def add_platform_argument(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--platform",
         type=parse_platform,
-        help="Platform folders to include: github (default), azure-devops, gitlab or circleci.",
+        help=(
+            "Platform folders to include: github (default), azure-devops, "
+            "gitlab or circleci."
+        ),
     )
 
 
@@ -105,14 +108,15 @@ def _platform_config_dirs(platform: Platform) -> frozenset[str]:
     for section in ("tool", "devdull", "discovery"):
         settings = settings.get(section, {})
         if not isinstance(settings, dict):
-            raise ValueError("tool.devdull.discovery must be a table in pyproject.toml.")
+            raise TypeError("tool.devdull.discovery must be a table in pyproject.toml.")
     folders = settings.get("include-folders", [])
     if not isinstance(folders, list) or any(
         not isinstance(name, str) or not re.fullmatch(r"\.[\w-][\w.-]*", name)
         for name in folders
     ):
         raise ValueError(
-            "tool.devdull.discovery.include-folders must be a list of dot-prefixed folder names."
+            "tool.devdull.discovery.include-folders must be a list of "
+            "dot-prefixed folder names."
         )
     return defaults.union(folders)
 
@@ -151,9 +155,44 @@ def is_generated_directory(path: Path) -> bool:
 
 def is_generated_file(path: Path, root: Path) -> bool:
     """Check only ancestor directories beneath the requested scan root."""
+    if path.name.startswith("TEST-") and path.suffix.lower() == ".xml":
+        return True
     return any(
         parent != root
         and parent.is_relative_to(root)
         and is_generated_directory(parent)
         for parent in path.parents
+    )
+
+
+def is_project_excluded(path: Path) -> bool:
+    """Apply working-project path exclusions to wrappers with native discovery."""
+    project = Path("pyproject.toml")
+    if not project.is_file():
+        return False
+    with project.open("rb") as stream:
+        settings: object = tomllib.load(stream)
+    for section in ("tool", "devdull", "discovery"):
+        if not isinstance(settings, dict):
+            return False
+        settings = settings.get(section, {})
+    if not isinstance(settings, dict):
+        raise TypeError("tool.devdull.discovery must be a table in pyproject.toml.")
+    patterns = settings.get("exclude-paths", [])
+    if not isinstance(patterns, list) or any(
+        not isinstance(pattern, str) for pattern in patterns
+    ):
+        raise ValueError(
+            "tool.devdull.discovery.exclude-paths must be a list of glob strings."
+        )
+    root = Path.cwd().resolve()
+    resolved = path.resolve()
+    try:
+        relative = resolved.relative_to(root)
+    except ValueError:
+        return False
+    return any(
+        relative.match(pattern)
+        or (pattern.startswith("**/") and relative.match(pattern[3:]))
+        for pattern in patterns
     )

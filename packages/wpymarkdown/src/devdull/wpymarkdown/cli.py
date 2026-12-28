@@ -8,8 +8,7 @@ import sys
 import time
 from pathlib import Path
 
-from pymarkdown.api import PyMarkdownApiException
-
+from devdull.common.precommit import add_precommit_argument, resolve_tool_paths
 from devdull.common.versions import print_package_version
 from devdull.pytest import (
     FileScanResult,
@@ -19,8 +18,10 @@ from devdull.pytest import (
     write_report_safely,
 )
 from devdull.wpymarkdown import __version__
+from devdull.wpymarkdown.plugin import tool
 from devdull.wpymarkdown.reporting import WpymarkdownJUnitReport
 from devdull.wpymarkdown.runner import pymarkdown_version, scan
+from pymarkdown.api import PyMarkdownApiException
 
 DEFAULT_REPORT = "TEST-wpymarkdown.xml"
 
@@ -36,6 +37,7 @@ def main(argv: list[str] | None = None) -> int:
         "-o", "--output", default=DEFAULT_REPORT, help="Destination JUnit report."
     )
     parser.add_argument("--version", action="store_true", help="Show both versions.")
+    add_precommit_argument(parser)
     args = parser.parse_args(argv)
     if args.version:
         return print_package_version(
@@ -50,6 +52,9 @@ def _run(args: argparse.Namespace) -> int:
     output = Path(args.output)
     error = None
     try:
+        args.paths = resolve_tool_paths(args, tool)
+        if args.pre_commit and not args.paths:
+            return 0
         if output.suffix.lower() != ".xml":
             output = Path(DEFAULT_REPORT)
             raise ValueError(

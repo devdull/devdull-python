@@ -39,10 +39,15 @@ The image runs as a non-root user; `--user` on Linux/macOS gives report files
 your local ownership. The project mount is read-only and reports go into the
 writable `/reports` mount. Use an absolute host path for either mount if needed.
 
-Reports include `TEST-wruff.xml`, `TEST-wjson.xml`, `TEST-wterraform.xml`,
-`TEST-wyamllint.xml`, `TEST-wbandit.xml`, `TEST-wpymarkdown.xml`,
-`TEST-wcodespell.xml`, `TEST-wpysentry.xml`, `TEST-wcheckov.xml`, `TEST-wpylint.xml` and `TEST-wmypy.xml`. Existing report files with those
-names are replaced on subsequent runs. The container exits **0** for success,
+Reports include:
+
+- `TEST-wruff.xml`, `TEST-wjson.xml`, `TEST-wterraform.xml`
+- `TEST-wyamllint.xml`, `TEST-wbandit.xml`, `TEST-wpymarkdown.xml`
+- `TEST-wcodespell.xml`, `TEST-wpysentry.xml`, `TEST-wcheckov.xml`
+- `TEST-wpylint.xml`, `TEST-wmypy.xml`, `TEST-wtomllint.xml`
+
+Existing report files are replaced on subsequent runs. The container exits
+**0** for success,
 **1** for findings and **2** for unavailable tools or execution errors.
 
 To select checkers, append a replacement command to the same `docker run`:

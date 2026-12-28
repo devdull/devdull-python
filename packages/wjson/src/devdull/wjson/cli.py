@@ -9,6 +9,7 @@ import sys
 import time
 from pathlib import Path
 
+from devdull.common.precommit import add_precommit_argument, resolve_tool_paths
 from devdull.common.versions import print_version
 from devdull.pytest import (
     FileScanResult,
@@ -21,8 +22,9 @@ from devdull.wjson import __version__
 from devdull.wjson.constants import (
     DEFAULT_DUPLICATE_POLICY,
     DEFAULT_REPORT,
-    DUPLICATE_POLICIES,
+    DuplicateKeyPolicy,
 )
+from devdull.wjson.plugin import tool
 from devdull.wjson.reporting import WjsonJUnitReport
 from devdull.wjson.runner import scan
 
@@ -41,10 +43,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--version", action="store_true", help="Show Wjson and Python JSON versions."
     )
+    add_precommit_argument(parser)
     duplicates = parser.add_mutually_exclusive_group()
     duplicates.add_argument(
         "--duplicate-keys",
-        choices=DUPLICATE_POLICIES,
+        choices=tuple(DuplicateKeyPolicy),
         default=DEFAULT_DUPLICATE_POLICY,
         help="Duplicate-key policy (default: warn).",
     )
@@ -52,7 +55,7 @@ def main(argv: list[str] | None = None) -> int:
         "--fail-on-duplicate-keys",
         dest="duplicate_keys",
         action="store_const",
-        const="error",
+        const=DuplicateKeyPolicy.ERROR,
         help="Treat duplicate keys as validation failures.",
     )
     args = parser.parse_args(argv)
@@ -73,6 +76,9 @@ def _run(args: argparse.Namespace) -> int:
     output = Path(args.output)
     error = None
     try:
+        args.paths = resolve_tool_paths(args, tool)
+        if args.pre_commit and not args.paths:
+            return 0
         if output.suffix.lower() != ".xml":
             output = Path(DEFAULT_REPORT)
             raise ValueError(

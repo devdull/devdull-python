@@ -1,3 +1,4 @@
+<!-- pyml disable-next-line MD033,MD041 -->
 <img src="../../images/dullcheck-app-mark-large.png" alt="/dev/dull icon" width="80">
 
 # /dev/dull · Common

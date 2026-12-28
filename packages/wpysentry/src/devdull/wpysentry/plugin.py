@@ -10,4 +10,14 @@ tool = Tool(
     required_executables=("pysentry-rs",),
     report_filename="TEST-wpysentry.xml",
     supports_version=True,
+    supports_pre_commit=True,
+    pre_commit_suffixes=(
+        "pyproject.toml",
+        "uv.lock",
+        "poetry.lock",
+        "pipfile",
+        "pipfile.lock",
+        "pip.lock",
+        "requirements.txt",
+    ),
 )

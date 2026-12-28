@@ -10,6 +10,8 @@ import time
 from pathlib import Path
 
 from devdull.common.discovery import add_platform_argument, resolve_platform_scan
+from devdull.common.line_length import add_line_length_argument, toml_has_line_length
+from devdull.common.precommit import add_precommit_argument, resolve_tool_paths
 from devdull.common.versions import print_package_version
 from devdull.pytest import (
     CommandScanResult,
@@ -19,7 +21,7 @@ from devdull.pytest import (
     write_report_safely,
 )
 from devdull.wpylint import __version__
-from devdull.wpylint.plugin import DEFAULT_REPORT
+from devdull.wpylint.plugin import DEFAULT_REPORT, tool
 from devdull.wpylint.reporting import PylintJUnitReport, print_rule_totals
 from devdull.wpylint.runner import pylint_version, scan, tool_version
 
@@ -38,6 +40,8 @@ def main(argv: list[str] | None = None) -> int:
         help="Run Pylint in error-only mode.",
     )
     parser.add_argument("-o", "--output", default=DEFAULT_REPORT, help="JUnit report.")
+    add_precommit_argument(parser)
+    add_line_length_argument(parser)
     parser.add_argument(
         "--version", action="store_true", help="Show wrapper and Pylint versions."
     )
@@ -54,6 +58,9 @@ def _run(args: argparse.Namespace) -> int:
     output = Path(args.output)
     error = None
     try:
+        args.paths = resolve_tool_paths(args, tool)
+        if args.pre_commit and not args.paths:
+            return 0
         if output.suffix.lower() != ".xml":
             output = Path(DEFAULT_REPORT)
             raise ValueError(
@@ -66,6 +73,13 @@ def _run(args: argparse.Namespace) -> int:
         ]
         if args.errors_only:
             options.append("--errors-only")
+        configured = args.rcfile or toml_has_line_length(
+            Path("pyproject.toml"),
+            ("tool", "pylint", "format"),
+            "max-line-length",
+        )
+        if not configured:
+            options.append(f"--max-line-length={args.line_length}")
         scope = resolve_platform_scan(args.platform)
         print_pytest_start(
             PylintJUnitReport,

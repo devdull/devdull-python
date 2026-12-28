@@ -6,11 +6,12 @@ from dataclasses import dataclass
 from importlib import metadata
 from pathlib import Path
 
+from devdull.common.tool_modes import ToolMode
 from devdull.common.tools import TOOL_ENTRY_POINT_GROUP, Tool
 
 
 @dataclass(frozen=True)
-class Capability:
+class Capability:  # pylint: disable=too-many-instance-attributes
     """An installed registration, its origin and any availability problem."""
 
     name: str
@@ -20,6 +21,7 @@ class Capability:
     tool: Tool | None
     problem: str = ""
     executables: tuple[str, ...] = ()
+    mode: ToolMode = ToolMode.ENABLE
 
 
 def discover() -> list[Capability]:
@@ -36,9 +38,11 @@ def _inspect(point: metadata.EntryPoint, duplicate: bool) -> Capability:
     origin = (
         distribution.metadata["Name"] if distribution else "unknown distribution",
         distribution.version if distribution else "unknown",
-        str(Path(str(distribution.locate_file(""))).resolve())
-        if distribution
-        else "unknown",
+        (
+            str(Path(str(distribution.locate_file(""))).resolve())
+            if distribution
+            else "unknown"
+        ),
     )
     try:
         if duplicate:
@@ -60,7 +64,8 @@ def _inspect(point: metadata.EntryPoint, duplicate: bool) -> Capability:
             point.name, *origin, tool, "; ".join(problems), tuple(executables)
         )
     # Third-party plugin imports can raise arbitrary exceptions. Keep them local.
-    except Exception as exc:  # pylint: disable=broad-exception-caught
+    # pylint: disable-next=broad-exception-caught
+    except Exception as exc:  # noqa: BLE001
         return Capability(point.name, *origin, None, str(exc) or type(exc).__name__)
 
 

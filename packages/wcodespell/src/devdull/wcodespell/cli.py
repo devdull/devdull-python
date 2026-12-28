@@ -9,6 +9,7 @@ import sys
 import time
 from pathlib import Path
 
+from devdull.common.precommit import add_precommit_argument, resolve_tool_paths
 from devdull.common.versions import print_package_version
 from devdull.pytest import (
     CommandScanResult,
@@ -18,6 +19,7 @@ from devdull.pytest import (
     write_report_safely,
 )
 from devdull.wcodespell import __version__
+from devdull.wcodespell.plugin import tool
 from devdull.wcodespell.reporting import WcodespellJUnitReport
 from devdull.wcodespell.runner import codespell_version, scan
 
@@ -33,6 +35,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("-c", "--config", help="codespell INI or TOML configuration.")
     parser.add_argument("-o", "--output", default=DEFAULT_REPORT, help="JUnit report.")
     parser.add_argument("--version", action="store_true", help="Show both versions.")
+    add_precommit_argument(parser)
     args = parser.parse_args(argv)
     if args.version:
         return print_package_version(
@@ -47,6 +50,9 @@ def _run(args: argparse.Namespace) -> int:
     output = Path(args.output)
     error = None
     try:
+        args.paths = resolve_tool_paths(args, tool)
+        if args.pre_commit and not args.paths:
+            return 0
         if output.suffix.lower() != ".xml":
             output = Path(DEFAULT_REPORT)
             raise ValueError(

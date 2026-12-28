@@ -39,18 +39,22 @@ The XML report retains the complete raw diagnostic objects.
 
 Enable the optional line-length check:
 
+<!-- pyml disable line-length -->
 ```sh
 wruff packages/wruff/tests/failures -o TEST-wruff-examples.xml -- --isolated --extend-select E501
 ```
+<!-- pyml enable line-length -->
 
 Expected: **12** failed files and **1** passing file. The caller can change the
 threshold with `--config 'line-length=120'`; Wruff sets no lint policy itself.
 
 Verify caller-owned exclusions:
 
+<!-- pyml disable line-length -->
 ```sh
 wruff packages/wruff/tests/failures -o TEST-wruff-examples.xml -- --isolated --exclude invalid_syntax.py
 ```
+<!-- pyml enable line-length -->
 
 The excluded file should have no testcase. Verify fix prevention with:
 
@@ -64,7 +68,6 @@ testcase explaining that `--fix` is rejected. Source files must remain unchanged
 `--isolated` is an explicit caller choice here, making these examples independent
 of local Ruff configuration. To exercise your own project's configuration, omit
 it. Rule selections or Ruff version changes can change the expected counts.
-
 
 ## Automated integration patterns
 

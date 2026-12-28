@@ -9,6 +9,7 @@ import sys
 import time
 from pathlib import Path
 
+from devdull.common.precommit import add_precommit_argument, resolve_tool_paths
 from devdull.common.versions import print_version
 from devdull.pytest import (
     CommandScanResult,
@@ -18,8 +19,9 @@ from devdull.pytest import (
     write_report_safely,
 )
 from devdull.wyamllint import __version__
+from devdull.wyamllint.plugin import tool
 from devdull.wyamllint.reporting import WyamllintJUnitReport
-from devdull.wyamllint.runner import scan, yamllint_version
+from devdull.wyamllint.runner import resolve_config, scan, yamllint_version
 
 DEFAULT_REPORT = "TEST-wyamllint.xml"
 
@@ -35,6 +37,7 @@ def main(argv: list[str] | None = None) -> int:
         "-o", "--output", default=DEFAULT_REPORT, help="Destination JUnit report."
     )
     parser.add_argument("--version", action="store_true", help="Show both versions.")
+    add_precommit_argument(parser)
     args = parser.parse_args(argv)
     if args.version:
         return print_version("wyamllint", __version__, {"yamllint": yamllint_version()})
@@ -47,15 +50,19 @@ def _run(args: argparse.Namespace) -> int:
     output = Path(args.output)
     error = None
     try:
+        args.paths = resolve_tool_paths(args, tool)
+        if args.pre_commit and not args.paths:
+            return 0
         if output.suffix.lower() != ".xml":
             output = Path(DEFAULT_REPORT)
             raise ValueError(
                 f"Report destination must be an .xml file; writing to {DEFAULT_REPORT}."
             )
+        config_label, config_arguments = resolve_config(args.config)
         print_pytest_start(
-            WyamllintJUnitReport, __version__, args.paths, args.config, output
+            WyamllintJUnitReport, __version__, args.paths, config_label, output
         )
-        scan(args.paths, args.config, result)
+        scan(args.paths, config_arguments, result)
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
         error = _error_message(exc)
     try:

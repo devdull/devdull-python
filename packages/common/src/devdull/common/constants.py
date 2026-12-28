@@ -3,6 +3,7 @@
 ROOT_NAMESPACE = "devdull"
 HUMAN_READABLE_NAME = "/dev/dull"
 TEXT_ENCODING = "utf-8"
+MAX_LINE_LENGTH = 88
 
 DIAGNOSTIC_FILENAME = "filename"
 DIAGNOSTIC_MESSAGE = "message"

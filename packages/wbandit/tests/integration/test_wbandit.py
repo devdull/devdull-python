@@ -1,25 +1,33 @@
-import shutil
+"""Tests for wbandit."""
+
+# Wrapper integration suites intentionally exercise the same CLI contract.
+# pylint: disable=duplicate-code
+
 import json
+import shutil
 import xml.etree.ElementTree as ET
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
-
 from devdull.wbandit.cli import main
-
 
 pytestmark = pytest.mark.integration
 
 
-@pytest.fixture
-def samples(tmp_path):
+@pytest.fixture(name="samples")
+def fixture_samples(tmp_path: Path) -> Path:
+    """Provide the samples fixture."""
     source = Path(__file__).resolve().parents[1] / "failures"
     destination = tmp_path / "samples"
     shutil.copytree(source, destination, ignore=shutil.ignore_patterns("README.md"))
     return destination
 
 
-def test_reports_pass_and_failure(tmp_path, samples, capsys):
+def test_reports_pass_and_failure(
+    tmp_path: Path, samples: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Test reports pass and failure."""
     report = tmp_path / "TEST-wbandit.xml"
     assert main(["-o", str(report), str(samples)]) == 1
     output = capsys.readouterr().out
@@ -34,10 +42,14 @@ def test_reports_pass_and_failure(tmp_path, samples, capsys):
     assert "1 failed, 1 passed" in output
     root = ET.parse(report).getroot()
     assert root.attrib == {"tests": "2", "failures": "1", "errors": "0", "skipped": "0"}
-    cases = {Path(case.get("file")).name: case for case in root.findall(".//testcase")}
+    cases = {
+        Path(case.attrib["file"]).name: case for case in root.findall(".//testcase")
+    }
     assert cases["valid.py"].find("failure") is None
-    assert cases["assertion.py"].find("failure").get("type") == "BanditViolation"
-    assert "B101" in cases["assertion.py"].find("failure").get("message")
+    failure = cases["assertion.py"].find("failure")
+    assert failure is not None
+    assert failure.attrib["type"] == "BanditViolation"
+    assert "B101" in failure.attrib["message"]
 
 
 @pytest.mark.parametrize(
@@ -48,7 +60,10 @@ def test_reports_pass_and_failure(tmp_path, samples, capsys):
         ("config.ini", "[bandit]\nskips = B101\n"),
     ],
 )
-def test_configuration_changes_findings(tmp_path, samples, filename, content):
+def test_configuration_changes_findings(
+    tmp_path: Path, samples: Path, filename: str, content: str
+) -> None:
+    """Test configuration changes findings."""
     config = tmp_path / filename
     config.write_text(content)
     report = tmp_path / "TEST-wbandit.xml"
@@ -56,7 +71,10 @@ def test_configuration_changes_findings(tmp_path, samples, filename, content):
     assert ET.parse(report).getroot().attrib["failures"] == "0"
 
 
-def test_invalid_python_reports_error_not_pass(tmp_path, capsys):
+def test_invalid_python_reports_error_not_pass(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Test invalid python reports error not pass."""
     source = tmp_path / "bad.py"
     source.write_text("def broken(:\n")
     report = tmp_path / "TEST-wbandit.xml"
@@ -69,7 +87,10 @@ def test_invalid_python_reports_error_not_pass(tmp_path, capsys):
     assert root.find(".//testcase/skipped") is not None
 
 
-def test_virtual_environments_are_excluded_but_can_be_explicitly_included(tmp_path):
+def test_virtual_environments_are_excluded_but_can_be_explicitly_included(
+    tmp_path: Path
+) -> None:
+    """Test virtual environments are excluded but can be explicitly included."""
     source = tmp_path / "source.py"
     source.write_text("value = 1\n")
     for dirname in (".venv", ".venv-extra", "venv", ".env", "env"):
@@ -87,7 +108,8 @@ def test_virtual_environments_are_excluded_but_can_be_explicitly_included(tmp_pa
 
 
 @pytest.mark.parametrize("automatic", [False, True])
-def test_ini_exclusions_are_preserved(tmp_path, automatic):
+def test_ini_exclusions_are_preserved(tmp_path: Path, automatic: bool) -> None:
+    """Test ini exclusions are preserved."""
     config = tmp_path / ".bandit"
     config.write_text("[bandit]\nexclude = excluded\n")
     excluded = tmp_path / "excluded"
@@ -103,7 +125,8 @@ def test_ini_exclusions_are_preserved(tmp_path, automatic):
     assert {case.get("file") for case in cases} == {str(source)}
 
 
-def test_recursive_scan_skips_build_copies(tmp_path):
+def test_recursive_scan_skips_build_copies(tmp_path: Path) -> None:
+    """Test recursive scan skips build copies."""
     source = tmp_path / "source.py"
     source.write_text("VALUE = 1\n")
     generated = tmp_path / "nested" / "build"
@@ -112,13 +135,20 @@ def test_recursive_scan_skips_build_copies(tmp_path):
     report = tmp_path / "TEST-wbandit.xml"
 
     assert main(["-o", str(report), str(tmp_path)]) == 0
-    assert [case.get("file") for case in ET.parse(report).findall(".//testcase")] == [str(source)]
+    assert [case.get("file") for case in ET.parse(report).findall(".//testcase")] == [
+        str(source)
+    ]
 
 
-def test_pyproject_config_is_discovered_and_can_be_overridden(tmp_path, monkeypatch, capsys):
+def test_pyproject_config_is_discovered_and_can_be_overridden(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Test pyproject config is discovered and can be overridden."""
     monkeypatch.chdir(tmp_path)
     project = tmp_path / "pyproject.toml"
-    project.write_text('[tool.bandit]\nexclude_dirs = ["invalid.py"]\n', encoding="utf-8")
+    project.write_text(
+        '[tool.bandit]\nexclude_dirs = ["invalid.py"]\n', encoding="utf-8"
+    )
     (tmp_path / "invalid.py").write_text("def broken(:\n", encoding="utf-8")
     (tmp_path / "valid.py").write_text("VALUE = 1\n", encoding="utf-8")
     report = tmp_path / "report.xml"
@@ -135,7 +165,10 @@ def test_pyproject_config_is_discovered_and_can_be_overridden(tmp_path, monkeypa
     assert ET.parse(report).find(".//error") is not None
 
 
-def test_version_combines_wrapper_and_bandit(capsys):
+def test_version_combines_wrapper_and_bandit(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Test version combines wrapper and bandit."""
     assert main(["--version"]) == 0
     output = json.loads(capsys.readouterr().out)
     assert output["name"] == "wbandit"
@@ -143,5 +176,8 @@ def test_version_combines_wrapper_and_bandit(capsys):
     assert output["backends"]["bandit"]
 
 
-def test_required_tools_are_available(check_tool_requirements):
+def test_required_tools_are_available(
+    check_tool_requirements: Callable[[str], None],
+) -> None:
+    """Test required tools are available."""
     check_tool_requirements("wbandit")

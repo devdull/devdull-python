@@ -80,7 +80,7 @@ class Audit:
         self, filename: str, resolved: str, output: str, count: int
     ) -> None:
         native_results = re.sub(
-            r"^" + re.escape(filename) + ":", "", output, flags=re.M
+            r"^" + re.escape(filename) + ":", "", output, flags=re.MULTILINE
         )
         matches = [
             re.fullmatch(r"(\d+): (.+)", line) for line in native_results.splitlines()
@@ -94,7 +94,8 @@ class Audit:
             for index, text in enumerate(fragment, start=1)
         }
         for match in matches:
-            assert match is not None
+            if match is None:
+                raise ValueError(f"Unrecognized Codespell diagnostic for {filename}.")
             row = int(match[1])
             self.diagnostics.append(
                 _diagnostic(resolved, row, match[2], source.get(row, ""))
@@ -173,7 +174,8 @@ def main() -> int:
             )
         ):
             raise ValueError(
-                "codespell filename checks, summaries, counts and context are not supported."
+                "codespell filename checks, summaries, counts and context are "
+                "not supported."
             )
         options.colors = False
         options.quiet_level |= (

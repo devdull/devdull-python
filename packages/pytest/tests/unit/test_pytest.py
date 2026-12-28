@@ -1,28 +1,33 @@
+"""Tests for pytest."""
+
 import sys
 from pathlib import Path
 
 import pytest
-
 from devdull.common.pytest import PytestActivityLabels
 from devdull.pytest import FileScanResult, PytestJUnitReport, print_pytest_summary
-
 
 pytestmark = pytest.mark.unit
 
 
-def test_generic_report_requires_concrete_activity_labels():
-    with pytest.raises(TypeError, match="abstract"):
-        PytestJUnitReport()
+def test_generic_report_requires_concrete_activity_labels() -> None:
+    """Test generic report requires concrete activity labels."""
+    assert PytestJUnitReport.__abstractmethods__ == {"activity_labels"}
 
 
 def test_summary_marks_incomplete_files_skipped_and_respects_no_color(
-    tmp_path, monkeypatch, capsys
-):
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Test summary marks incomplete files skipped and respects no color."""
+
     class Reporter(PytestJUnitReport):
+        """Group Reporter checks."""
+
         COMMAND_NAME = "example"
 
         @classmethod
-        def activity_labels(cls):
+        def activity_labels(cls) -> PytestActivityLabels:
+            """Implement the activity labels helper."""
             return PytestActivityLabels("Violation", "Error", "tool error")
 
     source = str(tmp_path / "source.yaml")

@@ -7,7 +7,6 @@ from importlib.metadata import version
 from pathlib import Path
 
 from codespell_lib._codespell import EX_DATAERR
-
 from devdull.pytest import CommandScanResult
 
 

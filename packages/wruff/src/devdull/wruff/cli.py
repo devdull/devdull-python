@@ -10,6 +10,9 @@ from typing import Any
 
 from devdull.common.constants import DIAGNOSTIC_FILENAME
 from devdull.common.discovery import add_platform_argument, resolve_platform_scan
+from devdull.common.line_length import add_line_length_argument, toml_has_line_length
+from devdull.common.precommit import add_precommit_argument, resolve_tool_paths
+from devdull.common.pytest import FileOutcome
 from devdull.common.versions import print_version
 from devdull.wruff import __version__
 from devdull.wruff.common.constants import (
@@ -18,7 +21,6 @@ from devdull.wruff.common.constants import (
     DEFAULT_REPORT,
     ERRORS_TITLE,
     FAILURE_COLOUR,
-    FAILURE_STATUS,
     FAILURES_TITLE,
     FIX_INFORMATION_PREFIXES,
     FIXABILITY_PREFIXES,
@@ -31,12 +33,11 @@ from devdull.wruff.common.constants import (
     RUFF_UNSAFE_FIX_COMMAND,
     SHORT_SUMMARY_TITLE,
     SKIPPED_COLOUR,
-    SKIPPED_STATUS,
     SUCCESS_COLOUR,
-    SUCCESS_STATUS,
     TERMINAL_WIDTH,
     VERSION_OPTION,
 )
+from devdull.wruff.plugin import tool
 from devdull.wruff.reporting import format_diagnostic, group_diagnostics, write_report
 from devdull.wruff.runner import Scan, ruff_version, scan
 from devdull.wruff.session import print_discovery, print_start
@@ -65,6 +66,8 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Show Wruff and available Ruff versions.",
     )
+    add_precommit_argument(parser)
+    add_line_length_argument(parser)
     add_platform_argument(parser)
     try:
         args, extra_args = parser.parse_known_args(argv[:boundary])
@@ -102,9 +105,20 @@ def _run(args: argparse.Namespace, options: list[str]) -> int:
                 f"wrote the error to {DEFAULT_REPORT}."
             )
         scope = resolve_platform_scan(args.platform)
+        args.paths = []
+        paths = resolve_tool_paths(args, tool)
+        if args.pre_commit and not paths:
+            return 0
+        configured = (
+            any(option.startswith("--config") for option in options)
+            or toml_has_line_length(Path("pyproject.toml"), ("tool", "ruff"))
+            or any(option.startswith("--line-length") for option in options)
+        )
+        if not configured:
+            options = [f"--line-length={args.line_length}", *options]
         print_start(options, output)
         print(f"platform config: {scope.platform}", flush=True)
-        scan([], options, result, scope.folders)
+        scan(paths, options, result, scope.folders)
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
         error = _failure_message(exc)
     if not _publish(output, result, error):
@@ -137,15 +151,12 @@ def _print_summary(
 def _file_status(
     violations: list[dict[str, Any]], error: str | None, use_colour: bool
 ) -> str:
-    if violations:
-        return _styled(FAILURE_STATUS, True, use_colour)
-    if error:
-        return (
-            f"{SKIPPED_COLOUR}{SKIPPED_STATUS}{RESET_COLOUR}"
-            if use_colour
-            else SKIPPED_STATUS
-        )
-    return _styled(SUCCESS_STATUS, False, use_colour)
+    outcome = FileOutcome.from_scan(
+        has_findings=bool(violations), incomplete=bool(error)
+    )
+    if outcome is FileOutcome.SKIPPED and use_colour:
+        return f"{SKIPPED_COLOUR}{outcome}{RESET_COLOUR}"
+    return _styled(outcome, outcome is FileOutcome.FAILED, use_colour)
 
 
 def _print_errors(error: str | None, use_colour: bool) -> None:
@@ -183,7 +194,7 @@ def _print_failures(
         _print_diagnostic_messages(failed)
     print("\n" + f" {SHORT_SUMMARY_TITLE} ".center(TERMINAL_WIDTH, "="))
     for filename, violations in failed.items():
-        status = _styled(FAILURE_STATUS, True, use_colour)
+        status = _styled(FileOutcome.FAILED, True, use_colour)
         print(f"{status} {filename}")
         for diagnostic in violations:
             print(f"  {format_diagnostic(diagnostic)}")
@@ -231,9 +242,9 @@ def _print_totals(
         if count
     ]
     summary = ", ".join(outcomes) or "no tests ran"
-    banner = f" {summary} in {elapsed:.2f}s ({total} files, {diagnostics} diagnostics) ".center(
-        TERMINAL_WIDTH, "="
-    )
+    banner = (
+        f" {summary} in {elapsed:.2f}s " f"({total} files, {diagnostics} diagnostics) "
+    ).center(TERMINAL_WIDTH, "=")
     print(_styled(banner, bool(failed) or error, use_colour))
 
 

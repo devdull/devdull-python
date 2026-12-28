@@ -1,18 +1,23 @@
-import xml.etree.ElementTree as ET
-from pathlib import Path
+"""Integration tests for wyamllint."""
+
+# Wrapper integration suites intentionally exercise the same CLI contract.
+# pylint: disable=duplicate-code
+
 import json
 import shutil
+import xml.etree.ElementTree as ET
+from collections.abc import Callable
+from pathlib import Path
 
 import pytest
-
 from devdull.wyamllint.cli import main
-
 
 pytestmark = pytest.mark.integration
 
 
-@pytest.fixture
-def failure_samples(tmp_path):
+@pytest.fixture(name="failure_samples")
+def fixture_failure_samples(tmp_path: Path) -> Path:
+    """Fixture that copies failure samples to a temporary directory."""
     source = Path(__file__).resolve().parents[1] / "failures"
     destination = tmp_path / "samples"
     shutil.copytree(source, destination, ignore=shutil.ignore_patterns("README.md"))
@@ -20,6 +25,15 @@ def failure_samples(tmp_path):
 
 
 def _config(path: Path, trailing_spaces: bool = True) -> Path:
+    """Create a yamllint configuration file at the given path.
+
+    Args:
+        path: The directory where the configuration file will be created.
+        trailing_spaces: Whether to enable or disable the trailing-spaces rule.
+
+    Returns:
+        The path to the created configuration file.
+    """
     trailing = "enable" if trailing_spaces else "disable"
     config = path / "yamllint.yaml"
     config.write_text(
@@ -32,7 +46,10 @@ def _config(path: Path, trailing_spaces: bool = True) -> Path:
     return config
 
 
-def test_reports_passes_and_each_yaml_failure_as_junit(tmp_path, failure_samples, capsys):
+def test_reports_passes_and_each_yaml_failure_as_junit(
+    tmp_path: Path, failure_samples: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Test that wyamllint reports passes and each YAML failure as JUnit."""
     report = tmp_path / "reports" / "TEST-wyamllint.xml"
     config = _config(tmp_path)
 
@@ -55,7 +72,9 @@ def test_reports_passes_and_each_yaml_failure_as_junit(tmp_path, failure_samples
 
     root = ET.parse(report).getroot()
     assert root.attrib == {"tests": "4", "failures": "3", "errors": "0", "skipped": "0"}
-    cases = {Path(case.get("file")).name: case for case in root.findall(".//testcase")}
+    cases = {
+        Path(case.attrib["file"]).name: case for case in root.findall(".//testcase")
+    }
     assert set(cases) == {
         "valid.yaml",
         "duplicate_key.yaml",
@@ -63,24 +82,32 @@ def test_reports_passes_and_each_yaml_failure_as_junit(tmp_path, failure_samples
         "trailing_spaces.yaml",
     }
     assert cases["valid.yaml"].find("failure") is None
-    assert cases["duplicate_key.yaml"].find("failure").get("type") == "YamlLintViolation"
+    failure = cases["duplicate_key.yaml"].find("failure")
+    assert failure is not None
+    assert failure.attrib["type"] == "YamlLintViolation"
     assert cases["invalid_syntax.yaml"].find("failure") is not None
     assert cases["trailing_spaces.yaml"].find("failure") is not None
 
 
-def test_config_file_changes_the_lint_result(tmp_path, failure_samples, capsys):
+def test_config_file_changes_the_lint_result(
+    tmp_path: Path, failure_samples: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Test that changing the configuration file affects the lint result."""
     report = tmp_path / "TEST-wyamllint.xml"
     config = _config(tmp_path, trailing_spaces=False)
 
-    assert main(
-        [
-            "--config",
-            str(config),
-            "-o",
-            str(report),
-            str(failure_samples / "trailing_spaces.yaml"),
-        ]
-    ) == 0
+    assert (
+        main(
+            [
+                "--config",
+                str(config),
+                "-o",
+                str(report),
+                str(failure_samples / "trailing_spaces.yaml"),
+            ]
+        )
+        == 0
+    )
 
     output = capsys.readouterr().out
     assert "1 passed" in output
@@ -90,11 +117,23 @@ def test_config_file_changes_the_lint_result(tmp_path, failure_samples, capsys):
     assert root.find(".//testcase/failure") is None
 
 
-def test_tool_error_is_visible_in_terminal_and_report(tmp_path, failure_samples, capsys):
+def test_tool_error_is_visible_in_terminal_and_report(
+    tmp_path: Path, failure_samples: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Test that tool errors are visible in both the terminal output and the report."""
     report = tmp_path / "TEST-wyamllint.xml"
-    assert main(
-        ["--config", str(tmp_path / "missing.yaml"), "-o", str(report), str(failure_samples)]
-    ) == 2
+    assert (
+        main(
+            [
+                "--config",
+                str(tmp_path / "missing.yaml"),
+                "-o",
+                str(report),
+                str(failure_samples),
+            ]
+        )
+        == 2
+    )
 
     captured = capsys.readouterr()
     assert " ERRORS " in captured.out
@@ -103,7 +142,10 @@ def test_tool_error_is_visible_in_terminal_and_report(tmp_path, failure_samples,
     assert ET.parse(report).getroot().find(".//testcase/error") is not None
 
 
-def test_version_combines_wrapper_and_yamllint(capsys):
+def test_version_combines_wrapper_and_yamllint(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Test that the version output includes both the wrapper and yamllint."""
     assert main(["--version"]) == 0
     output = json.loads(capsys.readouterr().out)
     assert output["name"] == "wyamllint"
@@ -111,7 +153,10 @@ def test_version_combines_wrapper_and_yamllint(capsys):
     assert output["backends"]["yamllint"]
 
 
-def test_warnings_pass_and_recursive_scan_skips_generated_yaml(tmp_path, capsys):
+def test_warnings_pass_and_recursive_scan_skips_generated_yaml(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Test that warnings pass and that recursive scan skips generated YAML files."""
     generated = tmp_path / ".venv-test"
     generated.mkdir()
     (generated / "dependency.yaml").write_text("key: [\n", encoding="utf-8")
@@ -125,8 +170,11 @@ def test_warnings_pass_and_recursive_scan_skips_generated_yaml(tmp_path, capsys)
     assert "dependency.yaml" not in captured
     root = ET.parse(report).getroot()
     assert root.attrib == {"tests": "1", "failures": "0", "errors": "0", "skipped": "0"}
-    assert "document-start" in root.find(".//system-out").text
+    assert "document-start" in root.findtext(".//system-out", "")
 
 
-def test_required_tools_are_available(check_tool_requirements):
+def test_required_tools_are_available(
+    check_tool_requirements: Callable[[str], None],
+) -> None:
+    """Test that the required tools for wyamllint are available."""
     check_tool_requirements("wyamllint")

@@ -1,3 +1,4 @@
+<!-- pyml disable-next-line MD033,MD041 -->
 <img src="../../images/dullcheck-app-mark-large.png" alt="/dev/dull icon" width="80">
 
 # /dev/dull · JUnit reporting
@@ -21,6 +22,7 @@ This package writes JUnit XML directly; it does not invoke the pytest test runne
 the terminal's warnings summary and the testcase's JUnit `system-out`, without
 making that testcase fail. Scanners without warnings remain compatible.
 
+<!-- pyml disable line-length -->
 | Outcome | CLI | JUnit |
 | --- | --- | --- |
 | Validated successfully | `PASSED` | Testcase without failure, error or skip |
@@ -28,6 +30,7 @@ making that testcase fail. Scanners without warnings remain compatible.
 | Warning or disabled check on a valid file | `PASSED` and warnings summary | Details in that testcase's `system-out` |
 | File not fully checked | `SKIPPED` | `skipped` with the reason |
 | Tooling failure | `ERRORS` section; exit 2 | Separate tooling testcase with `error` |
+<!-- pyml enable line-length -->
 
 A skipped individual check is recorded as a warning with its reason, rather
 than marking the entire file skipped when other validation did complete.

@@ -82,7 +82,8 @@ def _collect(
         if message["type"] == "fatal" or filename not in inventory:
             errors.append(f"{code}: {message['message']}")
             continue
-        # SyntaxError offsets are one-based. Pylint's AST and tokenizer offsets are zero-based.
+        # SyntaxError offsets are one-based. Pylint's AST and tokenizer
+        # offsets are zero-based.
         parser_error = code == "E0001" and message["message"].startswith(
             "Parsing failed:"
         )

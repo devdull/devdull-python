@@ -10,4 +10,6 @@ tool = Tool(
     required_executables=("yamllint",),
     report_filename="TEST-wyamllint.xml",
     supports_version=True,
+    supports_pre_commit=True,
+    pre_commit_suffixes=(".yaml", ".yml"),
 )

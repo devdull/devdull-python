@@ -8,4 +8,6 @@ tool = Tool(
     entry_point="devdull.wjson.cli:main",
     report_filename="TEST-wjson.xml",
     supports_version=True,
+    supports_pre_commit=True,
+    pre_commit_suffixes=(".json",),
 )

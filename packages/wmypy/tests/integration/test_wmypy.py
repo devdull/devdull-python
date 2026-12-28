@@ -2,11 +2,11 @@
 
 import json
 import xml.etree.ElementTree as ET
+from collections.abc import Callable
 from importlib.metadata import version
 from pathlib import Path
 
 import pytest
-
 from devdull.orchestrator.cli import main as dull
 from devdull.wmypy import __version__
 from devdull.wmypy.cli import main
@@ -14,7 +14,10 @@ from devdull.wmypy.cli import main
 pytestmark = pytest.mark.integration
 
 
-def test_version_uses_common_json_format(tmp_path, monkeypatch, capsys):
+def test_version_uses_common_json_format(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Test version uses common json format."""
     monkeypatch.chdir(tmp_path)
     assert main(["--version"]) == 0
     assert json.loads(capsys.readouterr().out) == {
@@ -27,8 +30,12 @@ def test_version_uses_common_json_format(tmp_path, monkeypatch, capsys):
 
 @pytest.mark.parametrize("status", [0, 1, 2])
 def test_audit_lists_clean_findings_and_incomplete_files(
-    tmp_path, monkeypatch, capsys, status
-):
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    status: int,
+) -> None:
+    """Test audit lists clean findings and incomplete files."""
     monkeypatch.chdir(tmp_path)
     Path("clean.py").write_text("VALUE: int = 1\n", encoding="utf-8")
     source = ("VALUE: str = 'ok'\n", "VALUE: str = 1\n", "VALUE = (\n")[status]
@@ -59,8 +66,9 @@ def test_audit_lists_clean_findings_and_incomplete_files(
 
 
 def test_controller_uses_mypy_config_and_common_platform_folders(
-    tmp_path, monkeypatch, capsys
-):
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Test controller uses mypy config and common platform folders."""
     monkeypatch.chdir(tmp_path)
     Path("pyproject.toml").write_text(
         '[tool.mypy]\nfiles = ["src"]\nexclude = "excluded/"\n'
@@ -89,5 +97,8 @@ def test_controller_uses_mypy_config_and_common_platform_folders(
     assert {case.get("file") for case in cases} == expected
 
 
-def test_required_tools_are_available(check_tool_requirements):
+def test_required_tools_are_available(
+    check_tool_requirements: Callable[[str], None],
+) -> None:
+    """Test required tools are available."""
     check_tool_requirements("wmypy")

@@ -8,6 +8,7 @@ from collections.abc import Collection
 from importlib.metadata import version
 from pathlib import Path
 
+from devdull.common.pytest import ScanPhase
 from devdull.pytest import CommandScanResult
 
 
@@ -37,7 +38,7 @@ def scan(
                 "--",
                 *paths,
             ],
-            phase="type check",
+            phase=ScanPhase.TYPE_CHECK,
         )
         _collect(checked, report, result)
 

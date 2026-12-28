@@ -11,11 +11,13 @@ every passing file. The short failure summary gives extra detail for failed
 files. After an interrupted scan, discovered files without a completed result
 also appear as `SKIPPED`.
 
+<!-- pyml disable line-length -->
 | Scenario | Expected output | Process exit code |
 | --- | --- | --- |
 | Clean scan | Every analysed file is `PASSED`. Warnings may appear alongside passing results. | `0` |
 | Mixed scan | List passing and failing files. Include every finding for each failed file. | `1` |
 | Tooling or configuration error | Show an `ERRORS` section and a separate JUnit error testcase. Mark discovered files without results `SKIPPED`. | `2` |
+<!-- pyml enable line-length -->
 
 For each run, verify the following.
 
@@ -43,6 +45,7 @@ the commands below. The full workspace scan includes intentionally failing
 fixtures. Substitute the candidate tool and its own clean, mixed and error
 inputs to validate another wrapper.
 
+<!-- pyml disable line-length -->
 ```sh
 (
     . .venv/bin/activate
@@ -61,11 +64,13 @@ inputs to validate another wrapper.
     run_wruff error --wruff-invalid-option                          # 2 before discovery
 )
 ```
+<!-- pyml enable line-length -->
 
 The `partial` run exercises Wruff's rejection of `--fix` after file discovery.
 
 ## How to read the output
 
+<!-- pyml disable line-length -->
 | Feature | What the output tells you |
 | --- | --- |
 | Tooling and scope | The session header identifies the platform, Python interpreter and version, Wruff and Ruff versions, workspace root, configuration mode, requested paths, read-only mode and JUnit destination. The discovered paths show where Ruff found files to check. |
@@ -74,6 +79,7 @@ The `partial` run exercises Wruff's rejection of `--fix` after file discovery.
 | Success and failure | `PASSED` means the file completed validation with no failing findings. `FAILED` means it has one or more diagnostics. `SKIPPED` marks a discovered file without a completed result after a tooling error. The run exits `0` for a clean scan, `1` for findings or `2` for a tooling or configuration error. |
 | Diagnosis | The `FAILURES` section shows the rule, file, line and column, with source excerpts when available. The short summary groups diagnostics by failed file. The final totals show how many files failed and how many diagnostics they produced. |
 | Potential solutions | Read the diagnostic's `help:` line for a suggested edit. For example, `F401` suggests removing an unused import. Ruff's `[*]` marker identifies diagnostics with an available fix, and the closing guidance distinguishes what `ruff check --fix` can apply from additional fixes that require `--unsafe-fixes`. Review the suggested changes before applying them. Wruff runs read-only. |
+<!-- pyml enable line-length -->
 
 ## Expected output sample
 
@@ -82,6 +88,7 @@ This excerpt comes from the repository-root `wruff .` run, which printed all
 for the report directory and `...` where the excerpt is abbreviated. Paths,
 versions and timings depend on the environment.
 
+<!-- pyml disable line-length -->
 ```text
 $ wruff . -o <reports>/TEST-wruff.xml
 ============================= Wruff session starts =============================
@@ -133,6 +140,7 @@ FAILED <repo>/packages/wruff/tests/failures/multiple_violations.py
 Ruff fix guidance (run fix options with ruff check; Wruff is read-only):
 [*] 4 fixable with the `ruff check --fix` option (2 hidden fixes can be enabled with the `ruff check --fix --unsafe-fixes` option).
 ```
+<!-- pyml enable line-length -->
 
 This run listed 127 files. The 11 failed files were intentional fixtures and
 produced 15 diagnostics. A matching JUnit report contains 127 file testcases,
@@ -165,6 +173,7 @@ Diagnostic output alone cannot establish a file inventory. A clean file can
 produce no diagnostic. Use the inventory source below when validating that
 every scanned file appears in the terminal and JUnit.
 
+<!-- pyml disable line-length -->
 | Wrapper | Inventory source | What needs checking |
 | --- | --- | --- |
 | `wruff` | Ruff's `--show-files` output | Compare against discovery with the same paths, options and exclusions. Ruff can include supported configuration files as well as Python source. |
@@ -172,12 +181,14 @@ every scanned file appears in the terminal and JUnit.
 | `wmypy` | mypy source discovery and file-completion callbacks | Compare the configured sources and project imports that mypy checks. Type errors carry native codes, and files awaiting checks after a build error appear as skipped. |
 | `wbandit` | Bandit's per-file JSON metrics and error records | A failed read or parse can appear in `errors` without a completed metrics record. Keep that file visible as skipped. |
 | `wyamllint` | yamllint's `--list-files` output filtered to project sources | Use the same config for discovery and linting. Warnings remain visible without failing the file. |
+| `wtomllint` | The TOML paths passed to tomllint | Compare the selected TOML file inventory with the terminal and JUnit cases. Check syntax diagnostics and any locations supplied by tomllint. |
 | `wpymarkdown` | PyMarkdown's `list_path` API filtered to project sources | The wrapper passes each selected file to the in-process `scan_path` operation. |
 | `wcodespell` | Observed text opens in a native Codespell run | Codespell 2.4 has no public list command. The observer depends on private scanner hooks. A scan interrupted during traversal reports the files reached so far and preserves results for completed files. |
 | `wjson` | Files selected by Wjson and passed to Python's JSON parser | The wrapper defines discovery. Compare the inventory with the selected `.json` paths and the configured directory exclusions. |
 | `wcheckov` | Explicit `.tf` file list passed to Checkov | The wrapper identifies inputs. A file with no policy results can still have been selected, for example a file containing only locals. Checkov's findings list is not a file inventory. |
 | `wterraform` | Wrapper discovery of Terraform source, variables and module context | Each row represents the result of the applicable checks for that file. TFLint checks modules, and formatting checks apply to supported source formats. |
 | `wpysentry` | The project passed to PySentry | The reporting unit is a project. A per-file inventory would require a backend that identifies which files it audited. |
+<!-- pyml enable line-length -->
 
 The detailed output can use the same layout across these wrappers. Show native
 source locations and remediation when supplied. For line-only reports such as

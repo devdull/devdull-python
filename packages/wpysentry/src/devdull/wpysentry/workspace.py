@@ -39,6 +39,7 @@ def project_directories(root: Path) -> list[Path]:
             "poetry.lock",
             "Pipfile",
             "Pipfile.lock",
+            "pip.lock",
             "requirements.txt",
         )
     ) or any(root.glob("pylock*.toml")):
@@ -60,7 +61,7 @@ def workspace_projects(directory: Path) -> list[WorkspaceProject]:
     if "workspace" not in config.get("tool", {}).get("uv", {}):
         return []
     lock = _read_toml(lock_path)
-    graph = _LockGraph(lock["package"])
+    graph = _LockGraph(lock.get("package", []))
     manifest = lock.get("manifest", {})
     root_package = graph.project_at(".")
     scopes = [

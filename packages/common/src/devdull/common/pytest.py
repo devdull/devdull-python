@@ -2,6 +2,37 @@
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
+from enum import StrEnum
+
+
+class FileOutcome(StrEnum):
+    """Outcome of a discovered file or project in a scan report."""
+
+    PASSED = "PASSED"
+    FAILED = "FAILED"
+    SKIPPED = "SKIPPED"
+
+    @classmethod
+    def from_scan(cls, *, has_findings: bool, incomplete: bool) -> "FileOutcome":
+        """Keep findings visible even when the backend did not finish."""
+        if has_findings:
+            return cls.FAILED
+        return cls.SKIPPED if incomplete else cls.PASSED
+
+
+class ScanPhase(StrEnum):
+    """Standard labels for operations reported by the built-in wrappers."""
+
+    CHECK = "check"
+    DISCOVER = "discover"
+    DISCOVERY = "discovery"
+    FORMAT = "format"
+    FULL = "full"
+    JSON = "json"
+    LINT = "lint"
+    SHOW_FILES = "show files"
+    TYPE_CHECK = "type check"
+    VALIDATION = "validation"
 
 
 @dataclass(frozen=True)

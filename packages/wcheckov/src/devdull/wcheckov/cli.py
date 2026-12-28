@@ -7,6 +7,7 @@ import sys
 import time
 from pathlib import Path
 
+from devdull.common.precommit import add_precommit_argument, resolve_tool_paths
 from devdull.common.versions import print_version
 from devdull.pytest import (
     CommandScanResult,
@@ -16,7 +17,7 @@ from devdull.pytest import (
     write_report_safely,
 )
 from devdull.wcheckov import __version__
-from devdull.wcheckov.plugin import DEFAULT_REPORT
+from devdull.wcheckov.plugin import DEFAULT_REPORT, tool
 from devdull.wcheckov.reporting import WcheckovJUnitReport
 from devdull.wcheckov.runner import checkov_version, scan, tool_version
 
@@ -33,6 +34,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--version", action="store_true", help="Show wrapper and Checkov versions."
     )
+    add_precommit_argument(parser)
     args = parser.parse_args(argv)
     if args.version:
         return print_version("wcheckov", __version__, {"checkov": checkov_version()})
@@ -41,7 +43,14 @@ def main(argv: list[str] | None = None) -> int:
         for name, value in (("--check", args.check), ("--skip-check", args.skip_check))
         if value
     ]
-    return _run(args.paths, checks, Path(args.output))
+    try:
+        paths = resolve_tool_paths(args, tool)
+    except ValueError as exc:
+        print(f"wcheckov: {exc}", file=sys.stderr)
+        return 2
+    if args.pre_commit and not paths:
+        return 0
+    return _run(paths, checks, Path(args.output))
 
 
 def _run(paths: list[str], checks: list[str], output: Path) -> int:

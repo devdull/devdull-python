@@ -8,11 +8,13 @@ from importlib import import_module
 from pathlib import Path
 
 import pytest
+from devdull.pytest import FileScanResult
 
 pytestmark = pytest.mark.integration
 WRAPPERS = (
     "wruff",
     "wyamllint",
+    "wtomllint",
     "wbandit",
     "wpylint",
     "wmypy",
@@ -26,6 +28,7 @@ WRAPPERS = (
 BACKENDS = {
     "wruff": "ruff",
     "wyamllint": "yamllint",
+    "wtomllint": "tomllint",
     "wbandit": "bandit",
     "wpylint": "pylint",
     "wmypy": "mypy",
@@ -49,9 +52,16 @@ BACKENDS = {
         ("circleci", {".circleci/check.py"}),
     ],
 )
-def test_python_discovery_keeps_selected_platform_dirs_and_skips_dot_prefixed_sources(
-    tmp_path, monkeypatch, wrapper, custom_folders, platform, platform_files
-):
+def test_python_discovery_keeps_selected_platform_dirs_and_skips_dot_prefixed_sources(  # pylint: disable=too-many-arguments,too-many-positional-arguments,too-many-statements,line-too-long
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    wrapper: str,
+    custom_folders: bool,
+    platform: str | None,
+    platform_files: set[str],
+) -> None:
+    """Test python discovery keeps selected platform dirs and skips dot prefixed
+    sources."""
     monkeypatch.chdir(tmp_path)
     monkeypatch.delenv("DEVDULL_PLATFORM", raising=False)
     if custom_folders:
@@ -96,7 +106,10 @@ def test_python_discovery_keeps_selected_platform_dirs_and_skips_dot_prefixed_so
     } == expected
 
 
-def test_controller_forwards_resolved_folders_to_python_wrappers(tmp_path, monkeypatch):
+def test_controller_forwards_resolved_folders_to_python_wrappers(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Test controller forwards resolved folders to python wrappers."""
     monkeypatch.setenv("DEVDULL_PLATFORM", "github")
     (tmp_path / "pyproject.toml").write_text(
         '[tool.devdull.discovery]\ninclude-folders = [".platform-config"]\n',
@@ -147,9 +160,15 @@ def test_controller_forwards_resolved_folders_to_python_wrappers(tmp_path, monke
         ("mixed", {"tests": "3", "failures": "1", "errors": "1", "skipped": "1"}),
     ],
 )
-def test_all_wrapper_cli_and_junit_outcomes_agree(
-    tmp_path, monkeypatch, capsys, wrapper, outcome, expected
-):
+def test_all_wrapper_cli_and_junit_outcomes_agree(  # pylint: disable=too-many-arguments,too-many-positional-arguments,too-many-locals,too-many-statements,line-too-long
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    wrapper: str,
+    outcome: str,
+    expected: dict[str, str],
+) -> None:
+    """Test all wrapper cli and junit outcomes agree."""
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("NO_COLOR", "1")
     module = import_module(f"devdull.{wrapper}.cli")
@@ -163,7 +182,10 @@ def test_all_wrapper_cli_and_junit_outcomes_agree(
         )
     good, bad = str(tmp_path / "good"), str(tmp_path / "bad")
 
-    def controlled_scan(_paths, _options, result, *_extra):
+    def controlled_scan(
+        _paths: object, _options: object, result: FileScanResult, *_extra: object
+    ) -> None:
+        """Implement the controlled scan helper."""
         result.files.extend([good, bad, good])
         if outcome in {"findings", "mixed"}:
             result.diagnostics.extend(
@@ -207,9 +229,10 @@ def test_all_wrapper_cli_and_junit_outcomes_agree(
         assert len(root.findall(f".//testcase/{tag}")) == int(expected[count])
     if expected["failures"] == "1":
         case = root.find(".//testcase[@name='bad']")
+        assert case is not None
         assert len(case.findall("failure")) == 1
         assert case.find("skipped") is None
-        assert [item["code"] for item in json.loads(case.find("failure").text)] == [
+        assert [item["code"] for item in json.loads(case.findtext("failure", ""))] == [
             "TEST1",
             "TEST2",
         ]
@@ -222,7 +245,7 @@ def test_all_wrapper_cli_and_junit_outcomes_agree(
         assert "ERRORS" in captured.out
         assert "PASSED" not in captured.out
         assert "Scan could not complete" in captured.err
-        assert "Scan could not complete" in root.find(".//error").text
+        assert "Scan could not complete" in root.findtext(".//error", "")
         assert root.find(".//testcase[@name='good']/skipped") is not None
         assert f"{good} SKIPPED" in captured.out
     else:

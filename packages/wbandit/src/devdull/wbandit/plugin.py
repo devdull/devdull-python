@@ -11,4 +11,6 @@ tool = Tool(
     report_filename="TEST-wbandit.xml",
     accepts_platform_scope=True,
     supports_version=True,
+    supports_pre_commit=True,
+    pre_commit_suffixes=(".py", ".pyi"),
 )

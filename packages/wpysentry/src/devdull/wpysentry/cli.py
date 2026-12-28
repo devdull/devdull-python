@@ -8,6 +8,7 @@ import sys
 import time
 from pathlib import Path
 
+from devdull.common.precommit import add_precommit_argument, resolve_tool_paths
 from devdull.common.versions import print_version
 from devdull.pytest import (
     CommandScanResult,
@@ -17,6 +18,7 @@ from devdull.pytest import (
     write_report_safely,
 )
 from devdull.wpysentry import __version__
+from devdull.wpysentry.plugin import tool
 from devdull.wpysentry.reporting import WpysentryJUnitReport
 from devdull.wpysentry.runner import pysentry_version, scan
 
@@ -32,15 +34,29 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("-c", "--config", help="PySentry TOML configuration.")
     parser.add_argument("-o", "--output", default=DEFAULT_REPORT, help="JUnit report.")
     parser.add_argument("--version", action="store_true", help="Show both versions.")
+    add_precommit_argument(parser)
     args = parser.parse_args(argv)
     if args.version:
         return print_version(
             "wpysentry", __version__, {"pysentry-rs": pysentry_version()}
         )
-    return _run(args)
+    args.paths = [] if args.project == "." else [args.project]
+    try:
+        selected = resolve_tool_paths(args, tool)
+    except ValueError as exc:
+        print(f"wpysentry: {exc}", file=sys.stderr)
+        return 2
+    if args.pre_commit and not selected:
+        return 0
+    projects = (
+        [str(Path(filename).resolve().parent) for filename in selected]
+        if args.pre_commit
+        else [args.project]
+    )
+    return _run(args, list(dict.fromkeys(projects)))
 
 
-def _run(args: argparse.Namespace) -> int:
+def _run(args: argparse.Namespace, projects: list[str]) -> int:
     started = time.perf_counter()
     result = CommandScanResult()
     output = Path(args.output)
@@ -52,9 +68,10 @@ def _run(args: argparse.Namespace) -> int:
                 f"Report destination must be an .xml file; writing to {output}."
             )
         print_pytest_start(
-            WpysentryJUnitReport, __version__, [args.project], args.config, output
+            WpysentryJUnitReport, __version__, projects, args.config, output
         )
-        scan(args.project, args.config, result)
+        for project in projects:
+            scan(project, args.config, result)
     except (OSError, ValueError) as exc:
         error = str(exc)
     try:

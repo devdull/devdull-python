@@ -1,5 +1,8 @@
 """Render a JUnit case per file, retaining complete raw JSON diagnostics."""
 
+# Subprocess settings intentionally match command-backed wrappers.
+# pylint: disable=duplicate-code
+
 import json
 import linecache
 import os
@@ -9,15 +12,15 @@ import shlex
 import subprocess
 import sys
 import time
-import xml.etree.ElementTree as ET
+import xml.etree.ElementTree as ET  # nosec B405: trusted local diagnostics
 from abc import abstractmethod
 from collections import defaultdict
-from collections.abc import Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
-from typing import Any, Callable, Protocol
+from typing import Any, Protocol
 
 from devdull.common.constants import (
     DIAGNOSTIC_CODE,
@@ -28,7 +31,12 @@ from devdull.common.constants import (
     LOCATION_ROW,
     TEXT_ENCODING,
 )
-from devdull.common.pytest import PytestActivity, PytestActivityLabels
+from devdull.common.pytest import (
+    FileOutcome,
+    PytestActivity,
+    PytestActivityLabels,
+    ScanPhase,
+)
 
 
 class ScanResult(Protocol):  # pylint: disable=too-few-public-methods
@@ -77,22 +85,32 @@ class CommandScanResult(FileScanResult):
         self,
         command: list[str],
         *,
-        phase: str = "json",
+        phase: str = ScanPhase.JSON,
         env: Mapping[str, str] | None = None,
         cwd: str | Path | None = None,
         input_path: Path | None = None,
     ) -> subprocess.CompletedProcess[str]:
         """Run the backend with captured text and retain the command timing."""
-        description = subprocess.list2cmdline(command) if os.name == "nt" else shlex.join(command)
+        description = (
+            subprocess.list2cmdline(command) if os.name == "nt" else shlex.join(command)
+        )
         if cwd is not None:
             description += f" (cwd {cwd})"
         if input_path is not None:
             description += f" (stdin from {input_path})"
         with self.operation(phase, description):
             return subprocess.run(
-                command, capture_output=True, text=True, encoding=TEXT_ENCODING,
-                errors="replace", check=False, env=env, cwd=cwd,
-                input=input_path.read_text(encoding=TEXT_ENCODING) if input_path else None,
+                command,
+                capture_output=True,
+                text=True,
+                encoding=TEXT_ENCODING,
+                errors="replace",
+                check=False,
+                env=env,
+                cwd=cwd,
+                input=(
+                    input_path.read_text(encoding=TEXT_ENCODING) if input_path else None
+                ),
             )
 
 
@@ -103,7 +121,11 @@ def _warnings(result: ScanResult) -> list[dict[str, Any]]:
 
 
 def _pending_files(result: ScanResult, files: list[str], error: str | None) -> set[str]:
-    return set(files).difference(getattr(result, "completed_files", ())) if error else set()
+    return (
+        set(files).difference(getattr(result, "completed_files", ()))
+        if error
+        else set()
+    )
 
 
 class PytestJUnitReport(PytestActivity):
@@ -150,7 +172,10 @@ class PytestJUnitReport(PytestActivity):
         suite = ET.SubElement(root, cls.JUNIT_SUITE, name=cls.TOOL_NAME)
         for filename in files:
             case = cls._file_case(
-                filename, grouped[filename], incomplete=filename in pending, labels=labels
+                filename,
+                grouped[filename],
+                incomplete=filename in pending,
+                labels=labels,
             )
             if warning_groups[filename]:
                 ET.SubElement(case, "system-out").text = cls.xml_text(
@@ -221,9 +246,9 @@ class PytestJUnitReport(PytestActivity):
         """Read the current source line without a trailing newline."""
         filename = diagnostic[DIAGNOSTIC_FILENAME]
         linecache.checkcache(filename)
-        return linecache.getline(filename, diagnostic[DIAGNOSTIC_LOCATION][LOCATION_ROW]).rstrip(
-            "\r\n"
-        )
+        return linecache.getline(
+            filename, diagnostic[DIAGNOSTIC_LOCATION][LOCATION_ROW]
+        ).rstrip("\r\n")
 
     @classmethod
     def format_short_diagnostic(cls, diagnostic: dict[str, Any]) -> str:
@@ -248,7 +273,10 @@ class PytestJUnitReport(PytestActivity):
             classname=cls.TOOL_NAME,
             file=cls.xml_text(display),
         )
-        if violations:
+        outcome = FileOutcome.from_scan(
+            has_findings=bool(violations), incomplete=incomplete
+        )
+        if outcome is FileOutcome.FAILED:
             lines = [cls.format_diagnostic(d) for d in violations]
             failure = ET.SubElement(
                 case,
@@ -257,7 +285,7 @@ class PytestJUnitReport(PytestActivity):
                 message=cls.xml_text("\n".join(lines)),
             )
             failure.text = json.dumps(violations, ensure_ascii=True, indent=2)
-        elif incomplete:
+        elif outcome is FileOutcome.SKIPPED:
             ET.SubElement(case, cls.JUNIT_SKIPPED, message=cls.INCOMPLETE_SCAN_MESSAGE)
         return case
 
@@ -289,7 +317,11 @@ def print_pytest_session(
         }
     )
     print_pytest_start(
-        reporter, wrapper_version, paths, config, output,
+        reporter,
+        wrapper_version,
+        paths,
+        config,
+        output,
         tool_version=tool_version,
         testpaths=", ".join(directories) or "none (no files discovered)",
     )
@@ -309,7 +341,10 @@ def print_pytest_start(
 ) -> None:
     """Print and flush the known session details before starting a scan."""
     # pylint: disable=too-many-arguments,too-many-positional-arguments
-    print(f" {reporter.COMMAND_NAME.capitalize()} session starts ".center(80, "="), flush=True)
+    print(
+        f" {reporter.COMMAND_NAME.capitalize()} session starts ".center(80, "="),
+        flush=True,
+    )
     if callable(tool_version):
         tool_version = tool_version()
     if tool_version is None:
@@ -341,16 +376,22 @@ def print_pytest_collection(result: ScanResult, *, unit: str = "files") -> None:
     print(f"collected {len(set(result.files))} {unit}\n")
 
 
-def print_command_collection(result: FileScanResult, backend: str, *, unit: str = "files") -> None:
+def print_command_collection(
+    result: FileScanResult, backend: str, *, unit: str = "files"
+) -> None:
     """Show discovered paths and the actual timed scan operations."""
-    directories = sorted(set(result.files) if unit == "projects" else {
-        str(Path(file).parent) for file in result.files
-    })
-    print(
-        f"discovered testpaths: {', '.join(directories) or 'none (no files discovered)'}"
+    directories = sorted(
+        set(result.files)
+        if unit == "projects"
+        else {str(Path(file).parent) for file in result.files}
     )
+    discovered = ", ".join(directories) or "none (no files discovered)"
+    print(f"discovered testpaths: {discovered}")
     for operation in result.operations:
-        print(f"{backend} [{operation.phase}] ({operation.elapsed:.1f} s): {operation.description}")
+        print(
+            f"{backend} [{operation.phase}] ({operation.elapsed:.1f} s): "
+            f"{operation.description}"
+        )
     print_pytest_collection(result, unit=unit)
 
 
@@ -374,7 +415,9 @@ def print_file_summary(
     warning_groups = reporter.group_diagnostics(_warnings(result))
     files = sorted(set(result.files) | set(grouped) | set(warning_groups))
     for index, filename in enumerate(files, start=1):
-        status = "FAILED" if grouped[filename] else "SKIPPED" if error else "PASSED"
+        status = FileOutcome.from_scan(
+            has_findings=bool(grouped[filename]), incomplete=bool(error)
+        )
         print(f"{_display_path(filename)} {status} [{index * 100 // len(files):3d}%]")
         for diagnostic in grouped[filename]:
             print(f"  {reporter.format_diagnostic(diagnostic)}")
@@ -421,15 +464,19 @@ def print_pytest_summary(
         return f"\033[{colour}m{text}\033[0m" if use_colour else text
 
     failed = {filename: grouped[filename] for filename in files if grouped[filename]}
+    colours = {
+        FileOutcome.FAILED: "31",
+        FileOutcome.SKIPPED: "33",
+        FileOutcome.PASSED: "32",
+    }
     for index, filename in enumerate(files, start=1):
-        status, colour = (
-            ("FAILED", "31")
-            if grouped[filename]
-            else ("SKIPPED", "33")
-            if filename in pending
-            else ("PASSED", "32")
+        status = FileOutcome.from_scan(
+            has_findings=filename in failed, incomplete=filename in pending
         )
-        print(f"{filename} {styled(status, colour)} [{index * 100 // len(files):3d}%]")
+        print(
+            f"{filename} {styled(status, colours[status])} "
+            f"[{index * 100 // len(files):3d}%]"
+        )
     if failed:
         print("\n" + " FAILURES ".center(80, "="))
         for filename, diagnostics in failed.items():
@@ -439,8 +486,9 @@ def print_pytest_summary(
         print(
             "\n" + f" short test summary info [{reporter.TOOL_NAME}] ".center(80, "=")
         )
+        failure_label = styled(FileOutcome.FAILED, colours[FileOutcome.FAILED])
         for filename, diagnostics in failed.items():
-            print(f"{styled('FAILED', '31')} {filename}")
+            print(f"{failure_label} {filename}")
             for diagnostic in diagnostics:
                 print(f"  {reporter.format_short_diagnostic(diagnostic)}")
     if warnings:

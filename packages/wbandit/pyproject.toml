@@ -31,4 +31,8 @@ wbandit = "devdull.wbandit.cli:main"
 [tool.setuptools.packages.find]
 where = ["src"]
 include = ["devdull.wbandit*"]
+exclude = ["tests", "tests.*"]
 namespaces = true
+
+[tool.setuptools.exclude-package-data]
+"*" = ["tests", "tests/*"]

@@ -21,4 +21,8 @@ classifiers = [
 [tool.setuptools.packages.find]
 where = ["src"]
 include = ["devdull.pytest*"]
+exclude = ["tests", "tests.*"]
 namespaces = true
+
+[tool.setuptools.exclude-package-data]
+"*" = ["tests", "tests/*"]

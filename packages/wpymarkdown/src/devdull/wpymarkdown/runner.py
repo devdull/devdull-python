@@ -1,16 +1,17 @@
 """Use PyMarkdown's public API and normalize its per-file results."""
 
 from importlib.metadata import version
+from itertools import pairwise
 from pathlib import Path
 from typing import Any
 
+from devdull.common.discovery import is_generated_file
+from devdull.common.pytest import ScanPhase
+from devdull.pytest import FileScanResult
 from pymarkdown.api import (
     PyMarkdownApi,
     PyMarkdownApiNoFilesFoundException,
 )
-
-from devdull.common.discovery import is_generated_file
-from devdull.pytest import FileScanResult
 
 
 def pymarkdown_version() -> str:
@@ -24,10 +25,12 @@ def scan(paths: list[str], config: str | None, result: FileScanResult) -> None:
     if config:
         api.configuration_file_path(config)
     with result.operation(
-        "show files", "PyMarkdownApi.list_path(recurse_if_directory=True)"
+        ScanPhase.SHOW_FILES, "PyMarkdownApi.list_path(recurse_if_directory=True)"
     ):
         _discover(api, paths, result)
-    with result.operation("lint", "PyMarkdownApi.scan_path for each selected file"):
+    with result.operation(
+        ScanPhase.LINT, "PyMarkdownApi.scan_path for each selected file"
+    ):
         for filename in result.files:
             _scan_file(api, filename, result)
             result.completed_files.add(filename)
@@ -42,9 +45,20 @@ def _discover(api: PyMarkdownApi, paths: list[str], result: FileScanResult) -> N
         root = Path(path).absolute()
         for filename in discovered.matching_files:
             candidate = Path(filename).absolute()
-            if not is_generated_file(candidate, root):
+            if (
+                not is_generated_file(candidate, root)
+                and not _is_failure_fixture(candidate, root)
+            ):
                 result.files.append(str(candidate.resolve()))
     result.files = sorted(set(result.files))
+
+
+def _is_failure_fixture(path: Path, root: Path) -> bool:
+    """Exclude nested tests/failures fixtures unless that directory is explicit."""
+    if "failures" not in root.parts[-1:]:
+        parts = path.parts
+        return ("tests", "failures") in pairwise(parts)
+    return False
 
 
 def _scan_file(api: PyMarkdownApi, filename: str, result: FileScanResult) -> None:

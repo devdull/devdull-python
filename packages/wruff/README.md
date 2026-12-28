@@ -1,3 +1,4 @@
+<!-- pyml disable-next-line MD033,MD041 -->
 <img src="../../images/dullcheck-app-mark-large.png" alt="/dev/dull icon" width="80">
 
 # /dev/dull · Wruff
@@ -76,10 +77,12 @@ For this repository's validation, build and release process, see the
 
 Run Wruff's tests from the repository root:
 
+<!-- pyml disable line-length -->
 ```sh
 uv run python -m pytest packages/wruff/tests
 uv run wruff packages/wruff/src/devdull/wruff packages/wruff/tests/unit packages/wruff/tests/integration
 ```
+<!-- pyml enable line-length -->
 
 The deliberately failing [samples](tests/failures/README.md) can be inspected
 with `uv run wruff packages/wruff/tests/failures`. These are excluded from normal
