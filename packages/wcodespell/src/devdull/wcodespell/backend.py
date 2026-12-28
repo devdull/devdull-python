@@ -13,7 +13,7 @@ from typing import Any
 from unittest.mock import patch
 
 from codespell_lib import _codespell as codespell
-from devdull.common.discovery import is_generated_directory
+from devdull.common.discovery import is_generated_directory, raise_walk_error
 
 _native_parse = codespell.parse_file
 _native_open = codespell.FileOpener.open
@@ -127,13 +127,9 @@ def _diagnostic(filename: str, row: int, message: str, source: str) -> dict[str,
     }
 
 
-def _raise_walk_error(error: OSError) -> None:
-    raise error
-
-
 def _walk(*args: Any, **kwargs: Any) -> Any:
     for directory, children, files in _native_walk(
-        *args, **{**kwargs, "onerror": _raise_walk_error}
+        *args, **{**kwargs, "onerror": raise_walk_error}
     ):
         children[:] = [
             name

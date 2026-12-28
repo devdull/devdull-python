@@ -1,9 +1,12 @@
+<!-- pyml disable-next-line MD033,MD041 -->
+<img src="images/dullcheck-app-mark-large.png" alt="/dev/dull icon" width="80">
+
 # `devdull.wbandit`
 
 `wbandit` wraps Bandit with per-file pytest-style results and JUnit XML.
 The output includes the discovered paths, the timed Bandit command, and one
 status row per file. Findings include Bandit's source excerpts and rule links
-when available. See the [default validation template](../../ANALYSIS_TOOL_VALIDATION.md).
+when available. See the [default validation template](ANALYSIS_TOOL_VALIDATION.md).
 
 ```sh
 wbandit .
@@ -31,5 +34,11 @@ reliably scan on Python 3.14.
 ## Optional orchestration
 
 Run this wrapper with its defaults alongside other installed tools using
-`devdull run wbandit`. See the [controller guide](../dull/README.md) for
+`devdull run wbandit`. See the [controller guide](docs/dull.md) for
 discovery, tool selection and execution.
+
+## Change Log
+
+### 1.0.0-rc.1
+
+- Initial release candidate

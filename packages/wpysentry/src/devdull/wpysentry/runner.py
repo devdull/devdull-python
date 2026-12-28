@@ -12,7 +12,11 @@ from typing import Any
 from devdull.common.constants import TEXT_ENCODING
 from devdull.common.versions import executable_version
 from devdull.pytest import CommandScanResult
-from devdull.wpysentry.workspace import project_directories, workspace_projects
+from devdull.wpysentry.workspace import (
+    project_directories,
+    resolve_workspace_selection,
+    workspace_projects,
+)
 from tomlkit import dumps
 
 
@@ -28,9 +32,14 @@ def scan(project: str, config: str | None, result: CommandScanResult) -> None:
         raise ValueError(f"PySentry project directory not found: {project}")
     if config and not Path(config).is_file():
         raise FileNotFoundError(f"PySentry configuration not found: {config}")
-    projects = project_directories(directory)
+    selection = resolve_workspace_selection(directory)
+    projects = (
+        [selection.project]
+        if selection.root != selection.project
+        else project_directories(selection.root)
+    )
+    scopes = workspace_projects(selection.root)
     result.files.extend(map(str, projects))
-    scopes = workspace_projects(directory)
     locks = {scope.directory: scope.lock for scope in scopes}
     errors = []
     with tempfile.TemporaryDirectory(prefix="wpysentry-") as temp_dir:

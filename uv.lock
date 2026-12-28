@@ -13,6 +13,7 @@ members = [
     "devdull",
     "devdull-common",
     "devdull-pytest",
+    "devdull-python",
     "devdull-wbandit",
     "devdull-wcheckov",
     "devdull-wcodespell",
@@ -25,20 +26,6 @@ members = [
     "devdull-wterraform",
     "devdull-wtomllint",
     "devdull-wyamllint",
-]
-
-[manifest.dependency-groups]
-dev = [
-    { name = "checkov", specifier = "==3.1.47" },
-    { name = "mypy", specifier = "==2.5.0" },
-    { name = "pre-commit", specifier = "==4.7.0" },
-    { name = "pylint", specifier = "==4.2.1" },
-    { name = "pymarkdownlnt", specifier = "==0.9.43" },
-    { name = "pysentry-rs", specifier = "==0.5.1" },
-    { name = "pytest", specifier = "==9.2.0" },
-    { name = "pytest-cov", specifier = "==7.1.0" },
-    { name = "pytest-subprocess", specifier = "==1.6.0" },
-    { name = "ruff", specifier = "==0.17.8" },
 ]
 
 [[package]]
@@ -922,7 +909,7 @@ wheels = [
 
 [[package]]
 name = "devdull"
-version = "0.1.0"
+version = "1.0.0rc1"
 source = { editable = "packages/dull" }
 dependencies = [
     { name = "defusedxml" },
@@ -934,12 +921,12 @@ dependencies = [
 requires-dist = [
     { name = "defusedxml", specifier = ">=0.7.1,<0.8" },
     { name = "devdull-common", editable = "packages/common" },
-    { name = "packaging", specifier = ">=24.2" },
+    { name = "packaging", specifier = ">=26.4,<27" },
 ]
 
 [[package]]
 name = "devdull-common"
-version = "0.1.0"
+version = "1.0.0rc1"
 source = { editable = "packages/common" }
 dependencies = [
     { name = "gitpython" },
@@ -948,13 +935,13 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
-    { name = "gitpython", specifier = ">=3.1,<4" },
-    { name = "pre-commit", specifier = ">=4,<5" },
+    { name = "gitpython", specifier = ">=3.2.1,<4" },
+    { name = "pre-commit", specifier = ">=4.7,<5" },
 ]
 
 [[package]]
 name = "devdull-pytest"
-version = "0.1.0"
+version = "1.0.0rc1"
 source = { editable = "packages/pytest" }
 dependencies = [
     { name = "devdull-common" },
@@ -964,8 +951,43 @@ dependencies = [
 requires-dist = [{ name = "devdull-common", editable = "packages/common" }]
 
 [[package]]
+name = "devdull-python"
+version = "1.0.0rc1"
+source = { virtual = "." }
+
+[package.dev-dependencies]
+dev = [
+    { name = "checkov" },
+    { name = "mypy" },
+    { name = "pre-commit" },
+    { name = "pylint" },
+    { name = "pymarkdownlnt" },
+    { name = "pysentry-rs" },
+    { name = "pytest" },
+    { name = "pytest-cov" },
+    { name = "pytest-subprocess" },
+    { name = "ruff" },
+]
+
+[package.metadata]
+
+[package.metadata.requires-dev]
+dev = [
+    { name = "checkov", specifier = "==3.1.47" },
+    { name = "mypy", specifier = "==2.5.0" },
+    { name = "pre-commit", specifier = "==4.7.0" },
+    { name = "pylint", specifier = "==4.2.1" },
+    { name = "pymarkdownlnt", specifier = "==0.9.43" },
+    { name = "pysentry-rs", specifier = "==0.5.1" },
+    { name = "pytest", specifier = "==9.2.0" },
+    { name = "pytest-cov", specifier = "==7.1.0" },
+    { name = "pytest-subprocess", specifier = "==1.6.0" },
+    { name = "ruff", specifier = "==0.17.8" },
+]
+
+[[package]]
 name = "devdull-wbandit"
-version = "0.1.0"
+version = "1.0.0rc1"
 source = { editable = "packages/wbandit" }
 dependencies = [
     { name = "bandit" },
@@ -975,14 +997,14 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
-    { name = "bandit", extras = ["toml"], specifier = ">=1.9.1" },
+    { name = "bandit", extras = ["toml"], specifier = ">=1.9.4,<2" },
     { name = "devdull-common", editable = "packages/common" },
     { name = "devdull-pytest", editable = "packages/pytest" },
 ]
 
 [[package]]
 name = "devdull-wcheckov"
-version = "0.1.0"
+version = "1.0.0rc1"
 source = { editable = "packages/wcheckov" }
 dependencies = [
     { name = "checkov" },
@@ -999,7 +1021,7 @@ requires-dist = [
 
 [[package]]
 name = "devdull-wcodespell"
-version = "0.1.0"
+version = "1.0.0rc1"
 source = { editable = "packages/wcodespell" }
 dependencies = [
     { name = "codespell" },
@@ -1016,7 +1038,7 @@ requires-dist = [
 
 [[package]]
 name = "devdull-wjson"
-version = "0.1.0"
+version = "1.0.0rc1"
 source = { editable = "packages/wjson" }
 dependencies = [
     { name = "devdull-common" },
@@ -1031,7 +1053,7 @@ requires-dist = [
 
 [[package]]
 name = "devdull-wmypy"
-version = "0.1.0"
+version = "1.0.0rc1"
 source = { editable = "packages/wmypy" }
 dependencies = [
     { name = "devdull-common" },
@@ -1043,12 +1065,12 @@ dependencies = [
 requires-dist = [
     { name = "devdull-common", editable = "packages/common" },
     { name = "devdull-pytest", editable = "packages/pytest" },
-    { name = "mypy", specifier = ">=2.4.1" },
+    { name = "mypy", specifier = ">=2.5.0,<3" },
 ]
 
 [[package]]
 name = "devdull-wpylint"
-version = "0.1.0"
+version = "1.0.0rc1"
 source = { editable = "packages/wpylint" }
 dependencies = [
     { name = "devdull-common" },
@@ -1060,12 +1082,12 @@ dependencies = [
 requires-dist = [
     { name = "devdull-common", editable = "packages/common" },
     { name = "devdull-pytest", editable = "packages/pytest" },
-    { name = "pylint", specifier = ">=4.1.4,<5" },
+    { name = "pylint", specifier = ">=4.2.1,<5" },
 ]
 
 [[package]]
 name = "devdull-wpymarkdown"
-version = "0.1.0"
+version = "1.0.0rc1"
 source = { editable = "packages/wpymarkdown" }
 dependencies = [
     { name = "devdull-common" },
@@ -1077,12 +1099,12 @@ dependencies = [
 requires-dist = [
     { name = "devdull-common", editable = "packages/common" },
     { name = "devdull-pytest", editable = "packages/pytest" },
-    { name = "pymarkdownlnt", specifier = ">=0.9.13" },
+    { name = "pymarkdownlnt", specifier = ">=0.9.43,<0.10" },
 ]
 
 [[package]]
 name = "devdull-wpysentry"
-version = "0.1.0"
+version = "1.0.0rc1"
 source = { editable = "packages/wpysentry" }
 dependencies = [
     { name = "devdull-common" },
@@ -1095,13 +1117,13 @@ dependencies = [
 requires-dist = [
     { name = "devdull-common", editable = "packages/common" },
     { name = "devdull-pytest", editable = "packages/pytest" },
-    { name = "pysentry-rs", specifier = ">=0.5.0,<0.6" },
-    { name = "tomlkit", specifier = ">=0.15.0" },
+    { name = "pysentry-rs", specifier = ">=0.5.1,<0.6" },
+    { name = "tomlkit", specifier = ">=0.15.3,<0.16" },
 ]
 
 [[package]]
 name = "devdull-wruff"
-version = "0.1.0"
+version = "1.0.0rc1"
 source = { editable = "packages/wruff" }
 dependencies = [
     { name = "devdull-common" },
@@ -1113,12 +1135,12 @@ dependencies = [
 requires-dist = [
     { name = "devdull-common", editable = "packages/common" },
     { name = "devdull-pytest", editable = "packages/pytest" },
-    { name = "ruff", specifier = ">=0.2.0" },
+    { name = "ruff", specifier = ">=0.17.8,<0.18" },
 ]
 
 [[package]]
 name = "devdull-wterraform"
-version = "0.1.0"
+version = "1.0.0rc1"
 source = { editable = "packages/wterraform" }
 dependencies = [
     { name = "devdull-common" },
@@ -1133,7 +1155,7 @@ requires-dist = [
 
 [[package]]
 name = "devdull-wtomllint"
-version = "0.1.0"
+version = "1.0.0rc1"
 source = { editable = "packages/wtomllint" }
 dependencies = [
     { name = "devdull-common" },
@@ -1150,7 +1172,7 @@ requires-dist = [
 
 [[package]]
 name = "devdull-wyamllint"
-version = "0.1.0"
+version = "1.0.0rc1"
 source = { editable = "packages/wyamllint" }
 dependencies = [
     { name = "devdull-common" },
@@ -1162,7 +1184,7 @@ dependencies = [
 requires-dist = [
     { name = "devdull-common", editable = "packages/common" },
     { name = "devdull-pytest", editable = "packages/pytest" },
-    { name = "yamllint", specifier = ">=1.29.0" },
+    { name = "yamllint", specifier = ">=1.38.0,<2" },
 ]
 
 [[package]]

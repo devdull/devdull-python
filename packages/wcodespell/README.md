@@ -1,3 +1,6 @@
+<!-- pyml disable-next-line MD033,MD041 -->
+<img src="images/dullcheck-app-mark-large.png" alt="/dev/dull icon" width="80">
+
 # `devdull.wcodespell`
 
 `wcodespell` wraps codespell with per-file pytest-style results and JUnit XML.
@@ -37,8 +40,14 @@ Codespell is a separate GPL-2.0-only dependency.
 ## Optional orchestration
 
 Run this wrapper with its defaults alongside other installed tools using
-`devdull run wcodespell`. See the [controller guide](../dull/README.md) for
+`devdull run wcodespell`. See the [controller guide](docs/dull.md) for
 discovery, tool selection and execution.
 
 Native warnings associated with a scanned file appear in the warnings summary
 and in that file testcase's JUnit `system-out`; they do not become spelling failures.
+
+## Change Log
+
+### 1.0.0-rc.1
+
+- Initial release candidate

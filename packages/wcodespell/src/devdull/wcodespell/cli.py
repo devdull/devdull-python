@@ -9,6 +9,7 @@ import sys
 import time
 from pathlib import Path
 
+from devdull.common.errors import subprocess_error_message
 from devdull.common.precommit import add_precommit_argument, resolve_tool_paths
 from devdull.common.versions import print_package_version
 from devdull.pytest import (
@@ -81,11 +82,7 @@ def _run(args: argparse.Namespace) -> int:
             return 2
         scan(args.paths, args.config, result)
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
-        if isinstance(exc, subprocess.CalledProcessError):
-            details = exc.stderr or exc.stdout
-            error = f"{exc}\n{details.strip()}" if details else str(exc)
-        else:
-            error = str(exc)
+        error = subprocess_error_message(exc)
     try:
         write_report_safely(WcodespellJUnitReport, output, result, error)
     except (OSError, ValueError) as exc:

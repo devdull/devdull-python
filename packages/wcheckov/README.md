@@ -1,3 +1,6 @@
+<!-- pyml disable-next-line MD033,MD041 -->
+<img src="images/dullcheck-app-mark-large.png" alt="/dev/dull icon" width="80">
+
 # /dev/dull · Wcheckov
 
 Wcheckov runs Checkov's built-in Terraform security policies and reports each
@@ -31,4 +34,10 @@ findings with source excerpts, and remediation links when the backend
 supplies them. `TEST-wcheckov.xml` contains one testcase per file. Exit codes
 are `0` for a clean scan, `1` for findings or Terraform parsing errors, and
 `2` for tooling errors. See the
-[analysis tool validation template](../../ANALYSIS_TOOL_VALIDATION.md).
+[analysis tool validation template](ANALYSIS_TOOL_VALIDATION.md).
+
+## Change Log
+
+### 1.0.0-rc.1
+
+- Initial release candidate

@@ -1,0 +1,21 @@
+---
+# Example for this source repository. See README.md for consumer installation.
+trigger:
+  - main
+
+pool:
+  vmImage: ubuntu-latest
+
+steps:
+  - checkout: self
+  - task: UsePythonVersion@0
+    inputs:
+      versionSpec: "3.14"
+  - script: python -m pip install uv==0.13.10
+    displayName: Install uv
+  - script: uv sync --all-packages --all-groups
+    displayName: Sync workspace
+  - script: uv run wruff .
+    displayName: Inspect code read-only
+  - task: PublishTestResults@2
+    condition: succeededOrFailed()

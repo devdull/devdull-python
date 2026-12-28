@@ -1,13 +1,12 @@
 """Scope a uv workspace lock to each project's dependency graph."""
 
-import os
 import tomllib
 from collections import defaultdict
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from devdull.common.discovery import is_generated_directory
+from devdull.common.discovery import filtered_walk, is_generated_directory
 
 
 @dataclass(frozen=True)
@@ -18,18 +17,26 @@ class WorkspaceProject:
     lock: dict[str, Any]
 
 
+@dataclass(frozen=True)
+class WorkspaceSelection:
+    """A workspace root and the project directory selected within it."""
+
+    root: Path
+    project: Path
+
+
 def project_directories(root: Path) -> list[Path]:
     """Find Python manifests under the requested directory."""
     projects = set()
-    for directory, children, files in os.walk(root, onerror=_walk_error):
-        parent = Path(directory)
-        children[:] = [
-            name
-            for name in children
-            if not name.startswith(".")
+    for directory, _children, files in filtered_walk(
+        root,
+        lambda parent, name: (
+            not name.startswith(".")
             and name not in {"__pycache__", "node_modules", "site-packages"}
             and not is_generated_directory(parent / name)
-        ]
+        ),
+    ):
+        parent = Path(directory)
         if "pyproject.toml" in files:
             projects.add(parent)
     if any(
@@ -45,10 +52,6 @@ def project_directories(root: Path) -> list[Path]:
     ) or any(root.glob("pylock*.toml")):
         projects.add(root)
     return sorted(projects or {root})
-
-
-def _walk_error(error: OSError) -> None:
-    raise error
 
 
 def workspace_projects(directory: Path) -> list[WorkspaceProject]:
@@ -86,6 +89,22 @@ def workspace_projects(directory: Path) -> list[WorkspaceProject]:
             )
         scopes.append(WorkspaceProject(path, _scope_lock(lock, graph, package, {})))
     return sorted(scopes, key=lambda scope: scope.directory)
+
+
+def resolve_workspace_selection(path: Path) -> WorkspaceSelection:
+    """Map a changed dependency file to its owning uv workspace and member."""
+    candidate = path.resolve()
+    project = candidate if candidate.is_dir() else candidate.parent
+    for parent in (project, *project.parents):
+        manifest = parent / "pyproject.toml"
+        lock = parent / "uv.lock"
+        if not manifest.is_file() or not lock.is_file():
+            continue
+        config = _read_toml(manifest)
+        if "workspace" in config.get("tool", {}).get("uv", {}):
+            member = project if project.is_relative_to(parent) else parent
+            return WorkspaceSelection(parent, member)
+    return WorkspaceSelection(project, project)
 
 
 def _read_toml(path: Path) -> dict[str, Any]:

@@ -6,7 +6,7 @@
 import os
 from pathlib import Path
 
-from devdull.common.discovery import is_project_excluded
+from devdull.common.discovery import is_project_excluded, raise_walk_error
 
 SOURCE_SUFFIXES = (".tf", ".tfvars", ".tfvar", ".tf.json", ".tfvars.json")
 IGNORED_DIRECTORIES = frozenset({".terraform", ".git", ".venv"})
@@ -44,7 +44,7 @@ def discover(paths: list[str]) -> list[Path]:
 
 def _walk(root: Path) -> list[Path]:
     sources: list[Path] = []
-    for directory, children, files in os.walk(root, onerror=_walk_error):
+    for directory, children, files in os.walk(root, onerror=raise_walk_error):
         if is_project_excluded(Path(directory)):
             children[:] = []
             continue
@@ -56,7 +56,3 @@ def _walk(root: Path) -> list[Path]:
             and not is_project_excluded(Path(directory) / name)
         )
     return sources
-
-
-def _walk_error(error: OSError) -> None:
-    raise error

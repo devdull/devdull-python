@@ -1,7 +1,7 @@
 # /dev/dull · Wjson
 
 <!-- pyml disable-next-line MD033 -->
-<img src="../../images/dullcheck-app-mark-large.png" alt="/dev/dull icon" width="80">
+<img src="images/dullcheck-app-mark-large.png" alt="/dev/dull icon" width="80">
 
 `wjson` validates JSON files read-only and audits every file using the suite's
 pytest-style terminal output and one JUnit testcase per file. It uses Python's
@@ -74,4 +74,10 @@ Exit **0** means all files passed (warnings are allowed), **1** means validation
 failed, and **2** means a tooling, path or report-writing error prevented completion.
 Incomplete scans mark unchecked files skipped and add a tooling-error testcase.
 
-[Samples](tests/failures/README.md) · [Controller guide](../dull/README.md) · [Workspace setup](../../README.md) · [MIT License](../../LICENSE)
+[Samples](tests/failures/README.md) · [Controller guide](docs/dull.md) · [Workspace setup](WORKSPACE.md) · [MIT License](LICENSE)
+
+## Change Log
+
+### 1.0.0-rc.1
+
+- Initial release candidate

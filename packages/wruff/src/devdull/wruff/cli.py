@@ -10,6 +10,7 @@ from typing import Any
 
 from devdull.common.constants import DIAGNOSTIC_FILENAME
 from devdull.common.discovery import add_platform_argument, resolve_platform_scan
+from devdull.common.errors import subprocess_error_message
 from devdull.common.line_length import add_line_length_argument, toml_has_line_length
 from devdull.common.precommit import add_precommit_argument, resolve_tool_paths
 from devdull.common.pytest import FileOutcome
@@ -38,7 +39,7 @@ from devdull.wruff.common.constants import (
     VERSION_OPTION,
 )
 from devdull.wruff.plugin import tool
-from devdull.wruff.reporting import format_diagnostic, group_diagnostics, write_report
+from devdull.wruff.reporting import WruffJUnitReport
 from devdull.wruff.runner import Scan, ruff_version, scan
 from devdull.wruff.session import print_discovery, print_start
 
@@ -133,7 +134,7 @@ def _run(args: argparse.Namespace, options: list[str]) -> int:
 def _print_summary(
     result: Scan, output: Path, elapsed: float = 0.0, error: str | None = None
 ) -> None:
-    grouped = group_diagnostics(result.diagnostics)
+    grouped = WruffJUnitReport.group_diagnostics(result.diagnostics)
     files = sorted(set(result.files) | set(grouped))
     use_colour = sys.stdout.isatty() and NO_COLOUR_ENV not in os.environ
     for index, filename in enumerate(files, start=1):
@@ -197,7 +198,7 @@ def _print_failures(
         status = _styled(FileOutcome.FAILED, True, use_colour)
         print(f"{status} {filename}")
         for diagnostic in violations:
-            print(f"  {format_diagnostic(diagnostic)}")
+            print(f"  {WruffJUnitReport.format_diagnostic(diagnostic)}")
 
 
 def _print_ruff_output(console_output: str, use_colour: bool) -> None:
@@ -220,13 +221,13 @@ def _print_diagnostic_messages(failed: dict[str, list[dict[str, Any]]]) -> None:
     for filename, violations in failed.items():
         print(f" {filename} ".center(TERMINAL_WIDTH, "_"))
         for diagnostic in violations:
-            print(f"  {format_diagnostic(diagnostic)}")
+            print(f"  {WruffJUnitReport.format_diagnostic(diagnostic)}")
 
 
 def _print_totals(
     result: Scan, elapsed: float, use_colour: bool, *, error: bool = False
 ) -> None:
-    grouped = group_diagnostics(result.diagnostics)
+    grouped = WruffJUnitReport.group_diagnostics(result.diagnostics)
     total = len(set(result.files) | set(grouped))
     failed = len(grouped)
     diagnostics = len(result.diagnostics)
@@ -250,11 +251,7 @@ def _print_totals(
 
 def _failure_message(exc: Exception) -> str:
     """Include Ruff's own explanation alongside its failed command and status."""
-    if isinstance(exc, subprocess.CalledProcessError):
-        details = exc.stderr or exc.stdout
-        if details:
-            return f"{exc}\n{details.strip()}"
-    return str(exc)
+    return subprocess_error_message(exc)
 
 
 def _publish(output: Path, result: Scan, error: str | None) -> bool:
@@ -270,7 +267,7 @@ def _publish(output: Path, result: Scan, error: str | None) -> bool:
                 file=sys.stderr,
             )
             return False
-        write_report(output, result, error)
+        WruffJUnitReport.write_report(output, result, error)
     except (OSError, ValueError) as exc:
         print(f"{COMMAND_NAME}: cannot write report {output}: {exc}", file=sys.stderr)
         return False

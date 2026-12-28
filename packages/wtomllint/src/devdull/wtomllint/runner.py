@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from devdull.common.constants import TEXT_ENCODING
-from devdull.common.discovery import is_generated_directory
+from devdull.common.discovery import is_generated_directory, raise_walk_error
 from devdull.common.pytest import ScanPhase
 from devdull.pytest import CommandScanResult
 
@@ -22,10 +22,6 @@ def tomllint_version() -> str:
     return version("tomllint")
 
 
-def _walk_error(error: OSError) -> None:
-    raise error
-
-
 def _discover(paths: list[str], folders: frozenset[str]) -> list[str]:
     found: set[str] = set()
     for argument in paths or ["."]:
@@ -33,7 +29,9 @@ def _discover(paths: list[str], folders: frozenset[str]) -> list[str]:
         if path.is_file() and path.suffix.lower() == ".toml":
             found.add(str(path))
         elif path.is_dir():
-            for directory, children, files in os.walk(path, onerror=_walk_error):
+            for directory, children, files in os.walk(
+                path, onerror=raise_walk_error
+            ):
                 parent = Path(directory)
                 children[:] = [
                     name

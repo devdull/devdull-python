@@ -9,6 +9,7 @@ import sys
 import time
 from pathlib import Path
 
+from devdull.common.errors import subprocess_error_message
 from devdull.common.precommit import add_precommit_argument, resolve_tool_paths
 from devdull.common.versions import print_version
 from devdull.pytest import (
@@ -92,8 +93,4 @@ def _run(args: argparse.Namespace) -> int:
 
 
 def _error_message(exc: Exception) -> str:
-    if isinstance(exc, subprocess.CalledProcessError):
-        details = exc.stderr or exc.stdout
-        if details:
-            return f"{exc}\n{details.strip()}"
-    return str(exc)
+    return subprocess_error_message(exc)

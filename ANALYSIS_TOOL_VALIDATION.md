@@ -142,10 +142,15 @@ Ruff fix guidance (run fix options with ruff check; Wruff is read-only):
 ```
 <!-- pyml enable line-length -->
 
-This run listed 127 files. The 11 failed files were intentional fixtures and
+This run listed 127 files. The 11 failed files in this historical sample were
+intentional fixtures and
 produced 15 diagnostics. A matching JUnit report contains 127 file testcases,
 11 failures, zero errors and zero skips. The four diagnostics for
 `multiple_violations.py` belong to a single failed testcase.
+
+Current full-root scans exclude generated build outputs, `TEST-*.xml`, and
+intentional `tests/failures` fixtures. Use an explicit fixture path when
+validating a tool's deliberate failure cases.
 
 The expected process exit code is `1`, confirmed by rerunning the scan in
 `.venv`. In PowerShell, check `$LASTEXITCODE` immediately after `wruff .`. In a
@@ -166,6 +171,18 @@ inventory. Tools bypassed by `--fail-fast` appear as `SKIPPED`. The final
 line shows the tool totals, elapsed time and controller exit code. Any tool
 with a `FAILED` result makes the controller exit `1`, even if another tool
 reports an error.
+
+`devdull precommit` uses the same worker and report pipeline but prints one
+checker-first row. Each completed row includes elapsed time, coverage from the
+fresh report, and passed/failed/skipped/error/warning/diagnostic counts. The
+final line aggregates those report counts across all selected wrappers. Verify
+the aggregate by reading each temporary `TEST-*.xml`; do not infer it from the
+terminal file rows.
+
+`devdull precommit` selects `HEAD` paths and supported suffixes. PySentry is the
+exception to file-level filtering: it selects affected projects and preserves
+workspace lock scoping. If all members of one uv workspace are selected, it
+collapses to one root workspace scan, matching normal `devdull run` work.
 
 ## How each wrapper identifies files
 

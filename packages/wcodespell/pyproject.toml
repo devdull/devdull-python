@@ -4,14 +4,14 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "devdull.wcodespell"
-version = "0.1.0"
+version = "1.0.0-rc.1"
 description = "Per-file pytest reporting wrapper for codespell"
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.11,<3.15"
 dependencies = [
-    "devdull.common",
-    "devdull.pytest",
+    "devdull.common>=1.0.0rc1,<2",
+    "devdull.pytest>=1.0.0rc1,<2",
     "codespell>=2.4.3,<2.5",
 ]
 classifiers = [

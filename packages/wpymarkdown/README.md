@@ -1,3 +1,6 @@
+<!-- pyml disable-next-line MD033,MD041 -->
+<img src="images/dullcheck-app-mark-large.png" alt="/dev/dull icon" width="80">
+
 # `devdull.wpymarkdown`
 
 `wpymarkdown` wraps PyMarkdown and writes a JUnit testcase for every Markdown
@@ -22,5 +25,11 @@ minimum supported version because it adds YAML configuration-file support.
 ## Optional orchestration
 
 Run this wrapper with its defaults alongside other installed tools using
-`devdull run wpymarkdown`. See the [controller guide](../dull/README.md) for
+`devdull run wpymarkdown`. See the [controller guide](docs/dull.md) for
 discovery, tool selection and execution.
+
+## Change Log
+
+### 1.0.0-rc.1
+
+- Initial release candidate

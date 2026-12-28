@@ -1,1 +1,8 @@
 prune tests
+graft images
+include LICENSE
+include WORKSPACE.md
+include ANALYSIS_TOOL_VALIDATION.md
+include CUSTOM_CHECKER.md
+graft docs
+graft examples

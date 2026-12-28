@@ -4,15 +4,15 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "devdull.wpylint"
-version = "0.1.0"
+version = "1.0.0-rc.1"
 description = "Read-only Pylint checks with per-file reporting"
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.11,<3.15"
 dependencies = [
-    "devdull.common",
-    "devdull.pytest",
-    "pylint>=4.1.4,<5",
+    "devdull.common>=1.0.0rc1,<2",
+    "devdull.pytest>=1.0.0rc1,<2",
+    "pylint>=4.2.1,<5",
 ]
 classifiers = [
     "Programming Language :: Python :: 3.11",

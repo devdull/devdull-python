@@ -10,6 +10,7 @@ import sys
 import tempfile
 import threading
 import time
+from collections.abc import Iterable
 from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from contextlib import chdir, redirect_stdout
 from dataclasses import replace
@@ -623,7 +624,11 @@ def _print_run_start(
     pre_commit: bool = False,
 ) -> None:
     if pre_commit:
-        print(f"devdull pre-commit: {len(capabilities)} linters", flush=True)
+        print(
+            f"devdull pre-commit: {len(capabilities)} linters "
+            "(HEAD changes; supported file types only)",
+            flush=True,
+        )
         return
     print(" Dull session starts ".center(80, "="))
     print(
@@ -632,8 +637,15 @@ def _print_run_start(
     )
     print(f"rootdir: {coverage.root}")
     print("configfile: resolved by each wrapper")
-    print(f"tools: {', '.join(f'{tool.name}-{tool.version}' for tool in capabilities)}")
+    print(
+        "tools: "
+        + ", ".join(
+            f"{_display_tool_name(tool.name)}-{tool.version}"
+            for tool in capabilities
+        )
+    )
     print(f"jobs: {jobs}")
+    print("scope: full configured wrapper defaults")
     if scope is not None:
         print(f"scan platform: {scope.platform} ({', '.join(sorted(scope.folders))})")
     print(f"report: per-tool JUnit XML -- {coverage.output_dir or coverage.root}")
@@ -740,7 +752,7 @@ def _print_precommit_result(  # pylint: disable=too-many-arguments,too-many-loca
     status: _RunStatus,
     progress: tuple[int, int],
     coverage: str | None = None,
-    report_counts: tuple[int, int, int, int, int] | None = None,
+    report_counts: tuple[int, int, int, int, int, int] | None = None,
     elapsed: float | None = None,
 ) -> None:
     """Append a compact result to the checker name already on the line."""
@@ -754,10 +766,10 @@ def _print_precommit_result(  # pylint: disable=too-many-arguments,too-many-loca
     if elapsed is not None:
         summary += f" | Time: {elapsed:.1f}s"
     if report_counts is not None:
-        passed, failed, skipped, errors, diagnostics = report_counts
+        passed, failed, skipped, errors, warnings, diagnostics = report_counts
         summary += (
             f" | Files: {passed} passed, {failed} failed, "
-            f"{skipped} skipped, {errors} errors"
+            f"{skipped} skipped, {errors} errors, {warnings} warnings"
         )
         if diagnostics:
             summary += f" ({diagnostics} diagnostics)"
@@ -768,13 +780,13 @@ def _print_precommit_result(  # pylint: disable=too-many-arguments,too-many-loca
     )
 
 
-def _report_counts(report: Path | None) -> tuple[int, int, int, int, int]:
+def _report_counts(report: Path | None) -> tuple[int, int, int, int, int, int]:
     """Read per-file outcomes and diagnostic counts from a fresh JUnit report."""
     if report is None or not report.is_file():
-        return 0, 0, 0, 0, 0
+        return 0, 0, 0, 0, 0, 0
     try:
         cases = ET.parse(report).getroot().iter("testcase")
-        passed = failed = skipped = errors = diagnostics = 0
+        passed = failed = skipped = errors = warnings = diagnostics = 0
         for case in cases:
             if case.find("error") is not None:
                 errors += 1
@@ -785,6 +797,11 @@ def _report_counts(report: Path | None) -> tuple[int, int, int, int, int]:
             failure = case.find("failure")
             if failure is None:
                 passed += 1
+                warning_output = case.find("system-out")
+                warning_count = _warning_count(
+                    warning_output.text if warning_output is not None else None
+                )
+                warnings += warning_count
                 continue
             failed += 1
             if not failure.text:
@@ -795,9 +812,20 @@ def _report_counts(report: Path | None) -> tuple[int, int, int, int, int]:
                 continue
             if isinstance(details, list):
                 diagnostics += len(details)
-        return passed, failed, skipped, errors, diagnostics
+        return passed, failed, skipped, errors, warnings, diagnostics
     except (OSError, ET.ParseError):
-        return 0, 0, 0, 0, 0
+        return 0, 0, 0, 0, 0, 0
+
+
+def _warning_count(output: str | None) -> int:
+    """Count individual warnings stored as JSON after a warning header."""
+    if not output or not output.startswith("Warnings:"):
+        return 0
+    try:
+        details = json.loads(output.partition("\n\n")[2])
+    except (TypeError, ValueError):
+        return 1
+    return len(details) if isinstance(details, list) else 1
 
 
 def _should_stop(fail_fast: bool, pre_commit: bool, code: int) -> bool:
@@ -805,7 +833,7 @@ def _should_stop(fail_fast: bool, pre_commit: bool, code: int) -> bool:
     return fail_fast and not pre_commit and code not in (0, 1)
 
 
-def _finish_run(
+def _finish_run(  # pylint: disable=too-many-locals
     capabilities: list[Capability],
     results: dict[int, tuple[int, _RunStatus, float]],
     args: argparse.Namespace,
@@ -849,11 +877,40 @@ def _finish_run(
         )
         if count
     )
+    file_totals = _file_totals(coverage.reports.values()) if coverage else None
+    files = (
+        f"; Files: {file_totals[0]} passed, {file_totals[1]} failed, "
+        f"{file_totals[2]} skipped, {file_totals[3]} errors, "
+        f"{file_totals[4]} warnings ({file_totals[5]} diagnostics)"
+        if file_totals is not None
+        else ""
+    )
     print(
         f" {totals} in {elapsed:.2f}s "
-        f"({len(capabilities)} tools, exit {status}) ".center(80, "=")
+        f"({len(capabilities)} tools, exit {status}){files} ".center(80, "=")
     )
+    if args.pre_commit:
+        print(
+            "Pre-commit scans changed HEAD files; "
+            "full run scans configured defaults."
+        )
     return status
+
+
+def _file_totals(
+    reports: Iterable[Path],
+) -> tuple[int, int, int, int, int, int]:
+    """Aggregate per-file outcomes from all fresh wrapper reports."""
+    passed = failed = skipped = errors = warnings = diagnostics = 0
+    for report in reports:
+        item = _report_counts(report)
+        passed += item[0]
+        failed += item[1]
+        skipped += item[2]
+        errors += item[3]
+        warnings += item[4]
+        diagnostics += item[5]
+    return passed, failed, skipped, errors, warnings, diagnostics
 
 
 def _summarize(
@@ -870,7 +927,15 @@ def _summarize(
         else:
             outcome = "SKIPPED (--fail-fast)"
         covered = coverage.labels.get(index, "N/A") if coverage else "N/A"
-        print(f"{capability.name} {outcome} {progress} | Files covered: {covered}")
+        print(
+            f"{_display_tool_name(capability.name)} {outcome} "
+            f"{progress} | Files covered: {covered}"
+        )
+
+
+def _display_tool_name(name: str) -> str:
+    """Show backend names while keeping registered wrapper identities internal."""
+    return name.removeprefix("w")
 
 
 def _write_markdown_summary(
@@ -889,7 +954,8 @@ def _write_markdown_summary(
         "| --- | --- | ---: | ---: | --- |",
     ]
     for index, capability in enumerate(capabilities):
-        name = capability.name.replace("\\", "\\\\").replace("|", "\\|")
+        name = _display_tool_name(capability.name)
+        name = name.replace("\\", "\\\\").replace("|", "\\|")
         name = name.replace("\n", " ").replace("\r", " ")
         if index in results:
             code, status, elapsed = results[index]

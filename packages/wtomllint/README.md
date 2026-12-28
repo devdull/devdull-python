@@ -1,3 +1,6 @@
+<!-- pyml disable-next-line MD033,MD041 -->
+<img src="images/dullcheck-app-mark-large.png" alt="/dev/dull icon" width="80">
+
 # /dev/dull · Wtomllint
 
 `wtomllint` uses [tomllint](https://pypi.org/project/tomllint/) to validate TOML
@@ -19,3 +22,9 @@ selected from the latest commit.
 The default report is `TEST-wtomllint.xml`. Exit codes are `0` for a clean scan,
 `1` for invalid TOML, and `2` for a tooling error. `--version` emits JSON with
 the wrapper and tomllint package versions.
+
+## Change Log
+
+### 1.0.0-rc.1
+
+- Initial release candidate

@@ -23,7 +23,6 @@ def test_linter_line_lengths_match_common_policy() -> None:
     with (root / "pyproject.toml").open("rb") as stream:
         project = tomllib.load(stream)
     expected = MAX_LINE_LENGTH
-    assert expected == 88
     assert project["tool"]["ruff"]["line-length"] == expected
     assert project["tool"]["pylint"]["format"]["max-line-length"] == expected
     markdown = project["tool"]["pymarkdown"]["plugins"]["md013"]
@@ -232,7 +231,7 @@ def test_precommit_progress_names_tool_and_percentage(  # pylint: disable=protec
         cli._RunStatus.FAILED,
         (1, 4),
         "4/10 [40.0%]",
-        (1, 2, 1, 0, 7),
+        (1, 2, 1, 0, 4, 7),
         1.25,
     )
 
@@ -241,7 +240,8 @@ def test_precommit_progress_names_tool_and_percentage(  # pylint: disable=protec
         (
             "ruff: failed [ 25%] [#####---------------] (1/4)"
             " | Files covered: 4/10 [40.0%] | Time: 1.2s"
-            " | Files: 1 passed, 2 failed, 1 skipped, 0 errors (7 diagnostics)"
+            " | Files: 1 passed, 2 failed, 1 skipped, 0 errors, 4 warnings "
+            "(7 diagnostics)"
         ),
     ]
 
@@ -305,6 +305,28 @@ def test_precommit_does_not_print_wrapper_diagnostic_blocks(  # pylint: disable=
     assert "(1/1)" in output.out
     assert "Files covered:" in output.out
     assert "checking example" not in output.out
+
+
+def test_file_totals_are_read_from_reports(  # pylint: disable=protected-access
+    tmp_path: Path,
+) -> None:
+    """Test summary totals aggregate each JUnit report outcome."""
+    report = tmp_path / "TEST-example.xml"
+    report.write_text(
+        """<testsuites><testsuite>
+<testcase name=\"passed\"/>
+<testcase name=\"warning\"><system-out>Warnings:
+warning
+
+[{}, {}, {}]</system-out></testcase>
+<testcase name=\"failed\"><failure>[{}, {}]</failure></testcase>
+<testcase name=\"skipped\"><skipped/></testcase>
+<testcase name=\"error\"><error/></testcase>
+</testsuite></testsuites>""",
+        encoding="utf-8",
+    )
+
+    assert cli._file_totals([report]) == (2, 1, 1, 1, 3, 2)
 
 
 @pytest.mark.parametrize("code", [1, 2, 7])

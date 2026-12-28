@@ -225,8 +225,8 @@ def _read_diagnostics(stdout: str) -> list[dict[str, Any]]:
         for item in diagnostics:
             _validate_diagnostic(item)
         return diagnostics
-    except ValueError as exc:
-        raise TypeError(f"Invalid Ruff JSON diagnostics: {exc}") from exc
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"Invalid Ruff JSON diagnostics: {exc}") from exc
 
 
 def _validate_diagnostic(item: Any) -> None:

@@ -143,21 +143,27 @@ devdull precommit
 ```
 
 Activate the project environment before committing so the hook can find
-`devdull` on `PATH`. When rebuilding changed workspace distributions without a
-version bump, force wheel refresh:
+`devdull` on `PATH`. When rebuilding changed workspace distributions without
+a version bump, force wheel refresh:
 
 ```sh
 uv sync --all-packages --all-groups --no-editable --reinstall
 ```
 
-The command inspects only existing files added, copied, modified, or renamed
-in the latest commit (`HEAD`). Each registered wrapper receives
-`--pre-commit`, filters those paths to the file types it supports, and writes
-reports to a temporary directory. All relevant wrappers finish and print one
-compact status/coverage line each. The final line summarizes totals, then the
-hook exits non-zero if any wrapper reports findings or errors. Run a wrapper
-directly for detailed diagnostics. Run `devdull --outdated` for the global
-equivalent of `devdull outdated`.
+The command inspects existing files added, copied, modified, or renamed in the
+latest commit (`HEAD`). Each capable wrapper receives its own `--pre-commit`
+option and filters paths to its registered suffixes. The pre-commit controller
+prints one checker-first row with completion percentage, elapsed time, coverage,
+and JUnit-derived passed/failed/skipped/error/warning counts. All relevant
+wrappers finish so the final aggregate includes every selected file/project.
+Detailed diagnostics remain available by running a wrapper directly.
+
+PySentry is project-scoped. A changed root manifest or lockfile audits the
+workspace root once; changed member manifests audit the affected members with
+the root workspace lock. Coverage for project audits is displayed as project
+counts rather than filesystem percentages.
+
+Use `devdull --outdated` for the global equivalent of `devdull outdated`.
 
 See the [standalone pre-commit example](examples/pre-commit/README.md) for a
 configuration to copy into another codebase.
@@ -214,7 +220,15 @@ Choose tools with `uv run devdull run wruff wyamllint` or limit concurrency with
 
 The `[tool.bandit]` table in the root `pyproject.toml` excludes Wruff's
 intentionally invalid Python fixture from Wbandit scans. Other Python syntax
-errors remain scan errors.
+errors remain scan errors. Normal discovery excludes build outputs, generated
+`TEST-*.xml` reports, and intentional `tests/failures` fixtures where supported.
+The standalone wrapper for an intentional fixture can still be invoked directly.
+
+Ruff and Pylint receive the shared 88-character fallback. A project's TOML
+configuration overrides that default. PyMarkdown and yamllint use their own
+sections in the root `pyproject.toml`; PyMarkdown MD013 and yamllint
+`line-length` are intentionally disabled in this repository where current
+content cannot be safely wrapped.
 
 Install development dependencies with `uv sync --all-packages --all-groups`,
 then run workspace checks from the repository root:
@@ -253,3 +267,9 @@ see the [container guide](containers/README.md) for image names and tags.
 
 [MIT License](LICENSE) · Copyright 2026 Martin Palmer.
 Modification and redistribution are permitted with the copyright and license notice retained.
+
+## Change Log
+
+### 1.0.0-rc.1
+
+- Initial release candidate

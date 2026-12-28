@@ -1,7 +1,7 @@
 # /dev/dull · Wyamllint
 
 <!-- pyml disable-next-line MD033 -->
-<img src="../../images/dullcheck-app-mark-large.png" alt="/dev/dull icon" width="80">
+<img src="images/dullcheck-app-mark-large.png" alt="/dev/dull icon" width="80">
 
 `devdull.wyamllint` provides the /dev/dull `wyamllint` wrapper for `yamllint`.
 It writes a JUnit testcase for every YAML file
@@ -31,5 +31,11 @@ linter will scan.
 ## Optional orchestration
 
 Run this wrapper with its defaults alongside other installed tools using
-`devdull run wyamllint`. See the [controller guide](../dull/README.md) for
+`devdull run wyamllint`. See the [controller guide](docs/dull.md) for
 discovery, tool selection and execution.
+
+## Change Log
+
+### 1.0.0-rc.1
+
+- Initial release candidate

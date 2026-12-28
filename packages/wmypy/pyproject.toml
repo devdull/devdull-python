@@ -4,15 +4,15 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "devdull.wmypy"
-version = "0.1.0"
+version = "1.0.0-rc.1"
 description = "Read-only mypy checks with per-file reporting"
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.11,<3.15"
 dependencies = [
-    "devdull.common",
-    "devdull.pytest",
-    "mypy>=2.4.1",
+    "devdull.common>=1.0.0rc1,<2",
+    "devdull.pytest>=1.0.0rc1,<2",
+    "mypy>=2.5.0,<3",
 ]
 classifiers = [
     "Programming Language :: Python :: 3.11",

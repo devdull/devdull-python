@@ -21,6 +21,7 @@ from devdull.wpysentry import __version__
 from devdull.wpysentry.plugin import tool
 from devdull.wpysentry.reporting import WpysentryJUnitReport
 from devdull.wpysentry.runner import pysentry_version, scan
+from devdull.wpysentry.workspace import project_directories, resolve_workspace_selection
 
 DEFAULT_REPORT = "TEST-wpysentry.xml"
 
@@ -49,11 +50,29 @@ def main(argv: list[str] | None = None) -> int:
     if args.pre_commit and not selected:
         return 0
     projects = (
-        [str(Path(filename).resolve().parent) for filename in selected]
+        _selected_projects(selected)
         if args.pre_commit
         else [args.project]
     )
     return _run(args, list(dict.fromkeys(projects)))
+
+
+def _selected_projects(selected: list[str]) -> list[str]:
+    """Order selected precommit projects like a full workspace discovery."""
+    selections = [resolve_workspace_selection(Path(path)) for path in selected]
+    roots = sorted({selection.root for selection in selections})
+    ordered: list[str] = []
+    for root in roots:
+        members = sorted(
+            selection.project
+            for selection in selections
+            if selection.root == root
+        )
+        if set(members) >= set(project_directories(root)):
+            ordered.append(str(root))
+        else:
+            ordered.extend(str(path) for path in members)
+    return list(dict.fromkeys(ordered))
 
 
 def _run(args: argparse.Namespace, projects: list[str]) -> int:

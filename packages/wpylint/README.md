@@ -1,3 +1,6 @@
+<!-- pyml disable-next-line MD033,MD041 -->
+<img src="images/dullcheck-app-mark-large.png" alt="/dev/dull icon" width="80">
+
 # /dev/dull · Wpylint
 
 Wpylint runs Pylint with the project's configuration and reports every file
@@ -28,5 +31,11 @@ and JUnit.
 Pylint's informational messages are shown as warnings. As with native
 Pylint, project configurations and plugins should come from trusted sources.
 
-See the [default validation template](../../ANALYSIS_TOOL_VALIDATION.md) and
+See the [default validation template](ANALYSIS_TOOL_VALIDATION.md) and
 [Pylint usage](https://pylint.readthedocs.io/en/stable/user_guide/usage/run.html).
+
+## Change Log
+
+### 1.0.0-rc.1
+
+- Initial release candidate

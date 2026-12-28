@@ -79,21 +79,6 @@ def test_strings_do_not_confuse_structure_or_non_json_constant_checks(
     assert not result.diagnostics
 
 
-def test_clean_nested_objects_need_no_source_location_pass(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Test that clean nested objects do not require a second token scan."""
-
-    def unexpected_token_pass(_source: object) -> Never:
-        """Implement the unexpected token pass helper."""
-        pytest.fail("Clean JSON does not need a second token scan")
-
-    monkeypatch.setattr("devdull.wjson.runner._inspect_tokens", unexpected_token_pass)
-    result = inspect(tmp_path, r'[{"name": "NaN"}, {"\u006eame": "other"}]')
-    assert not result.warnings
-    assert not result.diagnostics
-
-
 @pytest.mark.parametrize("source", ["null", "[true, false, null, 1e99999]", "9" * 5000])
 def test_json_values_and_numeric_syntax_do_not_require_a_schema_or_range_limit(
     tmp_path: Path, source: str

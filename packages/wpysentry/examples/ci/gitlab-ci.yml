@@ -1,0 +1,19 @@
+---
+image: python:3.14
+
+stages:
+  - test
+
+wruff:
+  stage: test
+  before_script:
+    - python -m pip install uv==0.13.10
+    - uv sync --all-packages --all-groups
+  script:
+    - uv run wruff .
+  artifacts:
+    when: always
+    paths:
+      - TEST-wruff.xml
+    reports:
+      junit: TEST-wruff.xml

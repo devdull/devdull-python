@@ -1,5 +1,5 @@
 <!-- pyml disable-next-line MD033,MD041 -->
-<img src="../../images/dullcheck-app-mark-large.png" alt="/dev/dull icon" width="80">
+<img src="images/dullcheck-app-mark-large.png" alt="/dev/dull icon" width="80">
 
 # /dev/dull · Controller
 
@@ -14,6 +14,7 @@ Requires Python 3.11–3.14. From this repository's root:
 ```sh
 uv sync --all-packages --all-groups
 uv run devdull --version
+uv run devdull precommit
 uv run devdull list
 uv run devdull list --verbose
 uv run devdull list --json
@@ -99,11 +100,18 @@ An empty tool set or unknown tool name also returns 2. The terminal summary
 lists each selected tool on one line and marks any tool bypassed by
 `--fail-fast` as `SKIPPED`. No combined JUnit file is generated.
 
+`devdull precommit` is a focused, sequential mode. It selects `HEAD` dependency
+and source files, runs only wrappers that advertise the matching file types,
+suppresses per-file diagnostic blocks, and prints one checker-first row with
+elapsed time plus JUnit-derived file counts. It always continues after findings
+so the aggregate contains all selected wrappers. Standalone wrapper commands
+keep their detailed output.
+
 Use `--output-dir PATH` to create a directory and write each selected tool's
 separate JUnit report there. Otherwise each wrapper uses its default report path.
 The controller passes only the report option when this directory is supplied;
 scan paths and lint settings keep their defaults. Registered report filenames
-must be unique. See the [container guide](../../containers/README.md) for a
+must be unique. See the [container guide](docs/containers.md) for a
 prebuilt suite with read-only project and writable report mounts.
 
 Use `--summary-markdown PATH.md` to export the controller's summary, including
@@ -125,8 +133,12 @@ reports, the selected output directory and the requested Markdown summary.
 These inventory exclusions are independent of each checker’s configured excludes;
 a file ignored by a checker can still be part of the project total. Missing,
 stale or unreadable JUnit reports show `N/A`. Project-level dependency audits
-show `N/A (project audit)` rather than claiming coverage of individual files.
-An empty inventory shows `0/0 [0.0%]`.
+show the completed project count as `N projects (project audit)`. An empty
+inventory shows `0/0 [0.0%]`.
+
+The final summary aggregates passed, failed, skipped, error, warning and
+diagnostic counts from all fresh JUnit reports. For precommit, warning counts
+represent individual warning records, not merely testcases containing warnings.
 
 ## Configure tool modes
 
@@ -164,7 +176,7 @@ invoke the controller.
 
 ## Register another tool
 
-Follow the [custom checker guide](../../CUSTOM_CHECKER.md) to package a
+Follow the [custom checker guide](CUSTOM_CHECKER.md) to package a
 checker, wire up the shared reporting, and register it with `devdull`.
 
 Each wrapper's integration suite includes a prerequisite test based on its
@@ -174,4 +186,10 @@ For example, Wterraform checks both `terraform` and `tflint`. API-only backends
 such as PyMarkdown and stdlib JSON use their Python environment. Unit tests
 remain independent of installed external tools.
 
-[Workspace setup](../../README.md) · [Shared contract](../common/README.md) · [MIT License](../../LICENSE)
+[Workspace setup](WORKSPACE.md) · [Shared contract](docs/common.md) · [MIT License](LICENSE)
+
+## Change Log
+
+### 1.0.0-rc.1
+
+- Initial release candidate

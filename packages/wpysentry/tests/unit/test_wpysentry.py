@@ -8,8 +8,11 @@ from pathlib import Path
 from typing import Protocol
 
 import pytest
-from devdull.wpysentry.cli import main
-from devdull.wpysentry.workspace import project_directories
+from devdull.wpysentry.cli import _selected_projects, main
+from devdull.wpysentry.workspace import (
+    project_directories,
+    resolve_workspace_selection,
+)
 from pytest_subprocess import FakeProcess
 
 pytestmark = pytest.mark.unit
@@ -292,3 +295,72 @@ def test_workspace_members_use_separate_lock_scopes(
         tmp_path / "apps/worker": {"worker", "click"},
     }
     assert ET.parse(output).getroot().attrib["tests"] == "3"
+
+
+def test_precommit_member_path_resolves_to_workspace_scope(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Test changed member manifests retain the root workspace lock scope."""
+    (tmp_path / "pyproject.toml").write_text(
+        '[tool.uv.workspace]\nmembers = ["packages/*"]\n', encoding="utf-8"
+    )
+    (tmp_path / "uv.lock").write_text(
+        "version = 1\n"
+        '[manifest]\nmembers = ["member"]\n'
+        '[[package]]\nname = "member"\nversion = "1"\n'
+        'source = {editable = "packages/member"}\n',
+        encoding="utf-8",
+    )
+    member = tmp_path / "packages" / "member"
+    member.mkdir(parents=True)
+    manifest = member / "pyproject.toml"
+    manifest.write_text('[project]\nname = "member"\n', encoding="utf-8")
+    observed: list[tuple[Path, bool]] = []
+
+    selection = resolve_workspace_selection(manifest)
+    assert selection.root == tmp_path
+    assert selection.project == member
+
+    def run(
+        arguments: list[str], *, cwd: Path, **_kwargs: object
+    ) -> subprocess.CompletedProcess[str]:
+        """Capture the scoped project and staged lockfile."""
+        staged = Path(arguments[-1])
+        observed.append((cwd, (staged / "uv.lock").is_file()))
+        output = Path(arguments[arguments.index("--output") + 1])
+        output.write_text(json.dumps(_clean()), encoding="utf-8")
+        return subprocess.CompletedProcess(arguments, 0, stdout="", stderr="")
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(
+        "devdull.common.precommit.latest_commit_paths",
+        lambda **_kw: [str(manifest)],
+    )
+    monkeypatch.setattr("devdull.pytest.pytest.subprocess.run", run)
+    output = tmp_path / "TEST-wpysentry.xml"
+
+    assert main(["--pre-commit", "-o", str(output)]) == 0
+    assert observed == [(member, True)]
+
+
+def test_precommit_projects_keep_workspace_root_first(tmp_path: Path) -> None:
+    """Test precommit audit paths keep full-workspace discovery ordering."""
+    (tmp_path / "pyproject.toml").write_text(
+        '[tool.uv.workspace]\nmembers = ["packages/*"]\n', encoding="utf-8"
+    )
+    (tmp_path / "uv.lock").write_text("", encoding="utf-8")
+    members = []
+    for name in ("zeta", "alpha"):
+        member = tmp_path / "packages" / name
+        member.mkdir(parents=True)
+        manifest = member / "pyproject.toml"
+        manifest.write_text(f'[project]\\nname = "{name}"\\n', encoding="utf-8")
+        members.append(manifest)
+
+    assert _selected_projects(
+        [str(members[0]), str(tmp_path / "pyproject.toml"), str(members[1])]
+    ) == [str(tmp_path)]
+
+    assert _selected_projects(
+        [str(tmp_path / "pyproject.toml"), str(tmp_path / "uv.lock")]
+    ) == [str(tmp_path)]

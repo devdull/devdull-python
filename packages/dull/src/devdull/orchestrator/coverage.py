@@ -1,10 +1,10 @@
 """Measure completed file audits against a stable project inventory."""
 
-import os
 import xml.etree.ElementTree as ET  # nosec B405: trusted local JUnit reports
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from devdull.common.discovery import filtered_walk
 from devdull.orchestrator.discovery import Capability
 
 IGNORED_DIRECTORIES = frozenset(
@@ -44,21 +44,18 @@ def project_files(root: Path, excluded: set[Path]) -> set[Path]:
     """Inventory regular files without following symlinks or generated outputs."""
     sources = set()
 
-    def failed(error: OSError) -> None:
-        raise error
-
-    for directory, children, files in os.walk(root, onerror=failed):
-        parent = Path(directory)
-        children[:] = [
-            name
-            for name in children
-            if name not in IGNORED_DIRECTORIES
+    for directory, _children, files in filtered_walk(
+        root,
+        lambda parent, name: (
+            name not in IGNORED_DIRECTORIES
             and not name.startswith(".venv")
             and not name.endswith(".egg-info")
             and not (parent / name).is_symlink()
             and (parent / name) not in excluded
             and not (parent / name / "pyvenv.cfg").is_file()
-        ]
+        ),
+    ):
+        parent = Path(directory)
         for name in files:
             path = parent / name
             if path in excluded or path.is_symlink() or not path.is_file():
@@ -121,7 +118,7 @@ class ProjectCoverage:
         try:
             cases = ET.parse(report).getroot().iter("testcase")  # nosec B314
             covered = set()
-            project_audit = False
+            audited_projects = 0
             for case in cases:
                 filename = case.get("file")
                 if (
@@ -134,11 +131,11 @@ class ProjectCoverage:
                 if path in self.files:
                     covered.add(path)
                 elif path.is_dir():
-                    project_audit = True
+                    audited_projects += 1
         except (OSError, ET.ParseError, ValueError):
             return
-        if project_audit and not covered:
-            self.labels[index] = "N/A (project audit)"
+        if audited_projects and not covered:
+            self.labels[index] = f"{audited_projects} projects (project audit)"
             return
         percentage = len(covered) * 100 / len(self.files) if self.files else 0.0
         self.labels[index] = f"{len(covered)}/{len(self.files)} [{percentage:.1f}%]"

@@ -5,7 +5,7 @@ import json
 import os
 import re
 import tomllib
-from collections.abc import Collection
+from collections.abc import Callable, Collection, Iterator
 from dataclasses import dataclass
 from enum import StrEnum, auto
 from fnmatch import fnmatchcase
@@ -151,6 +151,23 @@ def is_generated_directory(path: Path) -> bool:
         or any(fnmatchcase(path.name, pattern) for pattern in VIRTUALENV_PATTERNS)
         or (path / "pyvenv.cfg").is_file()
     )
+
+
+def raise_walk_error(error: OSError) -> None:
+    """Propagate recursive discovery errors from ``os.walk``."""
+    raise error
+
+
+def filtered_walk(
+    root: Path, child_filter: Callable[[Path, str], bool]
+) -> Iterator[tuple[str, list[str], list[str]]]:
+    """Walk a tree after retaining only children accepted by ``child_filter``."""
+    for directory, children, files in os.walk(root, onerror=raise_walk_error):
+        parent = Path(directory)
+        children[:] = [
+            name for name in children if child_filter(parent, name)
+        ]
+        yield directory, children, files
 
 
 def is_generated_file(path: Path, root: Path) -> bool:

@@ -1,3 +1,6 @@
+<!-- pyml disable-next-line MD033,MD041 -->
+<img src="images/dullcheck-app-mark-large.png" alt="/dev/dull icon" width="80">
+
 # `devdull.wpysentry`
 
 `wpysentry` wraps PySentry with per-project pytest-style results and JUnit XML.
@@ -16,6 +19,12 @@ workspace already has a shared `uv.lock`, Wpysentry reads the lockfile directly
 and audits the root and members with their own locked dependencies.
 Projects using `pip.lock`, `Pipfile.lock`, `poetry.lock`, `requirements.txt`,
 or `pylock*.toml` are also discovered and passed to PySentry unchanged.
+
+Precommit dependency changes are resolved to the owning uv workspace. If every
+workspace member is selected, Wpysentry collapses the selection to one root
+workspace scan, matching a normal full run. If only member manifests changed,
+only those members are audited, but their scoped `pyproject.toml` and `uv.lock`
+still come from the root workspace.
 
 Per-project reporting does not require the `uv` command. PySentry uses each
 project's lockfile when available. For projects without a lockfile, configure
@@ -37,9 +46,15 @@ the minimum for the JSON partial-scan and failure-policy fields used here.
 ## Optional orchestration
 
 Run this wrapper with its defaults alongside other installed tools using
-`devdull run wpysentry`. See the [controller guide](../dull/README.md) for
+`devdull run wpysentry`. See the [controller guide](docs/dull.md) for
 discovery, tool selection and execution.
 
 PySentry warnings and findings below the configured failure threshold remain
 non-failing, but are shown in the warnings summary and retained with the native
 audit in the project testcase's JUnit `system-out`.
+
+## Change Log
+
+### 1.0.0-rc.1
+
+- Initial release candidate

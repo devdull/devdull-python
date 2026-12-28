@@ -1,10 +1,7 @@
 """Wruff's concrete pytest/JUnit reporting activity."""
 
-from pathlib import Path
-from typing import Any
-
 from devdull.common.pytest import PytestActivityLabels
-from devdull.pytest import PytestJUnitReport, ScanResult
+from devdull.pytest import PytestJUnitReport
 
 
 class WruffJUnitReport(PytestJUnitReport):
@@ -23,20 +20,3 @@ class WruffJUnitReport(PytestJUnitReport):
             tool_error_type=cls.TOOL_ERROR_TYPE,
             tool_error_case_name=cls.TOOL_ERROR_CASE_NAME,
         )
-
-
-def write_report(output: Path, result: ScanResult, error: str | None = None) -> None:
-    """Write a report using Wruff-specific JUnit labels."""
-    WruffJUnitReport.write_report(output, result, error)
-
-
-def group_diagnostics(
-    diagnostics: list[dict[str, Any]],
-) -> dict[str, list[dict[str, Any]]]:
-    """Group Ruff diagnostics by their resolved source path."""
-    return WruffJUnitReport.group_diagnostics(diagnostics)
-
-
-def format_diagnostic(diagnostic: dict[str, Any]) -> str:
-    """Format one Ruff diagnostic for terminal output."""
-    return WruffJUnitReport.format_diagnostic(diagnostic)

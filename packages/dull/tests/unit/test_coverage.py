@@ -89,7 +89,7 @@ def test_project_audit_does_not_claim_coverage_of_project_files(tmp_path: Path) 
     coverage = ProjectCoverage(tmp_path, {tmp_path / "app.py"}, {0: path}, {0: None})
     report(path, [(tmp_path, None)])
     coverage.record(0)
-    assert coverage.labels[0] == "N/A (project audit)"
+    assert coverage.labels[0] == "1 projects (project audit)"
 
 
 def test_empty_project_has_zero_coverage_without_division_error(tmp_path: Path) -> None:

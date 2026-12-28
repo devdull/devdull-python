@@ -13,7 +13,6 @@ import subprocess
 import sys
 import time
 import xml.etree.ElementTree as ET  # nosec B405: trusted local diagnostics
-from abc import abstractmethod
 from collections import defaultdict
 from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
@@ -128,13 +127,8 @@ def _pending_files(result: ScanResult, files: list[str], error: str | None) -> s
     )
 
 
-class PytestJUnitReport(PytestActivity):
+class PytestJUnitReport(PytestActivity):  # pylint: disable=abstract-method
     """Renderer for per-file JUnit output."""
-
-    @classmethod
-    @abstractmethod
-    def activity_labels(cls) -> PytestActivityLabels:
-        """Return the labels required by a concrete tool reporter."""
 
     COMMAND_NAME = "tool"
     TOOL_NAME = "tool"

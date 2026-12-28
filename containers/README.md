@@ -115,3 +115,9 @@ reference. Repository owners control package visibility in GitHub; make the
 packages public for anonymous pulls, or authenticate with `docker login ghcr.io`
 for private access. Forks publish under their own lower-case repository name.
 Normal pushes and pull requests build and test without publishing images.
+
+## Change Log
+
+### 1.0.0-rc.1
+
+- Initial release candidate

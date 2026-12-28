@@ -30,8 +30,8 @@ All relevant wrappers run even after findings so the final summary includes
 file coverage for every applicable tool. The hook still exits non-zero when
 any wrapper reports findings or errors. Pre-commit mode suppresses the full
 per-file diagnostic blocks and retains the progress bar, failure status, and
-coverage summary. Run the standalone wrapper command when detailed diagnostics
-are needed.
+coverage, time, and warning/error counts. Run the standalone wrapper command
+when detailed diagnostics are needed.
 
 This hook is cross-platform: there is no POSIX shell script to install or edit.
 Install `pre-commit` and the selected `devdull.*` distributions into the hook
@@ -50,6 +50,13 @@ project environment before committing so the hook can find `devdull` on `PATH`.
 When rebuilding a workspace wheel without a version bump, refresh the install with
 `uv sync --all-packages --all-groups --no-editable --reinstall`.
 
-`--pre-commit` checks the latest existing commit, not the Git index. This is
+The `precommit` controller checks the latest existing commit, not the Git index.
+It passes wrapper-level `--pre-commit` internally. This is
 useful for inspecting `HEAD` consistently, including in post-checkout CI-like
 workflows. Run any desired staged-file prechecks separately before committing.
+
+## Change Log
+
+### 1.0.0-rc.1
+
+- Initial release candidate

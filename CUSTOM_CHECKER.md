@@ -49,6 +49,10 @@ and `pre_commit_suffixes=(...)` in the descriptor after adding the wrapper's
 file types owned by the checker, so `devdull precommit` and the standalone
 wrapper apply the same selection policy.
 
+Set `pre_commit_excludes=(...)` for package-specific paths. Add
+`supports_line_length=True` only when the backend accepts the controller's
+shared `--line-length` fallback; project configuration must override it.
+
 The controller calls `main([])` by default. With `--output-dir`, it passes
 `["-o", "<absolute report path>"]`. Set `report_option` on the descriptor
 if your command uses a different flag. Give each checker its own report
@@ -72,6 +76,11 @@ Use `add_precommit_argument()` and `resolve_tool_paths()` from
 the file types that wrapper owns in its `Tool` descriptor, rather than repeating
 them in the CLI. Unrelated files from the latest commit are then ignored
 without producing configuration or unsupported-file errors.
+
+`devdull precommit` writes temporary reports outside the project and reads each
+report for completed, failed, skipped, error, warning and diagnostic counts.
+Keep warning records in `result.warnings`; the shared reporter writes them into
+JUnit `system-out` for the aggregate.
 
 Record files before checking them, including files with no findings. Add a
 file to `completed_files` only after the check finishes. If a scan stops
@@ -110,6 +119,10 @@ devdull run wlineend --output-dir ./reports
 Confirm that both files appear in the terminal and
 `reports/TEST-wlineend.xml`. Add the missing newline and rerun for exit `0`.
 Then add a `.txt` file containing invalid UTF-8 and rerun for exit `2`.
+
+Run `devdull precommit` after committing a dependency manifest or `.txt` source
+to exercise the controller selection path. Normal `devdull run` scans the
+wrapper's full configured defaults; precommit scans only changed `HEAD` paths.
 
 ## Connecting a different backend
 

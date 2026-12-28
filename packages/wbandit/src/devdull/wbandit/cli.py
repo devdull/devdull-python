@@ -11,6 +11,7 @@ import tomllib
 from pathlib import Path
 
 from devdull.common.discovery import add_platform_argument, resolve_platform_scan
+from devdull.common.errors import subprocess_error_message
 from devdull.common.precommit import add_precommit_argument, resolve_tool_paths
 from devdull.common.versions import print_version
 from devdull.pytest import (
@@ -88,11 +89,7 @@ def _run(args: argparse.Namespace) -> int:
         print(f"platform config: {scope.platform}", flush=True)
         scan(args.paths, config, result, args.include_virtualenvs, scope.folders)
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
-        if isinstance(exc, subprocess.CalledProcessError):
-            details = exc.stderr or exc.stdout
-            error = f"{exc}\n{details.strip()}" if details else str(exc)
-        else:
-            error = str(exc)
+        error = subprocess_error_message(exc)
     try:
         write_report_safely(WbanditJUnitReport, output, result, error)
     except (OSError, ValueError) as exc:

@@ -1,5 +1,5 @@
 <!-- pyml disable-next-line MD033,MD041 -->
-<img src="../../images/dullcheck-app-mark-large.png" alt="/dev/dull icon" width="80">
+<img src="images/dullcheck-app-mark-large.png" alt="/dev/dull icon" width="80">
 
 # /dev/dull · Wruff
 
@@ -28,7 +28,7 @@ uv run wruff --version
 ```
 
 The distribution is `devdull.wruff`; the command is `wruff`. It depends on the
-sibling [common](../common/README.md) and [reporting](../pytest/README.md)
+sibling [common](docs/common.md) and [reporting](docs/pytest.md)
 packages. Ruff is installed as a dependency and must be available on `PATH`.
 
 ## Use
@@ -66,12 +66,12 @@ Exit codes:
 Use Wruff's exit code to fail validation and collect its JUnit report even when
 lint fails. Ready-to-adapt examples:
 
-- [GitHub Actions](../../examples/ci/github-actions.yml)
-- [Azure DevOps](../../examples/ci/azure-pipelines.yml)
-- [GitLab CI](../../examples/ci/gitlab-ci.yml)
+- [GitHub Actions](examples/ci/github-actions.yml)
+- [Azure DevOps](examples/ci/azure-pipelines.yml)
+- [GitLab CI](examples/ci/gitlab-ci.yml)
 
 For this repository's validation, build and release process, see the
-[workspace README](../../README.md#ci-and-builds).
+[workspace README](WORKSPACE.md#ci-and-builds).
 
 ## Tests and samples
 
@@ -88,10 +88,16 @@ The deliberately failing [samples](tests/failures/README.md) can be inspected
 with `uv run wruff packages/wruff/tests/failures`. These are excluded from normal
 CI lint scans and exercised by integration tests.
 
-[Workspace setup and development](../../README.md) · [MIT License](../../LICENSE)
+[Workspace setup and development](WORKSPACE.md) · [MIT License](LICENSE)
 
 ## Optional orchestration
 
 Run this wrapper with its defaults alongside other installed tools using
-`devdull run wruff`. See the [controller guide](../dull/README.md) for
+`devdull run wruff`. See the [controller guide](docs/dull.md) for
 discovery, tool selection and execution.
+
+## Change Log
+
+### 1.0.0-rc.1
+
+- Initial release candidate

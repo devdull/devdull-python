@@ -50,7 +50,8 @@ After adding the missing newline, the command exits `0`.
 It also supports `wlineend --pre-commit` and declares
 `supports_pre_commit=True` plus `pre_commit_suffixes=(".txt",)` in its plugin
 descriptor. The CLI reads that descriptor, so `devdull precommit` and the
-standalone command use one file-selection policy.
+standalone command use one file-selection policy. Add package-specific
+`pre_commit_excludes` and `supports_line_length` only when applicable.
 
 An invalid UTF-8 file produces exit `2`, a tooling-error case, and skipped
 JUnit cases for files that were discovered but not completed.
@@ -64,3 +65,9 @@ uv run python -m mypy \
   --config-file examples/custom-checker/wlineend/pyproject.toml \
   examples/custom-checker/wlineend/src
 ```
+
+## Change Log
+
+### 1.0.0-rc.1
+
+- Initial release candidate

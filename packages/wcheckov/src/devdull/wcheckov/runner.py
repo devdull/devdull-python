@@ -11,7 +11,7 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
-from devdull.common.discovery import is_project_excluded
+from devdull.common.discovery import is_project_excluded, raise_walk_error
 from devdull.pytest import CommandScanResult
 
 EXECUTABLE = "checkov"
@@ -48,7 +48,9 @@ def discover(paths: list[str]) -> list[str]:
     for argument in paths or ["."]:
         target = Path(argument).resolve()
         if target.is_dir():
-            for directory, children, names in os.walk(target, onerror=_walk_error):
+            for directory, children, names in os.walk(
+                target, onerror=raise_walk_error
+            ):
                 if is_project_excluded(Path(directory)):
                     children[:] = []
                     continue
@@ -73,10 +75,6 @@ def discover(paths: list[str]) -> list[str]:
         else:
             raise ValueError(f"Terraform .tf file or directory not found: {argument}")
     return sorted(files)
-
-
-def _walk_error(error: OSError) -> None:
-    raise error
 
 
 def scan(paths: list[str], checks: list[str], result: CommandScanResult) -> None:
