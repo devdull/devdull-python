@@ -117,12 +117,9 @@ Activate it with `source .venv/bin/activate` on macOS/Linux, or
 `.\.venv\Scripts\Activate.ps1` in Windows PowerShell. Then install the packages
 and check the available tools:
 
-<!-- pyml disable line-length -->
 ```sh
-python -m pip install ./packages/common ./packages/devdull-pytest ./packages/devdull-python ./packages/wruff ./packages/wjson ./packages/wterraform ./packages/wcheckov ./packages/wyamllint ./packages/wtomllint ./packages/wbandit ./packages/wpylint ./packages/wmypy ./packages/wpymarkdown ./packages/wcodespell ./packages/wpysentry
-devdull-python --list
+pip install .[dev]
 ```
-<!-- pyml enable line-length -->
 
 With either method, activate `.venv` as above, then run `devdull-python --check` from the
 directory you want to check, or select tools with `devdull-python --check wruff wjson`.
@@ -146,15 +143,14 @@ forces uv to use the repository-local `.venv`. It then prepares the workspace
 tooling:
 
 ```sh
-uv sync --python <compatible-system-python> \
-  --all-packages --all-groups --no-editable --reinstall
+uv sync  --all-packages --all-groups --no-editable --reinstall
 ```
 
 It activates `.venv` using the platform-appropriate script and runs the checks
 from that active environment without syncing again:
 
 ```sh
-uv run --active --no-sync devdull-python --pre-commit
+devdull-python --pre-commit
 ```
 
 The command inspects existing files added, copied, modified, or renamed in the

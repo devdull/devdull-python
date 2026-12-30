@@ -82,16 +82,24 @@ jobs:
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: python -m pytest -m integration --junitxml=TEST-integration.xml --cov-append
       - name: Publish test results
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        uses: EnricoMi/publish-unit-test-result-action@v2
+        if: ${{ always() && steps.install.outcome == 'success' }}
+        uses: mikepenz/action-junit-report@v6
         with:
+          token: ${{ github.token }}
           check_name: Test results (Python ${{ matrix.python }})
-          comment_mode: "off"
-          fail_on: "test failures"
-          action_fail: true
-          files: |
+          fail_on_failure: true
+          fail_on_parse_error: true
+          require_tests: true
+          detailed_summary: true
+          include_passed: true
+          group_suite: true
+          failed_summary_logs: true
+          include_time_in_summary: true
+          job_summary: true
+          report_paths: |
             ${{ runner.temp }}/devdull-junit/TEST-*.xml
-            TEST-*.xml
+            TEST-unit.xml
+            TEST-integration.xml
       - name: Upload test and lint reports
         uses: actions/upload-artifact@v7.0.2
         if: always()
