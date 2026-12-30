@@ -34,6 +34,9 @@ jobs:
   test:
     name: Tests (Python ${{ matrix.python }})
     timeout-minutes: 15
+    permissions:
+      contents: read
+      checks: write
     strategy:
       fail-fast: false
       matrix:
@@ -78,6 +81,17 @@ jobs:
       - name: Run integration tests
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: python -m pytest -m integration --junitxml=TEST-integration.xml --cov-append
+      - name: Publish test results
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        uses: EnricoMi/publish-unit-test-result-action@v2
+        with:
+          check_name: Test results (Python ${{ matrix.python }})
+          comment_mode: "off"
+          fail_on: "test failures"
+          action_fail: true
+          files: |
+            ${{ runner.temp }}/devdull-junit/TEST-*.xml
+            TEST-*.xml
       - name: Upload test and lint reports
         uses: actions/upload-artifact@v7.0.2
         if: always()

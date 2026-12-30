@@ -1,0 +1,47 @@
+---
+name: Pull request checks
+
+"on":
+  pull_request:
+
+permissions:
+  contents: read
+  checks: write
+
+defaults:
+  run:
+    shell: pwsh
+
+concurrency:
+  group: pr-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  resolve-python-versions:
+    name: Resolve supported Python versions
+    runs-on: ubuntu-latest
+    outputs:
+      python_versions: ${{ steps.resolve.outputs.python_versions }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: Resolve Python versions from pyproject
+        id: resolve
+        run: |
+          $config = Get-Content -LiteralPath 'pyproject.toml' -Raw
+          $project = [regex]::Match($config, '(?ms)^\[project\]\r?\n(.*?)(?=^\[|\z)').Groups[1].Value
+          $classifiers = [regex]::Matches($project, '(?m)^\s*"Programming Language :: Python :: (\d+\.\d+)"')
+          $pythonVersions = @($classifiers | ForEach-Object { $_.Groups[1].Value } | Sort-Object { [version]$_ } -Unique)
+          if ($pythonVersions.Count -eq 0) {
+            Write-Error 'No Python classifiers found in pyproject.toml.'
+          }
+          Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value "python_versions=$(ConvertTo-Json -InputObject $pythonVersions -Compress)" -Encoding utf8
+
+  checks:
+    name: Checks
+    needs: resolve-python-versions
+    uses: ./.github/workflows/checks.yml
+    with:
+      python_versions: ${{ needs.resolve-python-versions.outputs.python_versions }}
+      uv_version: 0.13.10
+      terraform_version: 1.17.2
+      tflint_version: 0.66.0
