@@ -211,8 +211,12 @@ def _print_ruff_output(console_output: str, use_colour: bool) -> None:
 
 def _fix_commands(text: str) -> str:
     """Make Ruff's suggested operations explicit, runnable Ruff commands."""
-    return text.replace("`--fix`", f"`{RUFF_FIX_COMMAND}`").replace(
-        "`--unsafe-fixes`", f"`{RUFF_UNSAFE_FIX_COMMAND}`"
+    return (
+        text.replace(
+            "`--fix --unsafe-fixes`", f"`{RUFF_UNSAFE_FIX_COMMAND}`"
+        )
+        .replace("`--fix`", f"`{RUFF_FIX_COMMAND}`")
+        .replace("`--unsafe-fixes`", f"`{RUFF_UNSAFE_FIX_COMMAND}`")
     )
 
 

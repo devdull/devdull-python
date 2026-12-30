@@ -168,7 +168,7 @@ def test_orchestrator_discovers_and_runs_terraform_wrapper(  # pylint: disable=u
         env={**os.environ, "PYTHONIOENCODING": "utf-8", "CHECKPOINT_DISABLE": "1"},
     )
     assert completed.returncode == 0, completed.stdout + completed.stderr
-    assert "wterraform PASSED" in completed.stdout
+    assert "terraform PASSED" in completed.stdout
     assert (samples / "passing" / "TEST-wterraform.xml").is_file()
 
 

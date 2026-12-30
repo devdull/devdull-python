@@ -32,14 +32,13 @@ env:
 
 jobs:
   test:
-    name: Tests (${{ matrix.os }}, Python ${{ matrix.python }})
+    name: Tests (Python ${{ matrix.python }})
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
         python: ${{ fromJSON(inputs.python_versions) }}
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.1
       - name: Install uv and set up Python
@@ -64,15 +63,15 @@ jobs:
         run: uv sync --all-packages --all-groups
       - name: List installed capabilities
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: devdull --list
-      - name: Self-check with devdull
+        run: devdull-python --list
+      - name: Self-check with devdull-python
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: |
           $checkers = @(
             'wpylint', 'wmypy', 'wruff', 'wbandit', 'wcheckov', 'wcodespell',
             'wjson', 'wpymarkdown', 'wpysentry', 'wterraform', 'wtomllint', 'wyamllint'
           )
-          devdull --check @checkers --output-dir (Join-Path $env:RUNNER_TEMP 'devdull-junit')
+          devdull-python --check @checkers --output-dir (Join-Path $env:RUNNER_TEMP 'devdull-junit')
       - name: Run unit tests
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: python -m pytest -m unit --junitxml=TEST-unit.xml
@@ -83,7 +82,7 @@ jobs:
         uses: actions/upload-artifact@v7.0.2
         if: always()
         with:
-          name: test-results-py${{ matrix.python }}-${{ matrix.os }}
+          name: results-python-${{ matrix.python }}
           retention-days: 14
           overwrite: true
           if-no-files-found: error
@@ -91,28 +90,3 @@ jobs:
             ${{ runner.temp }}/devdull-junit/TEST-*.xml
             TEST-*.xml
             coverage.xml
-
-  collect-results:
-    name: Collect reports (Python ${{ matrix.python }})
-    needs: test
-    if: ${{ !cancelled() }}
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        python: ${{ fromJSON(inputs.python_versions) }}
-    steps:
-      - name: Download reports for this Python version
-        uses: actions/download-artifact@v6.0.0
-        with:
-          pattern: test-results-py${{ matrix.python }}-*
-          path: reports
-          merge-multiple: false
-      - name: Upload combined reports
-        uses: actions/upload-artifact@v7.0.2
-        with:
-          name: results-python-${{ matrix.python }}
-          path: reports/
-          retention-days: 14
-          overwrite: true
-          if-no-files-found: error

@@ -4,15 +4,15 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "devdull.wcheckov"
-version = "1.0.0-rc.1"
+version = "1.0.0-rc.2"
 description = "Read-only Checkov Terraform security checks with per-file reporting"
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.11,<3.15"
 # Wcheckov launches Checkov from PATH so its packaging requirement stays isolated.
 dependencies = [
-    "devdull.common>=1.0.0rc1,<2",
-    "devdull.pytest>=1.0.0rc1,<2",
+    "devdull.common>=1.0.0rc2,<2",
+    "devdull.pytest>=1.0.0rc2,<2",
     "checkov>=3.1.47,<3.2.0"
 ]
 classifiers = [

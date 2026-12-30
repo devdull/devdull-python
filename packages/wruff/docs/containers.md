@@ -2,7 +2,7 @@
 
 The suite image includes all ten wrappers and their backends, including Terraform,
 TFLint and Checkov. Python 3.11, 3.12, 3.13 and 3.14 each have a separate image.
-The default command is `devdull --check --output-dir /reports`, scanning `/workspace`
+The default command is `devdull-python --check --output-dir /reports`, scanning `/workspace`
 with the usual tool defaults and producing separate JUnit XML reports.
 
 ## Build and run locally
@@ -107,6 +107,11 @@ packages public for anonymous pulls, or authenticate with `docker login ghcr.io`
 for private access. Forks publish under their own lower-case repository name.
 
 ## Change Log
+
+### 1.0.0-rc.2
+
+- Updated package identities, native Git hooks, and release automation.
+- Refreshed backend compatibility and release verification.
 
 ### 1.0.0-rc.1
 

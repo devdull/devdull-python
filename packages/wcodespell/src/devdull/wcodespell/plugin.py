@@ -13,6 +13,6 @@ tool = Tool(
     pre_commit_suffixes=(),
     pre_commit_excludes=(
         "packages/wcodespell/tests/integration/test_wcodespell.py",
-        "packages/dull/tests/integration/test_controller.py",
+        "packages/devdull-python/tests/integration/test_controller.py",
     ),
 )

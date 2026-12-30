@@ -31,10 +31,15 @@ linter will scan.
 ## Optional orchestration
 
 Run this wrapper with its defaults alongside other installed tools using
-`devdull --check wyamllint`. See the [controller guide](docs/dull.md) for
+`devdull-python --check wyamllint`. See the [controller guide](docs/dull.md) for
 discovery, tool selection and execution.
 
 ## Change Log
+
+### 1.0.0-rc.2
+
+- Updated package identities, native Git hooks, and release automation.
+- Refreshed backend compatibility and release verification.
 
 ### 1.0.0-rc.1
 

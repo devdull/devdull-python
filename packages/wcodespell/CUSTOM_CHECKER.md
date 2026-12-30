@@ -2,11 +2,11 @@
 
 A custom checker is a Python package that registers a `Tool` in the
 `devdull.tools` entry-point group. Install it in the same Python environment
-as `devdull`. It then appears in `devdull --list` and can run independently or as
-part of `devdull --check`.
+as `devdull`. It then appears in `devdull-python --list` and can run independently or as
+part of `devdull-python --check`.
 
 The complete, independently installable example is in
-[`examples/custom-checker/wlineend`](examples/custom-checker/wlineend). It builds
+[`examples/custom-checker/wlineend`](../../examples/custom-checker/wlineend). It builds
 `wlineend`, a read-only check for a final newline in nonempty UTF-8 `.txt` files
 in the working directory. It uses Python's standard library as the backend.
 
@@ -37,16 +37,16 @@ The concrete `devdull/wlineend` package contains its own `__init__.py` and
 loads the installed distribution version there.
 
 The sample's
-[`pyproject.toml`](examples/custom-checker/wlineend/pyproject.toml) shows the
+[`pyproject.toml`](../../examples/custom-checker/wlineend/pyproject.toml) shows the
 independently published distribution name, `devdull.wlineend`, console script,
 entry-point group, dependencies, and namespace-aware setuptools discovery.
 
-The [`plugin.py`](examples/custom-checker/wlineend/src/devdull/wlineend/plugin.py)
+The [`plugin.py`](../../examples/custom-checker/wlineend/src/devdull/wlineend/plugin.py)
 descriptor is side-effect free. The registration name and `Tool.name` match
 and must remain unique among installed checkers. Set `supports_pre_commit=True`
 and `pre_commit_suffixes=(...)` in the descriptor after adding the wrapper's
 `--pre-commit` argument. The descriptor is the single source of truth for the
-file types owned by the checker, so `devdull --pre-commit` and the standalone
+file types owned by the checker, so `devdull-python --pre-commit` and the standalone
 wrapper apply the same selection policy.
 
 Set `pre_commit_excludes=(...)` for package-specific paths. Add
@@ -62,13 +62,13 @@ filename so several checkers can write to the same directory.
 
 The sample follows the same module boundaries as the production wrappers:
 
-- [`runner.py`](examples/custom-checker/wlineend/src/devdull/wlineend/runner.py)
+- [`runner.py`](../../examples/custom-checker/wlineend/src/devdull/wlineend/runner.py)
   owns file discovery, backend work, diagnostics, and completion tracking.
-- [`reporting.py`](examples/custom-checker/wlineend/src/devdull/wlineend/reporting.py)
+- [`reporting.py`](../../examples/custom-checker/wlineend/src/devdull/wlineend/reporting.py)
   supplies tool-specific terminal and JUnit labels.
-- [`cli.py`](examples/custom-checker/wlineend/src/devdull/wlineend/cli.py)
+- [`cli.py`](../../examples/custom-checker/wlineend/src/devdull/wlineend/cli.py)
   owns argument parsing, the reporting lifecycle, and exit codes.
-- [`__main__.py`](examples/custom-checker/wlineend/src/devdull/wlineend/__main__.py)
+- [`__main__.py`](../../examples/custom-checker/wlineend/src/devdull/wlineend/__main__.py)
   supports `python -m devdull.wlineend`.
 
 Use `add_precommit_argument()` and `resolve_tool_paths()` from
@@ -77,7 +77,7 @@ the file types that wrapper owns in its `Tool` descriptor, rather than repeating
 them in the CLI. Unrelated files from the latest commit are then ignored
 without producing configuration or unsupported-file errors.
 
-`devdull --pre-commit` writes temporary reports outside the project and reads each
+`devdull-python --pre-commit` writes temporary reports outside the project and reads each
 report for completed, failed, skipped, error, warning and diagnostic counts.
 Keep warning records in `result.warnings`; the shared reporter writes them into
 JUnit `system-out` for the aggregate.
@@ -109,27 +109,27 @@ and one finding. Both scan commands should exit `1`.
 ```sh
 printf 'ready\n' > good.txt
 printf 'missing newline' > bad.txt
-devdull --list
-devdull --version
+devdull-python --list
+devdull-python --version
 wlineend --version
 wlineend
-devdull --check wlineend --output-dir ./reports
+devdull-python --check wlineend --output-dir ./reports
 ```
 
 Confirm that both files appear in the terminal and
 `reports/TEST-wlineend.xml`. Add the missing newline and rerun for exit `0`.
 Then add a `.txt` file containing invalid UTF-8 and rerun for exit `2`.
 
-Run `devdull --pre-commit` after committing a dependency manifest or `.txt` source
-to exercise the controller selection path. Normal `devdull --check` scans the
+Run `devdull-python --pre-commit` after committing a dependency manifest or `.txt` source
+to exercise the controller selection path. Normal `devdull-python --check` scans the
 wrapper's full configured defaults. Use `--pre-commit` to scan changed `HEAD` paths.
 
 ## Connecting a different backend
 
 - For a Python dependency, list it in `[project].dependencies` and
   `required_distributions`. For a separately installed command, use
-  `required_executables` so `devdull --list` can flag a missing backend on `PATH`.
-  The [Wterraform descriptor](packages/wterraform/src/devdull/wterraform/plugin.py)
+  `required_executables` so `devdull-python --list` can flag a missing backend on `PATH`.
+  The [Wterraform descriptor](../wterraform/src/devdull/wterraform/plugin.py)
   declares two executables.
 - For subprocess backends, use `CommandScanResult.run()` to capture the actual
   command and timing. Map the backend status to the wrapper's exit codes and
@@ -139,8 +139,8 @@ wrapper's full configured defaults. Use `--pre-commit` to scan changed `HEAD` pa
   `print_package_version()` for Python package versions and
   `executable_version()` with `print_version()` for commands that support
   `--version`.
-- `devdull --outdated` uses installed dependency metadata for Python packages. To
+- `devdull-python --outdated` uses installed dependency metadata for Python packages. To
   enable release checks for an external tool, declare a `BackendSource` in
   `backend_sources`. Its name must match the key in your `--version` JSON.
-  See the [controller guide](packages/dull/README.md) for source overrides and
+  See the [controller guide](../devdull-python/README.md) for source overrides and
   constraints.

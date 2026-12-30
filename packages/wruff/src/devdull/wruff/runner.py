@@ -180,7 +180,10 @@ def scan(
     discovery.check_returncode()
     result.files = list(
         dict.fromkeys(
-            str(Path(line).resolve()) for line in discovery.stdout.splitlines() if line
+            str(Path(line).resolve())
+            for line in discovery.stdout.splitlines()
+            if line
+            and Path(line).name.lower() not in {"ruff.toml", ".ruff.toml"}
         )
     )
     validate_options(options)

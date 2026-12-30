@@ -40,13 +40,18 @@ Codespell is a separate GPL-2.0-only dependency.
 ## Optional orchestration
 
 Run this wrapper with its defaults alongside other installed tools using
-`devdull --check wcodespell`. See the [controller guide](docs/dull.md) for
+`devdull-python --check wcodespell`. See the [controller guide](docs/dull.md) for
 discovery, tool selection and execution.
 
 Native warnings associated with a scanned file appear in the warnings summary
 and in that file testcase's JUnit `system-out`; they do not become spelling failures.
 
 ## Change Log
+
+### 1.0.0-rc.2
+
+- Updated package identities, native Git hooks, and release automation.
+- Refreshed backend compatibility and release verification.
 
 ### 1.0.0-rc.1
 

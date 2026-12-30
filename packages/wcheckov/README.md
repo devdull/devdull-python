@@ -19,7 +19,7 @@ This matches CI and the container. Checkov runs in its own environment so its
 wcheckov .
 wcheckov infrastructure --check CKV_AWS_24
 wcheckov infrastructure -o reports/TEST-wcheckov.xml
-devdull --check wcheckov
+devdull-python --check wcheckov
 ```
 
 Directories are searched recursively for `.tf` source files. Hidden
@@ -37,6 +37,11 @@ are `0` for a clean scan, `1` for findings or Terraform parsing errors, and
 [analysis tool validation template](ANALYSIS_TOOL_VALIDATION.md).
 
 ## Change Log
+
+### 1.0.0-rc.2
+
+- Updated package identities, native Git hooks, and release automation.
+- Refreshed backend compatibility and release verification.
 
 ### 1.0.0-rc.1
 

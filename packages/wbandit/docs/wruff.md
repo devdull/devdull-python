@@ -28,7 +28,7 @@ uv run wruff --version
 ```
 
 The distribution is `devdull.wruff`; the command is `wruff`. It depends on the
-sibling [common](../common/README.md) and [reporting](../pytest/README.md)
+sibling [common](../../common/README.md) and [reporting](../../devdull-pytest/README.md)
 packages. Ruff is installed as a dependency and must be available on `PATH`.
 
 ## Use
@@ -66,12 +66,12 @@ Exit codes:
 Use Wruff's exit code to fail validation and collect its JUnit report even when
 lint fails. Ready-to-adapt examples:
 
-- [GitHub Actions](../../examples/ci/github-actions.yml)
-- [Azure DevOps](../../examples/ci/azure-pipelines.yml)
-- [GitLab CI](../../examples/ci/gitlab-ci.yml)
+- [GitHub Actions](../../../examples/ci/github-actions.yml)
+- [Azure DevOps](../../../examples/ci/azure-pipelines.yml)
+- [GitLab CI](../../../examples/ci/gitlab-ci.yml)
 
 For this repository's validation, build and release process, see the
-[workspace README](../../README.md#ci-and-builds).
+[workspace README](../../../README.md#ci-and-builds).
 
 ## Tests and samples
 
@@ -84,19 +84,24 @@ uv run wruff packages/wruff/src/devdull/wruff packages/wruff/tests/unit packages
 ```
 <!-- pyml enable line-length -->
 
-The deliberately failing [samples](tests/failures/README.md) can be inspected
+The deliberately failing [samples](../tests/failures/README.md) can be inspected
 with `uv run wruff packages/wruff/tests/failures`. These are excluded from normal
 CI lint scans and exercised by integration tests.
 
-[Workspace setup and development](../../README.md) · [MIT License](../../LICENSE)
+[Workspace setup and development](../../../README.md) · [MIT License](../../../LICENSE)
 
 ## Optional orchestration
 
 Run this wrapper with its defaults alongside other installed tools using
-`devdull --check wruff`. See the [controller guide](../dull/README.md) for
+`devdull-python --check wruff`. See the [controller guide](../../devdull-python/README.md) for
 discovery, tool selection and execution.
 
 ## Change Log
+
+### 1.0.0-rc.2
+
+- Updated package identities, native Git hooks, and release automation.
+- Refreshed backend compatibility and release verification.
 
 ### 1.0.0-rc.1
 

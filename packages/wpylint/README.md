@@ -13,7 +13,7 @@ wpylint .
 wpylint --errors-only .
 wpylint src -c pyproject.toml
 wpylint src --disable=all --enable=unused-import
-devdull --check wpylint
+devdull-python --check wpylint
 ```
 
 Pylint discovers sources recursively and also honors its configured
@@ -35,6 +35,11 @@ See the [default validation template](ANALYSIS_TOOL_VALIDATION.md) and
 [Pylint usage](https://pylint.readthedocs.io/en/stable/user_guide/usage/run.html).
 
 ## Change Log
+
+### 1.0.0-rc.2
+
+- Updated package identities, native Git hooks, and release automation.
+- Refreshed backend compatibility and release verification.
 
 ### 1.0.0-rc.1
 

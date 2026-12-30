@@ -46,7 +46,7 @@ the minimum for the JSON partial-scan and failure-policy fields used here.
 ## Optional orchestration
 
 Run this wrapper with its defaults alongside other installed tools using
-`devdull --check wpysentry`. See the [controller guide](docs/dull.md) for
+`devdull-python --check wpysentry`. See the [controller guide](docs/dull.md) for
 discovery, tool selection and execution.
 
 PySentry warnings and findings below the configured failure threshold remain
@@ -54,6 +54,11 @@ non-failing, but are shown in the warnings summary and retained with the native
 audit in the project testcase's JUnit `system-out`.
 
 ## Change Log
+
+### 1.0.0-rc.2
+
+- Updated package identities, native Git hooks, and release automation.
+- Refreshed backend compatibility and release verification.
 
 ### 1.0.0-rc.1
 

@@ -17,7 +17,7 @@ uv run wjson config/ settings.json
 uv run wjson --fail-on-duplicate-keys
 uv run wjson --duplicate-keys allow
 uv run wjson -o reports/TEST-json.xml config/
-uv run devdull --check wjson
+uv run devdull-python --check wjson
 ```
 
 Requires Python 3.11–3.14. By default, the current directory is searched
@@ -77,6 +77,11 @@ Incomplete scans mark unchecked files skipped and add a tooling-error testcase.
 [Samples](tests/failures/README.md) · [Controller guide](docs/dull.md) · [Workspace setup](WORKSPACE.md) · [MIT License](LICENSE)
 
 ## Change Log
+
+### 1.0.0-rc.2
+
+- Updated package identities, native Git hooks, and release automation.
+- Refreshed backend compatibility and release verification.
 
 ### 1.0.0-rc.1
 

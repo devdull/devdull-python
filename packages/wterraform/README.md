@@ -19,7 +19,7 @@ uv run wterraform --version
 uv run wterraform iac/
 uv run wterraform main.tf environments/staging.tfvars
 uv run wterraform -c .tflint.hcl -o reports/TEST-terraform.xml iac/
-uv run devdull --check wterraform
+uv run devdull-python --check wterraform
 ```
 
 The default path is the current directory; the default report is
@@ -65,6 +65,11 @@ remain unchanged; unit tests use fake subprocess responses.
 [Controller guide](docs/dull.md) · [Workspace setup](WORKSPACE.md) · [MIT License](LICENSE)
 
 ## Change Log
+
+### 1.0.0-rc.2
+
+- Updated package identities, native Git hooks, and release automation.
+- Refreshed backend compatibility and release verification.
 
 ### 1.0.0-rc.1
 

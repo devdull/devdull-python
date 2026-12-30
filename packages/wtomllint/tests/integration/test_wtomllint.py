@@ -83,7 +83,7 @@ def test_controller_runs_tomllint_with_custom_report_directory(tmp_path: Path) -
         check=False,
     )
     assert result.returncode == 0, result.stdout + result.stderr
-    assert "wtomllint PASSED" in result.stdout
+    assert "tomllint PASSED" in result.stdout
     root = ET.parse(tmp_path / "reports/TEST-wtomllint.xml").getroot()
     assert root.attrib == {"tests": "1", "failures": "0", "errors": "0", "skipped": "0"}
 

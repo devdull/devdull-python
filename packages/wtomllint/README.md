@@ -11,7 +11,7 @@ tomllint supplies them, and writes one JUnit testcase per file.
 wtomllint
 wtomllint pyproject.toml -o reports/TEST-wtomllint.xml
 wtomllint --version
-devdull --check wtomllint
+devdull-python --check wtomllint
 ```
 
 With no paths it scans the working directory recursively. Platform folders
@@ -24,6 +24,11 @@ The default report is `TEST-wtomllint.xml`. Exit codes are `0` for a clean scan,
 the wrapper and tomllint package versions.
 
 ## Change Log
+
+### 1.0.0-rc.2
+
+- Updated package identities, native Git hooks, and release automation.
+- Refreshed backend compatibility and release verification.
 
 ### 1.0.0-rc.1
 

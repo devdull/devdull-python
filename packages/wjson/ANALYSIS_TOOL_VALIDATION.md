@@ -158,10 +158,10 @@ POSIX shell, check `$?`.
 
 ## Controller output
 
-`devdull --check` uses the same session layout with tools as its reporting unit.
+`devdull-python --check` uses the same session layout with tools as its reporting unit.
 The session header lists the environment, project root, selected tools and
 versions, concurrency, platform folders when applicable, and report location.
-The `devdull [--check ...]` lines show the worker commands. Each wrapper prints its
+The `devdull-python [--check ...]` lines show the worker commands. Each wrapper prints its
 own file or project rows, backend commands, diagnostics and fix guidance.
 
 The `short test summary info [devdull]` section lists every selected tool on
@@ -172,17 +172,17 @@ line shows the tool totals, elapsed time and controller exit code. Any tool
 with a `FAILED` result makes the controller exit `1`, even if another tool
 reports an error.
 
-`devdull --pre-commit` uses the same worker and report pipeline but prints one
+`devdull-python --pre-commit` uses the same worker and report pipeline but prints one
 checker-first row. Each completed row includes elapsed time, coverage from the
 fresh report, and passed/failed/skipped/error/warning/diagnostic counts. The
 final line aggregates those report counts across all selected wrappers. Verify
 the aggregate by reading each temporary `TEST-*.xml`; do not infer it from the
 terminal file rows.
 
-`devdull --pre-commit` selects `HEAD` paths and supported suffixes. PySentry is the
+`devdull-python --pre-commit` selects `HEAD` paths and supported suffixes. PySentry is the
 exception to file-level filtering: it selects affected projects and preserves
 workspace lock scoping. If all members of one uv workspace are selected, it
-collapses to one root workspace scan, matching normal `devdull --check` work.
+collapses to one root workspace scan, matching normal `devdull-python --check` work.
 
 ## How each wrapper identifies files
 

@@ -12,8 +12,8 @@ uv sync --all-packages --all-groups
 # Run the complete checks.
 uv run python -m pytest
 uv run python -m mypy
-uv run python -m pylint packages/wjson/src/devdull/wjson packages/wterraform/src/devdull/wterraform packages/dull/src/devdull/orchestrator packages/wruff/src/devdull/wruff packages/common/src/devdull/common packages/pytest/src/devdull/pytest packages/wyamllint/src/devdull/wyamllint packages/wbandit/src/devdull/wbandit packages/wpymarkdown/src/devdull/wpymarkdown packages/wcodespell/src/devdull/wcodespell packages/wpysentry/src/devdull/wpysentry
-uv run python -m ruff check packages/wjson/src/devdull packages/wjson/tests/unit packages/wjson/tests/integration packages/wterraform/src/devdull packages/wterraform/tests/unit packages/wterraform/tests/integration packages/dull/src/devdull packages/dull/tests packages/wruff/src/devdull packages/common/src/devdull packages/pytest/src/devdull packages/wyamllint/src/devdull packages/wbandit/src/devdull packages/wpymarkdown/src/devdull packages/wcodespell/src/devdull packages/wpysentry/src/devdull packages/pytest/tests packages/wyamllint/tests/integration packages/wbandit/tests/integration packages/wruff/tests/unit packages/wruff/tests/integration packages/wpymarkdown/tests/integration packages/wcodespell/tests/unit packages/wcodespell/tests/integration packages/wpysentry/tests/unit
+uv run python -m pylint packages/wjson/src/devdull/wjson packages/wterraform/src/devdull/wterraform packages/devdull-python/src/devdull/orchestrator packages/wruff/src/devdull/wruff packages/common/src/devdull/common packages/devdull-pytest/src/devdull/pytest packages/wyamllint/src/devdull/wyamllint packages/wbandit/src/devdull/wbandit packages/wpymarkdown/src/devdull/wpymarkdown packages/wcodespell/src/devdull/wcodespell packages/wpysentry/src/devdull/wpysentry
+uv run python -m ruff check packages/wjson/src/devdull packages/wjson/tests/unit packages/wjson/tests/integration packages/wterraform/src/devdull packages/wterraform/tests/unit packages/wterraform/tests/integration packages/devdull-python/src/devdull packages/devdull-python/tests packages/wruff/src/devdull packages/common/src/devdull packages/devdull-pytest/src/devdull packages/wyamllint/src/devdull packages/wbandit/src/devdull packages/wpymarkdown/src/devdull packages/wcodespell/src/devdull packages/wpysentry/src/devdull packages/devdull-pytest/tests packages/wyamllint/tests/integration packages/wbandit/tests/integration packages/wruff/tests/unit packages/wruff/tests/integration packages/wpymarkdown/tests/integration packages/wcodespell/tests/unit packages/wcodespell/tests/integration packages/wpysentry/tests/unit
 ```
 
 Tests are selected through the root `pyproject.toml`. Use markers for broad
@@ -39,9 +39,9 @@ integration, and Wruff runs.
 
 - `packages/common`: shared namespace constants, the diagnostic field contract,
   and the `Tool` registration descriptor for the controller.
-- `packages/pytest`: shared terminal and direct JUnit XML reporting. It does not
+- `packages/devdull-pytest`: shared terminal and direct JUnit XML reporting. It does not
   invoke pytest. Most wrappers turn each scanned file into one JUnit testcase.
-- `packages/dull`: optional `devdull` controller. It discovers `devdull.tools`
+- `packages/devdull-python`: optional `devdull` controller. It discovers `devdull.tools`
   entry points, checks declared requirements, and invokes selected wrappers in
   child processes; wrappers do not depend on the controller.
 - Checker packages (`wruff`, `wjson`, `wterraform`, `wyamllint`, `wbandit`,
@@ -54,7 +54,7 @@ discover the input inventory before linting so tooling failures can mark
 unvalidated files as skipped rather than silently dropping them. Wpysentry is
 the main exception to per-file reporting: it records one project audit.
 
-The controller passes only each wrapper's report option during `devdull --check`; paths
+The controller passes only each wrapper's report option during `devdull-python --check`; paths
 and backend configuration remain owned by the standalone wrapper. It normalizes
 final status to `0` for no findings, `1` for findings, and `2` for tooling or
 configuration errors.

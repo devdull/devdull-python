@@ -23,4 +23,4 @@ if (-not $activateScript) {
 }
 
 . $activateScript
-uv run --active --no-sync devdull --pre-commit
+uv run --active --no-sync devdull-python --pre-commit

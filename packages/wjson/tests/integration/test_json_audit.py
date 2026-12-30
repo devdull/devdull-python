@@ -158,7 +158,7 @@ def test_orchestrator_runs_wjson_with_warning_defaults(tmp_path: Path) -> None:
         env={**os.environ, "PYTHONIOENCODING": "utf-8"},
     )
     assert completed.returncode == 0, completed.stdout + completed.stderr
-    assert "wjson PASSED" in completed.stdout
+    assert "json PASSED" in completed.stdout
     assert "WARNING duplicate-key" in completed.stdout
     root = ET.parse(tmp_path / "TEST-wjson.xml").getroot()
     assert root.get("tests") == "1"

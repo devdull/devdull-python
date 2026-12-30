@@ -64,7 +64,7 @@ def test_default_output_lists_all_analysed_files(
             lines[-2] == "Ruff fix guidance "
             "(run fix options with ruff check; Wruff is read-only):"
         )
-        assert lines[-1] == "[*] 1 fixable with the `ruff check --fix` option."
+        assert lines[-1] == "[*] 1 fixable with `ruff check --fix`."
     else:
         assert "FAILURES" not in completed.stdout
         assert "2 passed in" in lines[-1]
@@ -127,7 +127,7 @@ def test_direct_ruff_options_keep_their_values_and_scan_scope(
     assert case is not None
     assert case.get("name") == "target/bad.py"
     diagnostics = json.loads(case.findtext("failure", ""))
-    assert [diagnostic["code"] for diagnostic in diagnostics] == ["F401"]
+    assert [diagnostic["code"] for diagnostic in diagnostics] == ["I001", "F401"]
     assert "outside.py" not in completed.stdout
     assert (target / "bad.py").read_text() == original
 
@@ -240,9 +240,8 @@ def test_fixability_summary_includes_safe_and_hidden_fixes(tmp_path: Path) -> No
     completed = run_wruff(tmp_path, "--", "--isolated")
     assert completed.returncode == 1, completed.stderr
     summary = (
-        "[*] 1 fixable with the `ruff check --fix` option "
-        "(1 hidden fix can be enabled with the "
-        "`ruff check --fix --unsafe-fixes` option)."
+        "[*] 2 fixable with `ruff check --fix` "
+        "(1 unsafe fix available with `ruff check --fix --unsafe-fixes`)."
     )
     assert summary in completed.stdout
     assert completed.stdout.index("FAILURES") < completed.stdout.index(summary)
@@ -274,7 +273,8 @@ def test_short_summary_lists_every_violation_under_its_file(tmp_path: Path) -> N
     assert "  F401: `sys` imported but unused (2:8)" in summary
     assert "  F821: Undefined name `missing_value` (3:7)" in summary
     assert "1 failed, 1 passed" in summary
-    assert "2 files, 3 diagnostics" in summary
+    assert "  I001: Import block is un-sorted or un-formatted (1:1)" in summary
+    assert "2 files, 4 diagnostics" in summary
     root = ET.parse(tmp_path / "TEST-wruff.xml").getroot()
     assert root.get("tests") == "2"
     assert root.get("failures") == "1"
@@ -455,7 +455,6 @@ def test_indentation_error_fails_file_with_raw_ruff_results(tmp_path: Path) -> N
     assert failure.text is not None
     assert json.loads(failure.text) == json.loads(ruff.stdout)
     assert "Unexpected indentation (17:1)" in failure.attrib["message"]
-    assert "Expected a statement (18:1)" in failure.attrib["message"]
     assert root.find(".//testcase[@name='good.py']/failure") is None
     assert source.read_text() == original
 

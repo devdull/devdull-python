@@ -15,7 +15,7 @@ This repository is a uv workspace containing these sibling Python packages:
 <!-- pyml disable line-length -->
 | Package | Purpose |
 | --- | --- |
-| [Controller](packages/dull/README.md) | Discover installed wrappers and optionally run them together with `devdull` |
+| [Controller](packages/devdull-python/README.md) | Discover installed wrappers and optionally run them together with `devdull` |
 | [Wruff](packages/wruff/README.md) | Read-only Ruff wrapper with per-file terminal and JUnit results |
 | [Wjson](packages/wjson/README.md) | JSON validity checks with configurable duplicate-key warnings or failures |
 | [Wcheckov](packages/wcheckov/README.md) | Read-only Checkov security checks for Terraform source |
@@ -28,7 +28,7 @@ This repository is a uv workspace containing these sibling Python packages:
 | [Wpymarkdown](packages/wpymarkdown/README.md) | Read-only PyMarkdown wrapper with per-file JUnit results |
 | [Wcodespell](packages/wcodespell/README.md) | Read-only codespell wrapper with per-file JUnit results |
 | [Wpysentry](packages/wpysentry/README.md) | PySentry dependency audits with per-project JUnit results |
-| [`devdull.pytest`](packages/pytest/README.md) | Shared per-file JUnit reporting implementation |
+| [`devdull.pytest`](packages/devdull-pytest/README.md) | Shared per-file JUnit reporting implementation |
 | [`devdull.common`](packages/common/README.md) | Shared identity, diagnostic constants and reporting contracts |
 <!-- pyml enable line-length -->
 
@@ -102,7 +102,7 @@ uv creates the virtual environment and installs all workspace packages:
 
 ```sh
 uv sync --all-packages --no-dev
-uv run --no-dev devdull --list
+uv run --no-dev devdull-python --list
 ```
 
 ### With Python and pip
@@ -119,13 +119,13 @@ and check the available tools:
 
 <!-- pyml disable line-length -->
 ```sh
-python -m pip install ./packages/common ./packages/pytest ./packages/dull ./packages/wruff ./packages/wjson ./packages/wterraform ./packages/wcheckov ./packages/wyamllint ./packages/wtomllint ./packages/wbandit ./packages/wpylint ./packages/wmypy ./packages/wpymarkdown ./packages/wcodespell ./packages/wpysentry
-devdull --list
+python -m pip install ./packages/common ./packages/devdull-pytest ./packages/devdull-python ./packages/wruff ./packages/wjson ./packages/wterraform ./packages/wcheckov ./packages/wyamllint ./packages/wtomllint ./packages/wbandit ./packages/wpylint ./packages/wmypy ./packages/wpymarkdown ./packages/wcodespell ./packages/wpysentry
+devdull-python --list
 ```
 <!-- pyml enable line-length -->
 
-With either method, activate `.venv` as above, then run `devdull --check` from the
-directory you want to check, or select tools with `devdull --check wruff wjson`.
+With either method, activate `.venv` as above, then run `devdull-python --check` from the
+directory you want to check, or select tools with `devdull-python --check wruff wjson`.
 
 ### Pre-commit checks
 
@@ -154,7 +154,7 @@ It activates `.venv` using the platform-appropriate script and runs the checks
 from that active environment without syncing again:
 
 ```sh
-uv run --active --no-sync devdull --pre-commit
+uv run --active --no-sync devdull-python --pre-commit
 ```
 
 The command inspects existing files added, copied, modified, or renamed in the
@@ -170,9 +170,9 @@ workspace root once; changed member manifests audit the affected members with
 the root workspace lock. Coverage for project audits is displayed as project
 counts rather than filesystem percentages.
 
-Use `devdull --outdated` to check for available backend updates.
+Use `devdull-python --outdated` to check for available backend updates.
 
-See the [standalone pre-commit example](examples/pre-commit/README.md) for a
+See the [standalone pre-commit example](examples/githooks/README.md) for a
 pre-commit framework configuration to copy into another codebase.
 
 Wrappers for external Python linters install them as package dependencies.
@@ -199,9 +199,9 @@ Follow the [custom checker guide](CUSTOM_CHECKER.md) to add a checker to `devdul
 Use the [default analysis tool validation template](ANALYSIS_TOOL_VALIDATION.md)
 to check per-file output, JUnit reports and process exit codes for each wrapper.
 Recursive Python scans allow `.github` by default. Use `--platform` on
-`devdull --check`, `wruff`, `wbandit`, `wpylint`, or `wmypy` to select another platform.
+`devdull-python --check`, `wruff`, `wbandit`, `wpylint`, or `wmypy` to select another platform.
 The options are `github`, `azure-devops`, `gitlab`, and `circleci`.
-For example, `devdull --check --platform azure-devops wruff wbandit wpylint`
+For example, `devdull-python --check --platform azure-devops wruff wbandit wpylint`
 includes `.azure-pipelines` and `.azuredevops`.
 Scripts can set `DEVDULL_PLATFORM` for subprocesses. An explicit `--platform`
 takes precedence.
@@ -220,10 +220,10 @@ include-folders = [".platform-config"]
 These entries allow traversal of the named dot-prefixed directories. The
 wrappers still skip hidden files within them and honor backend exclusions.
 
-To run installed tools together with their defaults, use `uv run devdull --check`.
-Choose tools with `uv run devdull --check wruff wyamllint` or limit concurrency with
-`uv run devdull --check --jobs 1`; see the
-[controller guide](packages/dull/README.md) for registration and availability.
+To run installed tools together with their defaults, use `uv run devdull-python --check`.
+Choose tools with `uv run devdull-python --check wruff wyamllint` or limit concurrency with
+`uv run devdull-python --check --jobs 1`; see the
+[controller guide](packages/devdull-python/README.md) for registration and availability.
 
 The `[tool.bandit]` table in the root `pyproject.toml` excludes Wruff's
 intentionally invalid Python fixture from Wbandit scans. Other Python syntax
@@ -244,8 +244,8 @@ then run workspace checks from the repository root:
 ```sh
 uv run python -m pytest
 uv run wmypy
-uv run wpylint packages/wjson/src/devdull/wjson packages/wterraform/src/devdull/wterraform packages/wcheckov/src/devdull/wcheckov packages/dull/src/devdull/orchestrator packages/wruff/src/devdull/wruff packages/common/src/devdull/common packages/pytest/src/devdull/pytest packages/wyamllint/src/devdull/wyamllint packages/wtomllint/src/devdull/wtomllint packages/wbandit/src/devdull/wbandit packages/wpylint/src/devdull/wpylint packages/wmypy/src/devdull/wmypy packages/wpymarkdown/src/devdull/wpymarkdown packages/wcodespell/src/devdull/wcodespell packages/wpysentry/src/devdull/wpysentry
-uv run python -m ruff check packages/wjson/src/devdull packages/wjson/tests/unit packages/wjson/tests/integration packages/wterraform/src/devdull packages/wterraform/tests/unit packages/wterraform/tests/integration packages/wcheckov/src/devdull packages/wcheckov/tests packages/dull/src/devdull packages/dull/tests packages/wruff/src/devdull packages/common/src/devdull packages/pytest/src/devdull packages/wyamllint/src/devdull packages/wbandit/src/devdull packages/wpymarkdown/src/devdull packages/wcodespell/src/devdull packages/wpysentry/src/devdull packages/pytest/tests packages/wyamllint/tests/integration packages/wtomllint/src/devdull packages/wtomllint/tests packages/wbandit/tests/integration packages/wpylint/src/devdull packages/wpylint/tests packages/wmypy/src/devdull packages/wmypy/tests packages/wruff/tests/unit packages/wruff/tests/integration packages/wpymarkdown/tests/integration packages/wcodespell/tests/unit packages/wcodespell/tests/integration packages/wpysentry/tests/unit
+uv run wpylint packages/wjson/src/devdull/wjson packages/wterraform/src/devdull/wterraform packages/wcheckov/src/devdull/wcheckov packages/devdull-python/src/devdull/orchestrator packages/wruff/src/devdull/wruff packages/common/src/devdull/common packages/devdull-pytest/src/devdull/pytest packages/wyamllint/src/devdull/wyamllint packages/wtomllint/src/devdull/wtomllint packages/wbandit/src/devdull/wbandit packages/wpylint/src/devdull/wpylint packages/wmypy/src/devdull/wmypy packages/wpymarkdown/src/devdull/wpymarkdown packages/wcodespell/src/devdull/wcodespell packages/wpysentry/src/devdull/wpysentry
+uv run python -m ruff check packages/wjson/src/devdull packages/wjson/tests/unit packages/wjson/tests/integration packages/wterraform/src/devdull packages/wterraform/tests/unit packages/wterraform/tests/integration packages/wcheckov/src/devdull packages/wcheckov/tests packages/devdull-python/src/devdull packages/devdull-python/tests packages/wruff/src/devdull packages/common/src/devdull packages/devdull-pytest/src/devdull packages/wyamllint/src/devdull packages/wbandit/src/devdull packages/wpymarkdown/src/devdull packages/wcodespell/src/devdull packages/wpysentry/src/devdull packages/devdull-pytest/tests packages/wyamllint/tests/integration packages/wtomllint/src/devdull packages/wtomllint/tests packages/wbandit/tests/integration packages/wpylint/src/devdull packages/wpylint/tests packages/wmypy/src/devdull packages/wmypy/tests packages/wruff/tests/unit packages/wruff/tests/integration packages/wpymarkdown/tests/integration packages/wcodespell/tests/unit packages/wcodespell/tests/integration packages/wpysentry/tests/unit
 ```
 <!-- pyml enable line-length -->
 
@@ -256,7 +256,7 @@ Package-specific tests and examples are described in each package's README.
 ## CI and builds
 
 The [GitHub Actions workflow](.github/workflows/ci.yml) runs the shared checks
-for Python 3.11–3.14 on Linux, Windows and macOS concurrently. Each
+for Python 3.11–3.14 concurrently on Ubuntu runners. Each
 `results-python-<version>` artifact collects that version's JUnit and coverage
 reports. The Validation check requires every matrix job to pass before CI
 builds one `py3-none-any` wheel and one source distribution per workspace
@@ -266,8 +266,8 @@ checks their package metadata and CLI versions.
 The root `project.version` is the release version. To prepare a release, update
 it and each workspace member's `project.version` together, then run `uv lock`
 and commit the changes before running CI. Keep inter-package dependency ranges
-compatible with that release. For example, the Git tag `v1.0.0-rc.1` corresponds
-to the Python package version `1.0.0rc1` in wheel filenames and metadata.
+compatible with that release. For example, the Git tag `v1.0.0-rc.2` corresponds
+to the Python package version `1.0.0rc2` in wheel filenames and metadata.
 
 For manual runs, set `create_release` to `true` to publish the verified wheels
 and source distributions in a GitHub release tagged `v<project.version>`. CI
@@ -278,6 +278,11 @@ for local builds.
 Modification and redistribution are permitted with the copyright and license notice retained.
 
 ## Change Log
+
+### 1.0.0-rc.2
+
+- Updated package identities, native Git hooks, and release automation.
+- Refreshed backend compatibility and release verification.
 
 ### 1.0.0-rc.1
 
