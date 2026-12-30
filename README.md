@@ -261,6 +261,25 @@ builds one `py3-none-any` wheel and one source distribution per workspace
 package. CI installs those same wheels on every supported Python version and
 checks their package metadata and CLI versions.
 
+Pull requests use the dedicated [PR workflow](.github/workflows/pr.yml) for
+checks only. The main branch is governed by the source-controlled
+[ruleset](.github/rulesets/main.json), which requires the `Checks` job, resolved
+review conversations, a strict up-to-date branch, and a squash merge. Direct
+pushes, force pushes, branch deletion, merge commits, and rebase merges are
+blocked. With one maintainer, the required approval count is zero so the policy
+cannot deadlock self-maintained releases.
+
+GitHub Actions workflow files and ruleset configuration can live in the
+repository, but GitHub does not automatically apply repository settings. Run
+the administrative script after changing policy:
+
+```powershell
+pwsh .github/scripts/configure-repository.ps1
+```
+
+The script uses authenticated `gh` CLI access and is idempotent. An administrator
+must run it once from a trusted machine for new policy to take effect.
+
 The root `project.version` is the release version. To prepare a release, update
 it and each workspace member's `project.version` together, then run `uv lock`
 and commit the changes before running CI. Keep inter-package dependency ranges
