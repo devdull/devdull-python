@@ -53,7 +53,7 @@ def test_audit_lists_clean_findings_and_incomplete_files(
         assert "assignment: Incompatible types" in output
     if status == 2:
         assert " ERRORS " in output
-    junit = ET.parse("TEST-wmypy.xml").getroot()
+    junit = ET.parse("TEST-mypy.xml").getroot()
     cases = {
         case.get("file"): case
         for case in junit.findall(".//testcase")
@@ -93,7 +93,7 @@ def test_controller_uses_mypy_config_and_common_platform_folders(
         path.write_text("VALUE: int = 1\n", encoding="utf-8")
     assert dull(["--check", "--platform", "azure-devops", "wmypy"]) == 0
     assert "mypy PASSED (exit 0" in capsys.readouterr().out
-    cases = ET.parse("TEST-wmypy.xml").findall(".//testcase")
+    cases = ET.parse("TEST-mypy.xml").findall(".//testcase")
     assert {case.get("file") for case in cases} == expected
 
 

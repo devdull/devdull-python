@@ -23,7 +23,7 @@ uv run devdull-python --check wjson
 Requires Python 3.11–3.14. By default, the current directory is searched
 recursively for `.json` files (case-insensitive). Git metadata, virtual
 environments and Terraform's downloaded-module cache are excluded. Explicit file
-paths and directories are supported. The default report is `TEST-wjson.xml`.
+paths and directories are supported. The default report is `TEST-json.xml`.
 
 For a directory of generated JSON, pass the directory once so Wjson validates
 the files in one process and writes a single per-file report. Clean JSON is

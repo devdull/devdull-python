@@ -41,10 +41,10 @@ writable `/reports` mount. Use an absolute host path for either mount if needed.
 
 Reports include:
 
-- `TEST-wruff.xml`, `TEST-wjson.xml`, `TEST-wterraform.xml`
-- `TEST-wyamllint.xml`, `TEST-wbandit.xml`, `TEST-wpymarkdown.xml`
-- `TEST-wcodespell.xml`, `TEST-wpysentry.xml`, `TEST-wcheckov.xml`
-- `TEST-wpylint.xml`, `TEST-wmypy.xml`, `TEST-wtomllint.xml`
+- `TEST-ruff.xml`, `TEST-json.xml`, `TEST-terraform.xml`
+- `TEST-yamllint.xml`, `TEST-bandit.xml`, `TEST-pymarkdown.xml`
+- `TEST-codespell.xml`, `TEST-pysentry.xml`, `TEST-checkov.xml`
+- `TEST-pylint.xml`, `TEST-mypy.xml`, `TEST-tomllint.xml`
 
 Existing report files are replaced on subsequent runs. The container exits
 **0** for success,
@@ -69,7 +69,7 @@ path explicitly. For example, from the project directory:
 docker run --rm --user "$(id -u):$(id -g)" --entrypoint wruff \
   --mount "type=bind,src=$(pwd),dst=/workspace,readonly" \
   --mount "type=bind,src=$(cd ../dull-reports && pwd),dst=/reports" \
-  dev-dull:py3.11 . --ignore F841 -o /reports/TEST-wruff.xml
+  dev-dull:py3.11 . --ignore F841 -o /reports/TEST-ruff.xml
 ```
 
 Configuration files in the mounted project are discovered normally. Wpysentry

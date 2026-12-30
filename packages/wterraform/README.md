@@ -23,7 +23,7 @@ uv run devdull-python --check wterraform
 ```
 
 The default path is the current directory; the default report is
-`TEST-wterraform.xml`. Exit codes are **0** clean, **1** findings, **2** incomplete
+`TEST-terraform.xml`. Exit codes are **0** clean, **1** findings, **2** incomplete
 scan or tooling/configuration error. Incomplete scans mark unchecked files skipped
 and add a tooling-error testcase.
 

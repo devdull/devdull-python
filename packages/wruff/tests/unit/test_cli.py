@@ -26,7 +26,7 @@ def test_missing_output_value_writes_error_report(
     """Test missing output value writes error report."""
     monkeypatch.chdir(tmp_path)
     assert main([argument]) == 2
-    assert ET.parse("TEST-wruff.xml").find(".//error") is not None
+    assert ET.parse("TEST-ruff.xml").find(".//error") is not None
 
 
 @pytest.mark.parametrize("argument", ["--verbose", "-v"])
@@ -131,7 +131,7 @@ def test_ruff_options_are_not_consumed_as_wruff_options(
     assert main(arguments) == 0
     forwarded = arguments[1:] if arguments[0] == "--" else arguments
     assert captured == [["--line-length=88", *forwarded]]
-    assert (tmp_path / "TEST-wruff.xml").is_file()
+    assert (tmp_path / "TEST-ruff.xml").is_file()
 
 
 @pytest.mark.parametrize(
@@ -162,7 +162,7 @@ def test_version_combines_available_versions(  # pylint: disable=too-many-argume
         "backends": {"ruff": expected},
     }
     assert list(fp.calls) == [["ruff", "--version"]]
-    assert not (tmp_path / "TEST-wruff.xml").exists()
+    assert not (tmp_path / "TEST-ruff.xml").exists()
 
 
 def test_version_succeeds_without_ruff(
@@ -177,7 +177,7 @@ def test_version_succeeds_without_ruff(
     assert main(["--version"]) == 0
     assert json.loads(capsys.readouterr().out)["backends"] == {"ruff": None}
     assert not fp.calls
-    assert not (tmp_path / "TEST-wruff.xml").exists()
+    assert not (tmp_path / "TEST-ruff.xml").exists()
 
 
 def test_help_does_not_run_ruff_or_write_report(
@@ -191,7 +191,7 @@ def test_help_does_not_run_ruff_or_write_report(
     assert main(["--help"]) == 0
     assert not fp.calls
     assert "Destination JUnit report." in capsys.readouterr().out
-    assert not (tmp_path / "TEST-wruff.xml").exists()
+    assert not (tmp_path / "TEST-ruff.xml").exists()
 
 
 def test_missing_tool_writes_selected_report(
@@ -211,7 +211,7 @@ def test_unwritable_report(
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr("devdull.wruff.cli.scan", lambda *args: None)
     (tmp_path / "blocked").write_text("existing file")
-    assert main(["-o", "blocked/TEST-wruff.xml"]) == 2
+    assert main(["-o", "blocked/TEST-ruff.xml"]) == 2
     assert "cannot write report" in capsys.readouterr().err
 
 
@@ -225,7 +225,7 @@ def test_tooling_error(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
 
     monkeypatch.setattr("devdull.wruff.cli.scan", fail)
     assert main([]) == 2
-    error = ET.parse("TEST-wruff.xml").find(".//error")
+    error = ET.parse("TEST-ruff.xml").find(".//error")
     assert error is not None
     assert error.attrib["message"] == "boom"
 
@@ -277,7 +277,7 @@ def test_failed_ruff_command_has_completion_summary(
     assert "PASSED" not in captured.out
     assert "generated JUnit XML file:" in captured.out
     assert "Ruff could not complete" in captured.err
-    report = ET.parse("TEST-wruff.xml")
+    report = ET.parse("TEST-ruff.xml")
     assert report.getroot().get("errors") == "1"
     assert "Ruff could not complete" in report.findtext(".//error", "")
     assert "exit status 2" in report.findtext(".//error", "")
@@ -339,7 +339,7 @@ def test_file_status_colours_and_grouped_diagnostics(  # pylint: disable=too-man
     ]
     # Include duplicate discovery and a diagnostic-only path: each file must
     # appear once, with the same outcome as its JUnit testcase.
-    _print_summary(Scan([good, good], diagnostics), Path("TEST-wruff.xml"))
+    _print_summary(Scan([good, good], diagnostics), Path("TEST-ruff.xml"))
     output = capsys.readouterr().out
     failure_status = "\033[31mFAILED\033[0m" if colour_expected else "FAILED"
     success_status = "\033[32mPASSED\033[0m" if colour_expected else "PASSED"
@@ -359,14 +359,14 @@ def test_file_status_colours_and_grouped_diagnostics(  # pylint: disable=too-man
     )
     assert "1 failed, 1 passed in 0.00s" in lines[-1]
     assert "2 files, 2 diagnostics" in lines[-1]
-    assert f"generated JUnit XML file: {Path('TEST-wruff.xml').resolve()}" in lines[-2]
+    assert f"generated JUnit XML file: {Path('TEST-ruff.xml').resolve()}" in lines[-2]
 
 
 def test_empty_scan_summary_has_no_progress_or_failures(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     """Test empty scan summary has no progress or failures."""
-    _print_summary(Scan(), Path("TEST-wruff.xml"))
+    _print_summary(Scan(), Path("TEST-ruff.xml"))
     output = capsys.readouterr().out
     assert "no tests ran in 0.00s" in output
     assert "FAILURES" not in output

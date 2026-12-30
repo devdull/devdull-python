@@ -37,7 +37,7 @@ package. Each app has its own `pyproject.toml`, source directory and package
 README. The controller is optional; wrappers do not depend on it.
 
 Wrapper names use `w` followed by the backend name. For example, Ruff runs
-as `wruff`, is packaged as `devdull.wruff`, and defaults to `TEST-wruff.xml`.
+as `wruff`, is packaged as `devdull.wruff`, and defaults to `TEST-ruff.xml`.
 
 ## Namespace packages
 

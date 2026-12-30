@@ -11,7 +11,7 @@ class DuplicateKeyPolicy(StrEnum):
     ALLOW = auto()
 
 
-DEFAULT_REPORT = "TEST-wjson.xml"
+DEFAULT_REPORT = "TEST-json.xml"
 DEFAULT_DUPLICATE_POLICY = DuplicateKeyPolicy.WARN
 DUPLICATE_CODE = "duplicate-key"
 SYNTAX_CODE = "json-syntax"

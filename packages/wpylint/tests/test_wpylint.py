@@ -55,7 +55,7 @@ def test_clean_and_mixed_scan_respect_configuration(tmp_path: Path) -> None:
     assert "1 | import os" in mixed.stdout
     assert "Pylint findings by rule" in mixed.stdout
     assert "1  W0611 unused-import" in mixed.stdout
-    report = ET.parse(tmp_path / "TEST-wpylint.xml").getroot()
+    report = ET.parse(tmp_path / "TEST-pylint.xml").getroot()
     assert report.attrib == {
         "tests": "2",
         "failures": "1",
@@ -81,7 +81,7 @@ def test_missing_pylint_config_publishes_tooling_error(tmp_path: Path) -> None:
     completed = _run(tmp_path, "--rcfile", "missing.toml", str(source))
     assert completed.returncode == 2, completed.stdout + completed.stderr
     assert "ERRORS" in completed.stdout
-    report = ET.parse(tmp_path / "TEST-wpylint.xml").getroot()
+    report = ET.parse(tmp_path / "TEST-pylint.xml").getroot()
     error = report.find(".//error")
     assert error is not None
     assert error.attrib["type"] == "PylintError"
@@ -103,7 +103,7 @@ def test_errors_only_reports_every_file_and_points_at_syntax_error(
     assert "W0611" not in completed.stdout
     assert "(1:9)" in completed.stdout
     assert "   1 | VALUE = )\n     |         ^" in completed.stdout
-    report = ET.parse(tmp_path / "TEST-wpylint.xml").getroot()
+    report = ET.parse(tmp_path / "TEST-pylint.xml").getroot()
     assert report.attrib == {
         "tests": "2",
         "failures": "1",

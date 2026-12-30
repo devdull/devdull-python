@@ -30,7 +30,7 @@ def test_reports_markdown_passes_and_failures_as_junit(
     tmp_path: Path, failure_samples: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """Test reports markdown passes and failures as junit."""
-    report = tmp_path / "TEST-wpymarkdown.xml"
+    report = tmp_path / "TEST-pymarkdown.xml"
     environment = failure_samples / ".venv-test"
     environment.mkdir()
     (environment / "dependency.md").write_text("A generated dependency document.\n")
@@ -70,7 +70,7 @@ def test_config_file_is_passed_to_pymarkdown(
     """Test config file is passed to pymarkdown."""
     config = tmp_path / "pymarkdown.yaml"
     config.write_text("plugins:\n  md022:\n    enabled: false\n")
-    report = tmp_path / "TEST-wpymarkdown.xml"
+    report = tmp_path / "TEST-pymarkdown.xml"
 
     assert (
         main(
@@ -97,7 +97,7 @@ def test_tool_error_is_visible_in_terminal_and_report(
     tmp_path: Path, failure_samples: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """Test tool error is visible in terminal and report."""
-    report = tmp_path / "TEST-wpymarkdown.xml"
+    report = tmp_path / "TEST-pymarkdown.xml"
     assert (
         main(
             [

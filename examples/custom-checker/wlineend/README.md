@@ -44,7 +44,7 @@ devdull-python --check wlineend --output-dir ./reports
 ```
 
 The command exits `1` because `bad.txt` has a finding. Both files appear in the
-terminal output and in `TEST-wlineend.xml` (or the report under `reports/`).
+terminal output and in `TEST-lineend.xml` (or the report under `reports/`).
 After adding the missing newline, the command exits `0`.
 
 It also supports `wlineend --pre-commit` and declares

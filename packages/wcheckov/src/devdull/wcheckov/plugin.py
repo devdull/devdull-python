@@ -3,7 +3,7 @@
 from devdull.common import Tool
 from devdull.common.tools import BackendSource
 
-DEFAULT_REPORT = "TEST-wcheckov.xml"
+DEFAULT_REPORT = "TEST-checkov.xml"
 
 tool = Tool(
     name="wcheckov",

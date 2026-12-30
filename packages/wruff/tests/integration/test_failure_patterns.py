@@ -122,7 +122,7 @@ def _inspect(
         ],
     )
     assert completed.returncode == reference.returncode, completed.stderr
-    report = ET.parse(directory / "TEST-wruff.xml").getroot()
+    report = ET.parse(directory / "TEST-ruff.xml").getroot()
     diagnostics: list[dict[str, object]] = json.loads(reference.stdout)
     return diagnostics, completed, report
 

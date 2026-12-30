@@ -14,7 +14,7 @@ wyamllint -o reports/TEST-yaml.xml src/
 wyamllint --version
 ```
 
-The default report is `TEST-wyamllint.xml`. `--config` selects a yamllint
+The default report is `TEST-yamllint.xml`. `--config` selects a yamllint
 configuration file. Otherwise, Wyamllint uses the nearest `[tool.yamllint]`
 table from the working directory through the Git repository root, if present.
 When it finds no table, yamllint uses its native configuration lookup. The

@@ -9,7 +9,7 @@ tomllint supplies them, and writes one JUnit testcase per file.
 
 ```sh
 wtomllint
-wtomllint pyproject.toml -o reports/TEST-wtomllint.xml
+wtomllint pyproject.toml -o reports/TEST-tomllint.xml
 wtomllint --version
 devdull-python --check wtomllint
 ```
@@ -19,7 +19,7 @@ use the shared `--platform` settings. Generated directories and virtual
 environments are skipped during discovery. `--pre-commit` checks TOML files
 selected from the staged index.
 
-The default report is `TEST-wtomllint.xml`. Exit codes are `0` for a clean scan,
+The default report is `TEST-tomllint.xml`. Exit codes are `0` for a clean scan,
 `1` for invalid TOML, and `2` for a tooling error. `--version` emits JSON with
 the wrapper and tomllint package versions.
 

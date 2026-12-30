@@ -29,7 +29,7 @@ def test_reports_each_scanned_file(
     tmp_path: Path, samples: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """Test reports each scanned file."""
-    report = tmp_path / "reports" / "TEST-wcodespell.xml"
+    report = tmp_path / "reports" / "TEST-codespell.xml"
     assert main(["-o", str(report), str(samples)]) == 1
     output = capsys.readouterr().out
     assert "Wcodespell session starts" in output
@@ -60,7 +60,7 @@ def test_reports_native_encoding_warning_and_leaves_ambiguous_column_unset(
     """Test reports native encoding warning and leaves ambiguous column unset."""
     source = tmp_path / "source.txt"
     source.write_bytes("caf\u00e9 teh teh\nThis is teh sample.\n".encode("latin-1"))
-    report = tmp_path / "TEST-wcodespell.xml"
+    report = tmp_path / "TEST-codespell.xml"
 
     assert main(["-o", str(report), str(source), str(tmp_path)]) == 1
 
@@ -95,7 +95,7 @@ def test_config_controls_words_and_file_discovery(
     """Test config controls words and file discovery."""
     config_path = tmp_path / ("config" + suffix)
     config_path.write_text(config)
-    report = tmp_path / "TEST-wcodespell.xml"
+    report = tmp_path / "TEST-codespell.xml"
     assert main(["-c", str(config_path), "-o", str(report), str(samples)]) == 0
     root = ET.parse(report).getroot()
     assert root.attrib == {"tests": "2", "failures": "0", "errors": "0", "skipped": "0"}
@@ -114,7 +114,7 @@ def test_hidden_binary_and_overlapping_paths_are_not_misreported(
     generated = samples / "build"
     generated.mkdir()
     (generated / "copy.txt").write_text("teh\n")
-    report = tmp_path / "TEST-wcodespell.xml"
+    report = tmp_path / "TEST-codespell.xml"
     assert main(["-o", str(report), str(samples), str(samples / "valid.txt")]) == 1
     root = ET.parse(report).getroot()
     assert root.attrib["tests"] == "3"
@@ -126,7 +126,7 @@ def test_generated_test_reports_are_excluded_on_repeated_scans(
     """Test generated test reports are excluded on repeated scans."""
     monkeypatch.chdir(tmp_path)
     (tmp_path / "source.txt").write_text("correct text\n")
-    (tmp_path / "TEST-wcodespell.xml").write_text("teh existing report\n")
+    (tmp_path / "TEST-codespell.xml").write_text("teh existing report\n")
     nested = tmp_path / "reports"
     nested.mkdir()
     other_report = nested / "TEST-other.xml"
@@ -136,7 +136,7 @@ def test_generated_test_reports_are_excluded_on_repeated_scans(
 
     for _ in range(2):
         assert main(["--config", str(config), "."]) == 0
-        root = ET.parse(tmp_path / "TEST-wcodespell.xml").getroot()
+        root = ET.parse(tmp_path / "TEST-codespell.xml").getroot()
         assert [case.get("file") for case in root.findall(".//testcase")] == [
             "source.txt"
         ]
@@ -195,7 +195,7 @@ def test_write_configuration_is_rejected_without_changing_sources(
     """Test write configuration is rejected without changing sources."""
     config = tmp_path / "codespell.cfg"
     config.write_text("[codespell]\nwrite-changes =\n")
-    report = tmp_path / "TEST-wcodespell.xml"
+    report = tmp_path / "TEST-codespell.xml"
     before = (samples / "typo.txt").read_bytes()
     assert main(["-c", str(config), "-o", str(report), str(samples)]) == 2
     captured = capsys.readouterr()
@@ -208,7 +208,7 @@ def test_missing_config_is_reported_as_tool_error(
     tmp_path: Path, samples: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """Test missing config is reported as tool error."""
-    report = tmp_path / "TEST-wcodespell.xml"
+    report = tmp_path / "TEST-codespell.xml"
     assert (
         main(["-c", str(tmp_path / "missing.cfg"), "-o", str(report), str(samples)])
         == 2

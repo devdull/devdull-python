@@ -18,7 +18,7 @@ This matches CI and the container. Checkov runs in its own environment so its
 ```sh
 wcheckov .
 wcheckov infrastructure --check CKV_AWS_24
-wcheckov infrastructure -o reports/TEST-wcheckov.xml
+wcheckov infrastructure -o reports/TEST-checkov.xml
 devdull-python --check wcheckov
 ```
 
@@ -31,7 +31,7 @@ external modules or upload results.
 
 The terminal shows the Checkov command, elapsed time, per-file results,
 findings with source excerpts, and remediation links when the backend
-supplies them. `TEST-wcheckov.xml` contains one testcase per file. Exit codes
+supplies them. `TEST-checkov.xml` contains one testcase per file. Exit codes
 are `0` for a clean scan, `1` for findings or Terraform parsing errors, and
 `2` for tooling errors. See the
 [analysis tool validation template](ANALYSIS_TOOL_VALIDATION.md).

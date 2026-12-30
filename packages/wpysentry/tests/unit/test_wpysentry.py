@@ -75,7 +75,7 @@ def test_passing_audit_and_config(
     project.mkdir()
     config = tmp_path / "pysentry.toml"
     config.write_text("[defaults]\nfail_on = 'high'\n")
-    output = tmp_path / "TEST-wpysentry.xml"
+    output = tmp_path / "TEST-pysentry.xml"
     calls = audit_response(_clean())
     assert main(["-c", str(config), "-o", str(output), str(project)]) == 0
     assert "--config" in calls[0] and str(config) in calls[0]
@@ -103,7 +103,7 @@ def test_vulnerable_project_includes_original_audit(
     """Test vulnerable project includes original audit."""
     fixture = Path(__file__).resolve().parents[1] / "failures" / "vulnerable.json"
     audit_response(json.loads(fixture.read_text()), status=1)
-    output = tmp_path / "TEST-wpysentry.xml"
+    output = tmp_path / "TEST-pysentry.xml"
     assert main(["-o", str(output), str(tmp_path)]) == 1
     failure = ET.parse(output).getroot().find(".//testcase/failure")
     assert failure is not None
@@ -121,7 +121,7 @@ def test_below_threshold_findings_remain_passing(
     report = _clean()
     report["vulnerabilities"] = [{"id": "TEST-0002", "severity": "low"}]
     audit_response(report)
-    output = tmp_path / "TEST-wpysentry.xml"
+    output = tmp_path / "TEST-pysentry.xml"
     assert main(["-o", str(output), str(tmp_path)]) == 0
     captured = capsys.readouterr()
     assert "below the configured failure threshold" in captured.out
@@ -144,7 +144,7 @@ def test_partial_audit_never_passes(
     report["partial"] = True
     report["failed_sources"] = ["example-source"]
     audit_response(report, status=status)
-    output = tmp_path / "TEST-wpysentry.xml"
+    output = tmp_path / "TEST-pysentry.xml"
     assert main(["-o", str(output), str(tmp_path)]) == 2
     assert "incomplete" in capsys.readouterr().err
     root = ET.parse(output).getroot()
@@ -157,7 +157,7 @@ def test_missing_report_is_tool_error(
 ) -> None:
     """Test missing report is tool error."""
     audit_response(None)
-    output = tmp_path / "TEST-wpysentry.xml"
+    output = tmp_path / "TEST-pysentry.xml"
     assert main(["-o", str(output), str(tmp_path)]) == 2
     assert ET.parse(output).getroot().find(".//testcase/error") is not None
 
@@ -181,7 +181,7 @@ def test_native_warnings_are_retained_in_cli_and_junit(
     report = _clean()
     report["warnings"] = ["Optional advisory source unavailable"]
     audit_response(report)
-    output = tmp_path / "TEST-wpysentry.xml"
+    output = tmp_path / "TEST-pysentry.xml"
     assert main(["-o", str(output), str(tmp_path)]) == 0
     captured = capsys.readouterr()
     assert "warnings summary" in captured.out
@@ -218,7 +218,7 @@ def test_subprojects_get_independent_junit_results(
         return subprocess.CompletedProcess(arguments, status, stdout="", stderr="")
 
     monkeypatch.setattr("devdull.pytest.pytest.subprocess.run", run)
-    output = tmp_path / "TEST-wpysentry.xml"
+    output = tmp_path / "TEST-pysentry.xml"
     assert main([str(tmp_path), "-o", str(output)]) == 2
     messages = capsys.readouterr()
     assert "collected 3 projects" in messages.out
@@ -237,7 +237,7 @@ def test_empty_workspace_lock_passes(
     (tmp_path / "uv.lock").write_text(
         'version = 1\nrevision = 5\nrequires-python = ">=3.14"\n'
     )
-    output = tmp_path / "TEST-wpysentry.xml"
+    output = tmp_path / "TEST-pysentry.xml"
     audit_response({**_clean(), "total_packages": 0})
 
     assert main([str(tmp_path), "-o", str(output)]) == 0
@@ -287,7 +287,7 @@ def test_workspace_members_use_separate_lock_scopes(
         return subprocess.CompletedProcess(arguments, 0, stdout="", stderr="")
 
     monkeypatch.setattr("devdull.pytest.pytest.subprocess.run", run)
-    output = tmp_path / "TEST-wpysentry.xml"
+    output = tmp_path / "TEST-pysentry.xml"
     assert main([str(tmp_path), "-o", str(output)]) == 0
     assert observed == {
         tmp_path: {"pytest"},
@@ -337,7 +337,7 @@ def test_precommit_member_path_resolves_to_workspace_scope(
         lambda **_kw: [str(manifest)],
     )
     monkeypatch.setattr("devdull.pytest.pytest.subprocess.run", run)
-    output = tmp_path / "TEST-wpysentry.xml"
+    output = tmp_path / "TEST-pysentry.xml"
 
     assert main(["--pre-commit", "-o", str(output)]) == 0
     assert observed == [(member, True)]

@@ -14,7 +14,7 @@ module name.
 ```sh
 wmypy --version
 wmypy
-wmypy --strict src -o TEST-wmypy.xml
+wmypy --strict src -o TEST-mypy.xml
 devdull-python --check wmypy
 ```
 

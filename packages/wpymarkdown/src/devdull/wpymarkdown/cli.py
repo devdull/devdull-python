@@ -23,7 +23,7 @@ from devdull.wpymarkdown.reporting import WpymarkdownJUnitReport
 from devdull.wpymarkdown.runner import pymarkdown_version, scan
 from pymarkdown.api import PyMarkdownApiException
 
-DEFAULT_REPORT = "TEST-wpymarkdown.xml"
+DEFAULT_REPORT = "TEST-pymarkdown.xml"
 
 
 def main(argv: list[str] | None = None) -> int:

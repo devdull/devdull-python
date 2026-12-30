@@ -144,7 +144,8 @@ def test_controller_forwards_resolved_folders_to_python_wrappers(
     assert completed.returncode == 0, completed.stdout + completed.stderr
     assert completed.stdout.count("platform config: azure_devops") == len(wrappers)
     for wrapper in wrappers:
-        cases = ET.parse(tmp_path / f"TEST-{wrapper}.xml").findall(".//testcase")
+        report = tmp_path / f"TEST-{wrapper.removeprefix('w')}.xml"
+        cases = ET.parse(report).findall(".//testcase")
         assert {
             case.attrib["file"] for case in cases if case.attrib["file"].endswith(".py")
         } == expected
@@ -208,7 +209,7 @@ def test_all_wrapper_cli_and_junit_outcomes_agree(  # pylint: disable=too-many-a
             raise OSError("Scan could not complete")
 
     monkeypatch.setattr(module, "scan", controlled_scan)
-    output = tmp_path / f"TEST-{wrapper}.xml"
+    output = tmp_path / f"TEST-{wrapper.removeprefix('w')}.xml"
     expected_status = 2 if expected["errors"] == "1" else int(expected["failures"])
     assert module.main(["-o", str(output)]) == expected_status
     captured = capsys.readouterr()

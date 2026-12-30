@@ -6,7 +6,7 @@
 Wpylint runs Pylint with the project's configuration and reports every file
 Pylint checks, including passing files. The terminal shows the timed command,
 discovered paths, statuses, source context and rule guidance. The JUnit
-report defaults to `TEST-wpylint.xml`.
+report defaults to `TEST-pylint.xml`.
 
 ```sh
 wpylint .

@@ -12,7 +12,7 @@ wpysentry -o reports/TEST-dependencies.xml path/to/project
 wpysentry --version
 ```
 
-The default report is `TEST-wpysentry.xml`. Each `pyproject.toml` found under
+The default report is `TEST-pysentry.xml`. Each `pyproject.toml` found under
 the requested directory gets a separate terminal result and JUnit testcase.
 Pass a specific project directory to limit discovery to that subtree. When a
 workspace already has a shared `uv.lock`, Wpysentry reads the lockfile directly

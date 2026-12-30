@@ -90,7 +90,7 @@ versions and timings depend on the environment.
 
 <!-- pyml disable line-length -->
 ```text
-$ wruff . -o <reports>/TEST-wruff.xml
+$ wruff . -o <reports>/TEST-ruff.xml
 ============================= Wruff session starts =============================
 platform darwin -- Python 3.14.6, wruff-0.1.0, ruff 0.15.1 -- <repo>/.venv/bin/python
 rootdir: <repo>
@@ -98,7 +98,7 @@ configfile: automatic per-file discovery by Ruff
 testpaths: resolved by Ruff from arguments
 ruff args: .
 mode: read-only
-report: JUnit XML -- <reports>/TEST-wruff.xml
+report: JUnit XML -- <reports>/TEST-ruff.xml
 discovered testpaths: <repo>, ...
 ruff [show files] (0.0 s): <repo>/.venv/bin/ruff check . --no-fix --no-fix-only --show-files
 ruff [json] (0.0 s): <repo>/.venv/bin/ruff check . --no-fix --no-fix-only --output-format json
@@ -135,7 +135,7 @@ FAILED <repo>/packages/wruff/tests/failures/multiple_violations.py
   F841: Local variable `unused_result` is assigned to but never used (8:5)
   F821: Undefined name `missing_value` (9:12)
 ...
- generated JUnit XML file: <reports>/TEST-wruff.xml
+ generated JUnit XML file: <reports>/TEST-ruff.xml
 ========== 11 failed, 116 passed in 0.11s (127 files, 15 diagnostics) ==========
 Ruff fix guidance (run fix options with ruff check; Wruff is read-only):
 [*] 4 fixable with the `ruff check --fix` option (2 hidden fixes can be enabled with the `ruff check --fix --unsafe-fixes` option).

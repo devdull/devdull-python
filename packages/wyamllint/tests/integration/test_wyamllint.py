@@ -50,7 +50,7 @@ def test_reports_passes_and_each_yaml_failure_as_junit(
     tmp_path: Path, failure_samples: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """Test that wyamllint reports passes and each YAML failure as JUnit."""
-    report = tmp_path / "reports" / "TEST-wyamllint.xml"
+    report = tmp_path / "reports" / "TEST-yamllint.xml"
     config = _config(tmp_path)
 
     assert main(["--config", str(config), "-o", str(report), str(failure_samples)]) == 1
@@ -93,7 +93,7 @@ def test_config_file_changes_the_lint_result(
     tmp_path: Path, failure_samples: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """Test that changing the configuration file affects the lint result."""
-    report = tmp_path / "TEST-wyamllint.xml"
+    report = tmp_path / "TEST-yamllint.xml"
     config = _config(tmp_path, trailing_spaces=False)
 
     assert (
@@ -121,7 +121,7 @@ def test_tool_error_is_visible_in_terminal_and_report(
     tmp_path: Path, failure_samples: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """Test that tool errors are visible in both the terminal output and the report."""
-    report = tmp_path / "TEST-wyamllint.xml"
+    report = tmp_path / "TEST-yamllint.xml"
     assert (
         main(
             [
@@ -161,7 +161,7 @@ def test_warnings_pass_and_recursive_scan_skips_generated_yaml(
     generated.mkdir()
     (generated / "dependency.yaml").write_text("key: [\n", encoding="utf-8")
     (tmp_path / "warning.yaml").write_text("key: 1\n", encoding="utf-8")
-    report = tmp_path / "TEST-wyamllint.xml"
+    report = tmp_path / "TEST-yamllint.xml"
 
     assert main(["-o", str(report), str(tmp_path)]) == 0
     captured = capsys.readouterr().out

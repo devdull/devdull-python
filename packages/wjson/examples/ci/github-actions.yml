@@ -25,5 +25,5 @@ jobs:
         if: always()
         with:
           name: wruff-results
-          path: TEST-wruff.xml
+          path: TEST-ruff.xml
           if-no-files-found: error

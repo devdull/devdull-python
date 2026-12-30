@@ -24,7 +24,7 @@ from devdull.wyamllint.plugin import tool
 from devdull.wyamllint.reporting import WyamllintJUnitReport
 from devdull.wyamllint.runner import resolve_config, scan, yamllint_version
 
-DEFAULT_REPORT = "TEST-wyamllint.xml"
+DEFAULT_REPORT = "TEST-yamllint.xml"
 
 
 def main(argv: list[str] | None = None) -> int:

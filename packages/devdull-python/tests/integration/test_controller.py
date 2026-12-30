@@ -332,7 +332,7 @@ def test_package_scan_uses_parent_yamllint_settings(tmp_path: Path) -> None:
 
     assert completed.returncode == 0, completed.stdout + completed.stderr
     assert f"configfile: {config} [tool.yamllint]" in completed.stdout
-    cases = ET.parse(package / "TEST-wyamllint.xml").findall(".//testcase")
+    cases = ET.parse(package / "TEST-yamllint.xml").findall(".//testcase")
     assert [case.attrib["file"] for case in cases] == ["settings.yaml"]
 
 
@@ -345,8 +345,8 @@ def test_actual_wrappers_write_their_separate_default_reports(
     (tmp_path / "example.yaml").write_text("---\nvalue: 1\n", encoding="utf-8")
     completed = run_dull(tmp_path, "--check", "wruff", "wyamllint")
     assert completed.returncode == expected, completed.stderr
-    ruff = ET.parse(tmp_path / "TEST-wruff.xml").getroot()
-    yaml = ET.parse(tmp_path / "TEST-wyamllint.xml").getroot()
+    ruff = ET.parse(tmp_path / "TEST-ruff.xml").getroot()
+    yaml = ET.parse(tmp_path / "TEST-yamllint.xml").getroot()
     assert ruff.get("tests") == yaml.get("tests") == "1"
     assert ruff.get("failures") == str(expected)
     assert yaml.get("failures") == "0"
@@ -359,7 +359,7 @@ def test_renamed_codespell_wrapper_runs_through_controller(tmp_path: Path) -> No
     (tmp_path / "example.txt").write_text("teh\n", encoding="utf-8")
     completed = run_dull(tmp_path, "--check", "wcodespell")
     assert completed.returncode == 1, completed.stderr
-    root = ET.parse(tmp_path / "TEST-wcodespell.xml").getroot()
+    root = ET.parse(tmp_path / "TEST-codespell.xml").getroot()
     assert root.get("failures") == "1"
     assert "codespell FAILED" in completed.stdout
 
@@ -401,8 +401,8 @@ def test_reports_can_be_written_outside_the_analysed_project(  # pylint: disable
         str(summary),
     )
     assert completed.returncode == expected, completed.stderr
-    ruff = ET.parse(reports / "TEST-wruff.xml").getroot()
-    json_report = ET.parse(reports / "TEST-wjson.xml").getroot()
+    ruff = ET.parse(reports / "TEST-ruff.xml").getroot()
+    json_report = ET.parse(reports / "TEST-json.xml").getroot()
     assert ruff.get("tests") == json_report.get("tests") == "1"
     assert ruff.get("failures") == str(expected)
     assert json_report.get("failures") == "0"

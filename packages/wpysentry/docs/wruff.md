@@ -41,7 +41,7 @@ wruff                                  # Scan the current directory
 wruff src tests                        # Choose paths in your project
 wruff src --ignore F841                 # Pass Ruff options directly
 wruff src --config ruff.toml            # Choose Ruff configuration
-wruff src -o reports/TEST-wruff.xml       # Choose the JUnit destination
+wruff src -o reports/TEST-ruff.xml       # Choose the JUnit destination
 wruff --version                        # Show Wruff and Ruff versions
 ```
 
@@ -50,7 +50,7 @@ options such as `--select`, `--ignore`, `--exclude` and `--config` just as with
 `ruff check`. No `--` separator is needed. Wruff handles `-o` / `--output`,
 `--help` and `--version` itself; Ruff validates the remaining arguments.
 
-The default report is `TEST-wruff.xml`. Each failed file contains all its Ruff
+The default report is `TEST-ruff.xml`. Each failed file contains all its Ruff
 diagnostics. Incomplete scans report a tooling error and mark unchecked files
 as skipped. Options that modify source files or conflict with Wruff's reporting
 are rejected.

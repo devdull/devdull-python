@@ -13,7 +13,7 @@ wpymarkdown -o reports/TEST-markdown.xml README.md docs/
 wpymarkdown --version
 ```
 
-The default report is `TEST-wpymarkdown.xml`. Configuration is passed to the
+The default report is `TEST-pymarkdown.xml`. Configuration is passed to the
 PyMarkdown API before discovering or scanning files. Recursive scans skip
 build outputs and virtual environments. Scans are read-only. Each rule or
 pragma failure marks its file as failed. The terminal shows the timed API

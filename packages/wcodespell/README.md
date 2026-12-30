@@ -13,7 +13,7 @@ wcodespell -o reports/TEST-spelling.xml src/
 wcodespell --version
 ```
 
-The default report is `TEST-wcodespell.xml`. INI and TOML configurations,
+The default report is `TEST-codespell.xml`. INI and TOML configurations,
 including skip rules, hidden-file selection, and ignored words, are passed to
 codespell. Binary and skipped files are excluded from the per-file results.
 Recursive scans skip build outputs and virtual environments.

@@ -23,7 +23,7 @@ from devdull.wpysentry.reporting import WpysentryJUnitReport
 from devdull.wpysentry.runner import pysentry_version, scan
 from devdull.wpysentry.workspace import project_directories, resolve_workspace_selection
 
-DEFAULT_REPORT = "TEST-wpysentry.xml"
+DEFAULT_REPORT = "TEST-pysentry.xml"
 
 
 def main(argv: list[str] | None = None) -> int:

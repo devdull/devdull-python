@@ -117,7 +117,7 @@ devdull-python --check wlineend --output-dir ./reports
 ```
 
 Confirm that both files appear in the terminal and
-`reports/TEST-wlineend.xml`. Add the missing newline and rerun for exit `0`.
+`reports/TEST-lineend.xml`. Add the missing newline and rerun for exit `0`.
 Then add a `.txt` file containing invalid UTF-8 and rerun for exit `2`.
 
 Run `devdull-python --pre-commit` after committing a dependency manifest or `.txt` source

@@ -5,7 +5,7 @@
 
 from devdull.common import Tool
 
-DEFAULT_REPORT = "TEST-wpylint.xml"
+DEFAULT_REPORT = "TEST-pylint.xml"
 
 tool = Tool(
     name="wpylint",

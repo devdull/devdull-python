@@ -17,7 +17,7 @@ wbandit --include-virtualenvs .
 wbandit --version
 ```
 
-The default report is `TEST-wbandit.xml`. Wbandit automatically uses a
+The default report is `TEST-bandit.xml`. Wbandit automatically uses a
 `[tool.bandit]` table in the working directory's `pyproject.toml`.
 Use `--config` to select a different INI, YAML or TOML file. Scans are read-only.
 Any Bandit finding marks its source file as failed. Files Bandit cannot analyze are reported as
