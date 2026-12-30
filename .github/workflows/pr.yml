@@ -6,7 +6,6 @@ name: Pull request checks
 
 permissions:
   contents: read
-  checks: write
 
 defaults:
   run:
@@ -45,3 +44,12 @@ jobs:
       uv_version: 0.13.10
       terraform_version: 1.17.2
       tflint_version: 0.66.0
+
+  pipeline-report:
+    name: Pipeline report
+    if: always()
+    needs: [resolve-python-versions, checks]
+    uses: ./.github/workflows/report.yml
+    with:
+      python_versions: ${{ needs.resolve-python-versions.outputs.python_versions }}
+      stage_results: ${{ toJSON(needs) }}

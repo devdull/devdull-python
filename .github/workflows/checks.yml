@@ -34,9 +34,6 @@ jobs:
   test:
     name: Tests (Python ${{ matrix.python }})
     timeout-minutes: 15
-    permissions:
-      contents: read
-      checks: write
     strategy:
       fail-fast: false
       matrix:
@@ -44,18 +41,22 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.1
+        id: checkout
       - name: Install uv and set up Python
+        id: setup
         uses: astral-sh/setup-uv@v10.4.0
         with:
           version: ${{ inputs.uv_version }}
           python-version: ${{ matrix.python }}
           activate-environment: true
       - name: Install Terraform for checks and integration tests
+        id: terraform
         uses: hashicorp/setup-terraform@v4
         with:
           terraform_version: ${{ inputs.terraform_version }}
           terraform_wrapper: false
       - name: Install TFLint for integration tests
+        id: tflint
         uses: terraform-linters/setup-tflint@v6
         with:
           tflint_version: ${{ inputs.tflint_version }}
@@ -65,41 +66,49 @@ jobs:
         id: install
         run: uv sync --all-packages --all-groups
       - name: List installed capabilities
+        id: list
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: devdull-python --list
       - name: Self-check with devdull-python
+        id: self-check
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: |
           $checkers = @(
             'wpylint', 'wmypy', 'wruff', 'wbandit', 'wcheckov', 'wcodespell',
             'wjson', 'wpymarkdown', 'wpysentry', 'wterraform', 'wtomllint', 'wyamllint'
           )
-          devdull-python --check @checkers --output-dir (Join-Path $env:RUNNER_TEMP 'devdull-junit')
+          devdull-python --check @checkers --output-dir (Join-Path $env:RUNNER_TEMP "results-python-${{ matrix.python }}")
       - name: Run unit tests
+        id: unit
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: python -m pytest -m unit --junitxml=TEST-unit.xml
+        run: python -m pytest -m unit --junitxml (Join-Path $env:RUNNER_TEMP "results-python-${{ matrix.python }}/TEST-unit.xml")
       - name: Run integration tests
+        id: integration
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: python -m pytest -m integration --junitxml=TEST-integration.xml --cov-append
-      - name: Publish test results
-        if: ${{ always() && steps.install.outcome == 'success' }}
-        uses: mikepenz/action-junit-report@v6
-        with:
-          token: ${{ github.token }}
-          check_name: Test results (Python ${{ matrix.python }})
-          fail_on_failure: true
-          fail_on_parse_error: true
-          require_tests: true
-          detailed_summary: true
-          include_passed: true
-          group_suite: true
-          failed_summary_logs: true
-          include_time_in_summary: true
-          job_summary: true
-          report_paths: |
-            ${{ runner.temp }}/devdull-junit/TEST-*.xml
-            TEST-unit.xml
-            TEST-integration.xml
+        run: python -m pytest -m integration --junitxml (Join-Path $env:RUNNER_TEMP "results-python-${{ matrix.python }}/TEST-integration.xml") --cov-append
+      - name: Summarize checks and test results
+        if: always()
+        env:
+          PYTHON_VERSION: ${{ matrix.python }}
+          STEP_RESULTS: >-
+            {"Checkout":"${{ steps.checkout.outcome }}",
+            "Python and uv":"${{ steps.setup.outcome }}",
+            "Terraform":"${{ steps.terraform.outcome }}",
+            "TFLint":"${{ steps.tflint.outcome }}",
+            "Install dependencies":"${{ steps.install.outcome }}",
+            "List checkers":"${{ steps.list.outcome }}",
+            "Self-check":"${{ steps.self-check.outcome }}",
+            "Unit tests":"${{ steps.unit.outcome }}",
+            "Integration tests":"${{ steps.integration.outcome }}"}
+        run: |
+          $directory = Join-Path $env:RUNNER_TEMP "results-python-$env:PYTHON_VERSION"
+          New-Item -ItemType Directory -Force -Path $directory | Out-Null
+          @{ python = $env:PYTHON_VERSION; steps = ($env:STEP_RESULTS | ConvertFrom-Json -AsHashtable) } |
+            ConvertTo-Json | Set-Content -LiteralPath (Join-Path $directory 'steps.json') -Encoding utf8
+          if (Test-Path -LiteralPath 'coverage.xml') {
+            Copy-Item -LiteralPath 'coverage.xml' -Destination $directory
+          }
+          & ./.github/scripts/Write-TestSummary.ps1 -ReportsRoot $env:RUNNER_TEMP -PythonVersions $env:PYTHON_VERSION
       - name: Upload test and lint reports
         uses: actions/upload-artifact@v7.0.2
         if: always()
@@ -108,7 +117,4 @@ jobs:
           retention-days: 14
           overwrite: true
           if-no-files-found: error
-          path: |
-            ${{ runner.temp }}/devdull-junit/TEST-*.xml
-            TEST-*.xml
-            coverage.xml
+          path: ${{ runner.temp }}/results-python-${{ matrix.python }}/

@@ -254,7 +254,9 @@ Package-specific tests and examples are described in each package's README.
 The [GitHub Actions workflow](.github/workflows/ci.yml) runs the shared checks
 for Python 3.11–3.14 concurrently on Ubuntu runners. Each
 `results-python-<version>` artifact collects that version's JUnit and coverage
-reports. The Validation check requires every matrix job to pass before CI
+reports. The workflow run's **Summary** shows the combined test results and
+pipeline stage outcomes, including failures and missing reports. The Validation
+check requires every matrix job to pass before CI
 builds one `py3-none-any` wheel and one source distribution per workspace
 package. CI installs those same wheels on every supported Python version and
 checks their package metadata and CLI versions.
