@@ -333,7 +333,7 @@ def test_precommit_member_path_resolves_to_workspace_scope(
 
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(
-        "devdull.common.precommit.latest_commit_paths",
+        "devdull.common.precommit.staged_paths",
         lambda **_kw: [str(manifest)],
     )
     monkeypatch.setattr("devdull.pytest.pytest.subprocess.run", run)

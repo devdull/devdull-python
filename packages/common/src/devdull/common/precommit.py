@@ -1,4 +1,4 @@
-"""Select existing files from the latest Git commit for focused checks."""
+"""Select existing staged files from the Git index for focused checks."""
 
 import argparse
 from pathlib import Path
@@ -11,27 +11,27 @@ _EXCLUDED_PATH_PARTS = (("tests", "failures"),)
 
 
 def add_precommit_argument(parser: argparse.ArgumentParser) -> None:
-    """Expose the shared latest-commit scan option on a wrapper."""
+    """Expose the shared staged-file scan option on a wrapper."""
     parser.add_argument(
         "--pre-commit",
         action="store_true",
-        help="Inspect only files added, copied, modified, or renamed in HEAD.",
+        help="Inspect only staged files added, copied, modified, or renamed.",
     )
 
 
-def latest_commit_paths(
+def staged_paths(
     *,
     suffixes: tuple[str, ...] = (),
     excludes: tuple[str, ...] = (),
 ) -> list[str]:
-    """Return existing regular files from HEAD that match the supplied filters."""
+    """Return staged regular files that match the supplied filters."""
     return [
         str(path)
-        for _, path, _relative in _latest_commit_records(suffixes, excludes)
+        for _, path, _relative in _staged_records(suffixes, excludes)
     ]
 
 
-def latest_commit_changes(
+def staged_changes(
     *,
     suffixes: tuple[str, ...] = (),
     excludes: tuple[str, ...] = (),
@@ -39,48 +39,37 @@ def latest_commit_changes(
     """Return Git-style status codes and repository-relative changed paths."""
     return [
         (status, relative.as_posix())
-        for status, _path, relative in _latest_commit_records(suffixes, excludes)
+        for status, _path, relative in _staged_records(suffixes, excludes)
     ]
 
 
-def _latest_commit_records(
+def _staged_records(
     suffixes: tuple[str, ...],
     excludes: tuple[str, ...],
 ) -> list[tuple[str, Path, Path]]:
-    """Return filtered HEAD change records with absolute and relative paths."""
+    """Return filtered staged records with absolute and relative paths."""
     try:
         repository = Repo(Path.cwd(), search_parent_directories=True)
     except (InvalidGitRepositoryError, NoSuchPathError) as exc:
         raise ValueError("--pre-commit requires a Git working tree.") from exc
     if repository.bare:
         raise ValueError("--pre-commit requires a non-bare Git working tree.")
+    root = Path(repository.working_tree_dir or repository.working_dir).resolve()
     try:
-        root = Path(repository.working_tree_dir or repository.working_dir).resolve()
-        output = repository.git.diff_tree(
-            "--no-commit-id",
+        output = repository.git.diff(
+            "--cached",
             "--name-status",
-            "-r",
-            "--root",
             "--diff-filter=ACMR",
             "--find-renames",
             "-z",
-            "HEAD",
         )
     except GitCommandError as exc:
-        raise ValueError(f"Unable to inspect the latest Git commit: {exc}") from exc
+        raise ValueError(f"Unable to inspect staged Git changes: {exc}") from exc
     suffix_set = {suffix.casefold() for suffix in suffixes}
     selected: dict[Path, tuple[str, Path]] = {}
-    fields = iter(output.split("\0"))
-    for status in fields:
-        if not status:
-            break
-        old_relative = next(fields, "")
-        if status[0] in {"R", "C"}:
-            relative = next(fields, "")
-        else:
-            relative = old_relative
+    for status, relative in _parse_staged_diff(output):
         if not relative:
-            break
+            continue
         path = (root / relative).resolve()
         relative_path = _selected_relative_path(
             path, root, suffix_set, excludes
@@ -91,6 +80,21 @@ def _latest_commit_records(
         (selected[path][0], path, selected[path][1])
         for path in sorted(selected)
     ]
+
+
+def _parse_staged_diff(output: str) -> list[tuple[str, str]]:
+    """Parse NUL-separated name-status records returned by GitPython."""
+    changes = []
+    fields = iter(output.split("\0"))
+    for status in fields:
+        if not status:
+            break
+        relative = next(fields, "")
+        if status[0] in {"R", "C"}:
+            relative = next(fields, "")
+        if relative:
+            changes.append((status[0], relative))
+    return changes
 
 
 def _selected_relative_path(
@@ -138,12 +142,12 @@ def resolve_scan_paths(
     suffixes: tuple[str, ...] = (),
     excludes: tuple[str, ...] = (),
 ) -> list[str]:
-    """Select explicit paths or latest-commit paths for a wrapper."""
+    """Select explicit paths or staged paths for a wrapper."""
     if not pre_commit:
         return paths
     if paths:
         raise ValueError("--pre-commit cannot be combined with explicit paths.")
-    return latest_commit_paths(suffixes=suffixes, excludes=excludes)
+    return staged_paths(suffixes=suffixes, excludes=excludes)
 
 
 def resolve_tool_paths(args: argparse.Namespace, tool: Tool) -> list[str]:
@@ -159,5 +163,5 @@ def resolve_tool_paths(args: argparse.Namespace, tool: Tool) -> list[str]:
 def precommit_has_paths(
     suffixes: tuple[str, ...], excludes: tuple[str, ...] = ()
 ) -> bool:
-    """Return whether HEAD contains an existing file owned by a wrapper."""
-    return bool(latest_commit_paths(suffixes=suffixes, excludes=excludes))
+    """Return whether the index contains an eligible staged file."""
+    return bool(staged_paths(suffixes=suffixes, excludes=excludes))

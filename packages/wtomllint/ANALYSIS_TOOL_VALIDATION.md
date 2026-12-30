@@ -179,7 +179,7 @@ final line aggregates those report counts across all selected wrappers. Verify
 the aggregate by reading each temporary `TEST-*.xml`; do not infer it from the
 terminal file rows.
 
-`devdull-python --pre-commit` selects `HEAD` paths and supported suffixes. PySentry is the
+`devdull-python --pre-commit` selects staged paths and supported suffixes. PySentry is the
 exception to file-level filtering: it selects affected projects and preserves
 workspace lock scoping. If all members of one uv workspace are selected, it
 collapses to one root workspace scan, matching normal `devdull-python --check` work.

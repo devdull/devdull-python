@@ -74,7 +74,7 @@ The sample follows the same module boundaries as the production wrappers:
 Use `add_precommit_argument()` and `resolve_tool_paths()` from
 `devdull.common.precommit` to implement the wrapper option. Supply suffixes for
 the file types that wrapper owns in its `Tool` descriptor, rather than repeating
-them in the CLI. Unrelated files from the latest commit are then ignored
+them in the CLI. Unstaged or unrelated files are then ignored
 without producing configuration or unsupported-file errors.
 
 `devdull-python --pre-commit` writes temporary reports outside the project and reads each
@@ -122,7 +122,7 @@ Then add a `.txt` file containing invalid UTF-8 and rerun for exit `2`.
 
 Run `devdull-python --pre-commit` after committing a dependency manifest or `.txt` source
 to exercise the controller selection path. Normal `devdull-python --check` scans the
-wrapper's full configured defaults. Use `--pre-commit` to scan changed `HEAD` paths.
+wrapper's full configured defaults. Use `--pre-commit` to scan staged paths.
 
 ## Connecting a different backend
 

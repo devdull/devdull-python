@@ -1,4 +1,4 @@
-"""Test latest-commit selection and controller global flags."""
+"""Test staged-file selection and controller global flags."""
 
 import tomllib
 from argparse import Namespace
@@ -9,9 +9,9 @@ import pytest
 from devdull.common import MAX_LINE_LENGTH
 from devdull.common.discovery import is_project_excluded
 from devdull.common.precommit import (
-    latest_commit_changes,
-    latest_commit_paths,
     resolve_scan_paths,
+    staged_changes,
+    staged_paths,
 )
 from devdull.common.tools import Tool
 from devdull.orchestrator import cli
@@ -34,10 +34,10 @@ def test_linter_line_lengths_match_common_policy() -> None:
     assert project["tool"]["yamllint"]["rules"]["line-length"] == "disable"
 
 
-def test_latest_commit_paths_include_only_existing_matching_changes(
+def test_staged_paths_include_only_existing_matching_changes(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Test latest commit paths include only existing matching changes."""
+    """Test staged paths include only existing matching changes."""
     repository = Repo.init(tmp_path)
     actor = Actor("Test", "test@example.invalid")
     keep = tmp_path / "keep.py"
@@ -56,11 +56,10 @@ def test_latest_commit_paths_include_only_existing_matching_changes(
     failure.write_text("invalid\n", encoding="utf-8")
     repository.index.add(["renamed.py", "new.json", "tests/failures/invalid.py"])
     repository.index.remove(["keep.py", "remove.py"])
-    repository.index.commit("latest", author=actor, committer=actor)
     monkeypatch.chdir(tmp_path)
 
-    assert latest_commit_paths(suffixes=(".py", ".pyi")) == [str(renamed.resolve())]
-    assert latest_commit_changes() == [
+    assert staged_paths(suffixes=(".py", ".pyi")) == [str(renamed.resolve())]
+    assert staged_changes() == [
         ("A", "new.json"),
         ("R", "renamed.py"),
     ]
@@ -85,10 +84,23 @@ def test_precommit_rejects_explicit_paths(
         raise AssertionError("explicit paths must be rejected")
 
 
-def test_latest_commit_paths_honors_wrapper_excludes(
+def test_staged_paths_include_first_commit(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Test latest commit paths honors wrapper excludes."""
+    """Test staged paths work before a repository has HEAD."""
+    repository = Repo.init(tmp_path)
+    source = tmp_path / "source.py"
+    source.write_text("value = 1\n", encoding="utf-8")
+    repository.index.add(["source.py"])
+    monkeypatch.chdir(tmp_path)
+
+    assert staged_changes() == [("A", "source.py")]
+
+
+def test_staged_paths_honor_wrapper_excludes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Test staged paths honor wrapper excludes."""
     repository = Repo.init(tmp_path)
     actor = Actor("Test", "test@example.invalid")
     (tmp_path / "source.py").write_text("value = 1\n", encoding="utf-8")
@@ -97,13 +109,18 @@ def test_latest_commit_paths_honors_wrapper_excludes(
     sample.write_text("misspelled = 1\n", encoding="utf-8")
     repository.index.add(["source.py", "tests/intentional.py"])
     repository.index.commit("initial", author=actor, committer=actor)
+    (tmp_path / "source.py").write_text("value = 2\n", encoding="utf-8")
+    (tmp_path / "tests" / "intentional.py").write_text(
+        "misspelled_again = 1\n", encoding="utf-8"
+    )
+    repository.index.add(["source.py", "tests/intentional.py"])
     monkeypatch.chdir(tmp_path)
 
-    assert latest_commit_paths(
+    assert staged_paths(
         suffixes=(".py",), excludes=("tests/intentional.py",)
     ) == [str((tmp_path / "source.py").resolve())]
 
-    assert latest_commit_paths(suffixes=(".py",), excludes=("tests/",)) == [
+    assert staged_paths(suffixes=(".py",), excludes=("tests/",)) == [
         str((tmp_path / "source.py").resolve())
     ]
 
@@ -150,7 +167,7 @@ def test_precommit_global_flag_runs_only_capable_tools(
     """Test precommit global flag runs only capable tools."""
     capable = Tool(
         name="capable",
-        description="supports latest-commit checks",
+        description="supports staged-file checks",
         entry_point="example:main",
         report_filename="TEST-capable.xml",
         supports_pre_commit=True,
@@ -158,7 +175,7 @@ def test_precommit_global_flag_runs_only_capable_tools(
     )
     legacy = Tool(
         name="legacy",
-        description="does not support latest-commit checks",
+        description="does not support staged-file checks",
         entry_point="example:legacy",
     )
     capabilities = [
@@ -172,6 +189,8 @@ def test_precommit_global_flag_runs_only_capable_tools(
     actor = Actor("Test", "test@example.invalid")
     repository.index.add(["changed.py"])
     repository.index.commit("initial", author=actor, committer=actor)
+    (tmp_path / "changed.py").write_text("value = 2\n", encoding="utf-8")
+    repository.index.add(["changed.py"])
     monkeypatch.setattr(cli, "discover", lambda: capabilities)
     monkeypatch.setattr(
         cli,
@@ -200,8 +219,8 @@ def test_precommit_global_flag_runs_only_capable_tools(
     assert pre_commit is True
     assert output_dir.name.startswith("devdull-pre-commit-")
     output = capsys.readouterr().out
-    assert "files checked from HEAD:" in output
-    assert " A changed.py" in output
+    assert "staged files checked:" in output
+    assert " M changed.py" in output
 
 
 def test_precommit_global_flag_passes_when_head_has_no_owned_files(
@@ -231,7 +250,7 @@ def test_precommit_global_flag_passes_when_head_has_no_owned_files(
 
     assert cli.main(["--pre-commit"]) == 0
     assert (
-        "No installed tool has files to inspect from HEAD." in capsys.readouterr().out
+        "No installed tool has staged files to inspect." in capsys.readouterr().out
     )
 
 

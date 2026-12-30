@@ -158,7 +158,7 @@ uv run --active --no-sync devdull-python --pre-commit
 ```
 
 The command inspects existing files added, copied, modified, or renamed in the
-latest commit (`HEAD`). It prints a deduplicated Git-style status line for every eligible file before scanning. Each capable wrapper receives its own `--pre-commit`
+staged index. It prints a deduplicated Git-style status line for every eligible file before scanning. Each capable wrapper receives its own `--pre-commit`
 option and filters paths to its registered suffixes. The pre-commit controller
 prints one checker-first row with completion percentage, elapsed time, coverage,
 and JUnit-derived passed/failed/skipped/error/warning counts. All relevant

@@ -97,7 +97,7 @@ def main(argv: list[str] | None = None) -> int:
     workflows.add_argument(
         "--pre-commit",
         action="store_true",
-        help="Check files from the latest commit with all capable wrappers.",
+        help="Check staged files with all capable wrappers.",
     )
     workflows.add_argument(
         "--list",
@@ -240,7 +240,7 @@ def _dispatch(args: argparse.Namespace) -> int:
     if args.pre_commit:
         selected = capable_with_files(selected)
         if not selected:
-            print("No installed tool has files to inspect from HEAD.")
+            print("No installed tool has staged files to inspect.")
             return 0
     scope = (
         resolve_platform_scan(args.platform)
@@ -274,7 +274,7 @@ def _configured_capabilities() -> tuple[list[Capability], bool]:
 
 
 def _configure_workflow(prog: str, args: argparse.Namespace) -> argparse.Namespace:
-    """Parse the selected workflow's arguments or configure a latest-commit scan."""
+    """Parse the workflow arguments or configure a staged-file scan."""
     if args.check is not None:
         return _parse_check_args(prog, args.check)
     if args.list is not None:
@@ -296,7 +296,7 @@ def _configure_workflow(prog: str, args: argparse.Namespace) -> argparse.Namespa
 def _run_precommit(
     selected: list[Capability], args: argparse.Namespace, scope: PlatformScan | None
 ) -> int:
-    """Run a latest-commit check without leaving per-tool reports in the tree."""
+    """Run a staged-file check without leaving per-tool reports in the tree."""
     print_selected_changes(selected)
     with tempfile.TemporaryDirectory(prefix="devdull-pre-commit-") as directory:
         args.output_dir = Path(directory)
@@ -637,7 +637,7 @@ def _print_run_start(
     if pre_commit:
         print(
             f"devdull-python --pre-commit: {len(capabilities)} linters "
-            "(HEAD changes; supported file types only)",
+            "(staged files; supported file types only)",
             flush=True,
         )
         return
@@ -903,7 +903,7 @@ def _finish_run(  # pylint: disable=too-many-locals
     )
     if args.pre_commit:
         print(
-            "Pre-commit scans changed HEAD files; "
+            "Pre-commit scans staged files; "
             "full run scans configured defaults."
         )
     return status
