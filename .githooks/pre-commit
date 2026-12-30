@@ -16,8 +16,7 @@ uv sync \
   --python "$python" \
   --all-packages \
   --all-groups \
-  --no-editable \
-  --reinstall
+  --no-editable
 
 if [ -f ".venv/bin/activate" ]; then
   . ".venv/bin/activate"

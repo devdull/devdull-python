@@ -11,8 +11,7 @@ uv sync `
   --python $python `
   --all-packages `
   --all-groups `
-  --no-editable `
-  --reinstall
+  --no-editable
 
 $activateScript = @(
   (Join-Path $repository '.venv/Scripts/Activate.ps1'),
