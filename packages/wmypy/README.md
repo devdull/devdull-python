@@ -15,7 +15,7 @@ module name.
 wmypy --version
 wmypy
 wmypy --strict src -o TEST-wmypy.xml
-devdull run wmypy
+devdull --check wmypy
 ```
 
 `--version` emits JSON with the installed mypy version. Other options include

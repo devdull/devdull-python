@@ -131,7 +131,7 @@ def test_controller_forwards_resolved_folders_to_python_wrappers(
             sys.executable,
             "-m",
             "devdull.orchestrator",
-            "run",
+            "--check",
             "--platform",
             "Azure DevOps",
             *wrappers,

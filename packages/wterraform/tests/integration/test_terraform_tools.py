@@ -159,7 +159,7 @@ def test_orchestrator_discovers_and_runs_terraform_wrapper(  # pylint: disable=u
 ) -> None:
     """Test that the orchestrator can discover and run the wterraform wrapper."""
     completed = subprocess.run(
-        [sys.executable, "-m", "devdull.orchestrator", "run", "wterraform"],
+        [sys.executable, "-m", "devdull.orchestrator", "--check", "wterraform"],
         cwd=samples / "passing",
         capture_output=True,
         text=True,

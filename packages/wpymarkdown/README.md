@@ -25,7 +25,7 @@ minimum supported version because it adds YAML configuration-file support.
 ## Optional orchestration
 
 Run this wrapper with its defaults alongside other installed tools using
-`devdull run wpymarkdown`. See the [controller guide](docs/dull.md) for
+`devdull --check wpymarkdown`. See the [controller guide](docs/dull.md) for
 discovery, tool selection and execution.
 
 ## Change Log

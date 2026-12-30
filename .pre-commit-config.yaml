@@ -4,7 +4,7 @@ repos:
     hooks:
       - id: devdull-pre-commit
         name: /dev/dull latest commit checks
-        entry: devdull precommit
+        entry: devdull --pre-commit
         language: system
         pass_filenames: false
         always_run: true

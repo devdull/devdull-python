@@ -54,7 +54,7 @@ discover the input inventory before linting so tooling failures can mark
 unvalidated files as skipped rather than silently dropping them. Wpysentry is
 the main exception to per-file reporting: it records one project audit.
 
-The controller passes only each wrapper's report option during `devdull run`; paths
+The controller passes only each wrapper's report option during `devdull --check`; paths
 and backend configuration remain owned by the standalone wrapper. It normalizes
 final status to `0` for no findings, `1` for findings, and `2` for tooling or
 configuration errors.

@@ -91,7 +91,7 @@ def test_controller_uses_mypy_config_and_common_platform_folders(
         path = Path(filename)
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text("VALUE: int = 1\n", encoding="utf-8")
-    assert dull(["run", "--platform", "azure-devops", "wmypy"]) == 0
+    assert dull(["--check", "--platform", "azure-devops", "wmypy"]) == 0
     assert "wmypy PASSED (exit 0" in capsys.readouterr().out
     cases = ET.parse("TEST-wmypy.xml").findall(".//testcase")
     assert {case.get("file") for case in cases} == expected

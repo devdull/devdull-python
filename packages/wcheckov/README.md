@@ -19,7 +19,7 @@ This matches CI and the container. Checkov runs in its own environment so its
 wcheckov .
 wcheckov infrastructure --check CKV_AWS_24
 wcheckov infrastructure -o reports/TEST-wcheckov.xml
-devdull run wcheckov
+devdull --check wcheckov
 ```
 
 Directories are searched recursively for `.tf` source files. Hidden

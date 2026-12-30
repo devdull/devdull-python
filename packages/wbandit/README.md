@@ -34,7 +34,7 @@ reliably scan on Python 3.14.
 ## Optional orchestration
 
 Run this wrapper with its defaults alongside other installed tools using
-`devdull run wbandit`. See the [controller guide](docs/dull.md) for
+`devdull --check wbandit`. See the [controller guide](docs/dull.md) for
 discovery, tool selection and execution.
 
 ## Change Log

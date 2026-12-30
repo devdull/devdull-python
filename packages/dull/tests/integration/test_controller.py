@@ -130,7 +130,7 @@ def test_list_discovers_third_party_metadata_without_scanning(
 ) -> None:
     """Test list discovers third party metadata without scanning."""
     options = ["--verbose"] if verbose else []
-    completed = run_dull(tmp_path, "list", *options, extensions=external_plugins)
+    completed = run_dull(tmp_path, "--list", *options, extensions=external_plugins)
     assert completed.returncode == 0, completed.stderr
     rows = [line.split(maxsplit=3) for line in completed.stdout.splitlines()]
     assert ["sample-a", "1.2.3", "READY", "External checks"] in rows
@@ -146,7 +146,12 @@ def test_external_tools_preserve_defaults_and_continue_after_findings(
     """Test external tools preserve defaults and continue after findings."""
     options = ["--jobs", "1", *(["--fail-fast"] if fail_fast else [])]
     completed = run_dull(
-        tmp_path, "run", "sample-a", "sample-b", *options, extensions=external_plugins
+        tmp_path,
+        "--check",
+        "sample-a",
+        "sample-b",
+        *options,
+        extensions=external_plugins,
     )
     assert completed.returncode == 1, completed.stderr
     calls = [
@@ -167,7 +172,7 @@ def test_selected_tools_preserve_requested_order(
     """Test selected tools preserve requested order."""
     completed = run_dull(
         tmp_path,
-        "run",
+        "--check",
         "--jobs",
         "1",
         "sample-b",
@@ -188,7 +193,7 @@ def test_markdown_summary_and_exit_status_for_real_child_processes(
     summary = tmp_path / "reports" / "summary.md"
     completed = run_dull(
         tmp_path,
-        "run",
+        "--check",
         "--summary-markdown",
         str(summary),
         "sample-a",
@@ -235,7 +240,7 @@ def test_parallel_tools_run_together_and_fail_fast_waits_for_running_tools(
         )
     completed = run_dull(
         tmp_path,
-        "run",
+        "--check",
         "--jobs",
         "2",
         "--fail-fast",
@@ -278,7 +283,7 @@ def test_session_header_is_visible_before_controller_worker_finishes(
         filter(None, [str(external_plugins), environment.get("PYTHONPATH")])
     )
     with subprocess.Popen(
-        [sys.executable, "-m", "devdull.orchestrator", "run", "sample-a"],
+        [sys.executable, "-m", "devdull.orchestrator", "--check", "sample-a"],
         cwd=tmp_path,
         env=environment,
         stdout=subprocess.PIPE,
@@ -323,7 +328,7 @@ def test_package_scan_uses_parent_yamllint_settings(tmp_path: Path) -> None:
     (package / "settings.yaml").write_text("---\nkey: 1  \n")
     (package / "ignored.yaml").write_text("broken: [\n")
 
-    completed = run_dull(tmp_path, "run", "wyamllint", "--package", "package")
+    completed = run_dull(tmp_path, "--check", "wyamllint", "--package", "package")
 
     assert completed.returncode == 0, completed.stdout + completed.stderr
     assert f"configfile: {config} [tool.yamllint]" in completed.stdout
@@ -338,7 +343,7 @@ def test_actual_wrappers_write_their_separate_default_reports(
     """Test actual wrappers write their separate default reports."""
     (tmp_path / "example.py").write_text(source, encoding="utf-8")
     (tmp_path / "example.yaml").write_text("---\nvalue: 1\n", encoding="utf-8")
-    completed = run_dull(tmp_path, "run", "wruff", "wyamllint")
+    completed = run_dull(tmp_path, "--check", "wruff", "wyamllint")
     assert completed.returncode == expected, completed.stderr
     ruff = ET.parse(tmp_path / "TEST-wruff.xml").getroot()
     yaml = ET.parse(tmp_path / "TEST-wyamllint.xml").getroot()
@@ -352,7 +357,7 @@ def test_actual_wrappers_write_their_separate_default_reports(
 def test_renamed_codespell_wrapper_runs_through_controller(tmp_path: Path) -> None:
     """Test renamed codespell wrapper runs through controller."""
     (tmp_path / "example.txt").write_text("teh\n", encoding="utf-8")
-    completed = run_dull(tmp_path, "run", "wcodespell")
+    completed = run_dull(tmp_path, "--check", "wcodespell")
     assert completed.returncode == 1, completed.stderr
     root = ET.parse(tmp_path / "TEST-wcodespell.xml").getroot()
     assert root.get("failures") == "1"
@@ -363,7 +368,7 @@ def test_json_listing_can_be_consumed_directly_from_stdout(
     tmp_path: Path, external_plugins: Path
 ) -> None:
     """Test json listing can be consumed directly from stdout."""
-    completed = run_dull(tmp_path, "list", "--json", extensions=external_plugins)
+    completed = run_dull(tmp_path, "--list", "--json", extensions=external_plugins)
     assert completed.returncode == 0, completed.stderr
     payload = json.loads(completed.stdout)
     tools = {tool["name"]: tool for tool in payload["tools"]}
@@ -387,7 +392,7 @@ def test_reports_can_be_written_outside_the_analysed_project(  # pylint: disable
     summary = reports / "summary.md"
     completed = run_dull(
         project,
-        "run",
+        "--check",
         "wruff",
         "wjson",
         "--output-dir",
@@ -407,7 +412,7 @@ def test_reports_can_be_written_outside_the_analysed_project(  # pylint: disable
     )
     assert separator
     assert "collected 2 tools" in session_output
-    assert "devdull [run wruff]:" in session_output
+    assert "devdull [--check wruff]:" in session_output
     assert f"{project / 'example.py'} " in session_output
     summary_lines = summary_output.splitlines()
     for line, tool, progress in zip(
@@ -427,7 +432,7 @@ def test_existing_file_as_report_directory_fails_before_scanning(
     """Test existing file as report directory fails before scanning."""
     output = tmp_path / "reports"
     output.write_text("retain me", encoding="utf-8")
-    completed = run_dull(tmp_path, "run", "wjson", "--output-dir", str(output))
+    completed = run_dull(tmp_path, "--check", "wjson", "--output-dir", str(output))
     assert completed.returncode == 2
     assert "devdull:" in completed.stderr
     assert output.read_text(encoding="utf-8") == "retain me"

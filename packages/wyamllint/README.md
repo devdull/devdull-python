@@ -31,7 +31,7 @@ linter will scan.
 ## Optional orchestration
 
 Run this wrapper with its defaults alongside other installed tools using
-`devdull run wyamllint`. See the [controller guide](docs/dull.md) for
+`devdull --check wyamllint`. See the [controller guide](docs/dull.md) for
 discovery, tool selection and execution.
 
 ## Change Log

@@ -183,7 +183,7 @@ def test_precommit_global_flag_runs_only_capable_tools(
 
     monkeypatch.setattr(cli, "_run", run)
 
-    assert cli.main(["precommit"]) == 0
+    assert cli.main(["--pre-commit"]) == 0
     assert len(observed) == 1
     selected, pre_commit, output_dir = observed[0]
     assert [item.name for item in selected] == ["capable"]
@@ -216,7 +216,7 @@ def test_precommit_global_flag_passes_when_head_has_no_owned_files(
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(cli, "discover", lambda: [capability])
 
-    assert cli.main(["precommit"]) == 0
+    assert cli.main(["--pre-commit"]) == 0
     assert (
         "No installed tool has files to inspect from HEAD." in capsys.readouterr().out
     )

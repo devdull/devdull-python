@@ -2,7 +2,7 @@
 
 The suite image includes all ten wrappers and their backends, including Terraform,
 TFLint and Checkov. Python 3.11, 3.12, 3.13 and 3.14 each have a separate image.
-The default command is `devdull run --output-dir /reports`, scanning `/workspace`
+The default command is `devdull --check --output-dir /reports`, scanning `/workspace`
 with the usual tool defaults and producing separate JUnit XML reports.
 
 ## Build and run locally
@@ -53,13 +53,13 @@ Existing report files are replaced on subsequent runs. The container exits
 To select checkers, append a replacement command to the same `docker run`:
 
 ```text
-dev-dull:py3.11 run wruff wjson wterraform --output-dir /reports --jobs 1
+dev-dull:py3.11 --check wruff wjson wterraform --output-dir /reports --jobs 1
 ```
 
 To inspect capabilities without scanning:
 
 ```sh
-docker run --rm dev-dull:py3.11 list --json
+docker run --rm dev-dull:py3.11 --list --json
 ```
 
 For standalone options, replace the entry point and supply the wrapper's report
@@ -84,22 +84,13 @@ Bundled third-party tools retain their own licences.
 
 ## CI and GitHub Container Registry
 
-The [CI workflow](../.github/workflows/ci.yml) builds and smoke-tests an image for
-each Python version after the test matrix passes. It checks a read-only project
-mount, host-written JUnit reports and a failing scan's exit status. These smoke
-scans cover nine checkers without requiring a live dependency audit service.
-All ten checkers' declared dependencies are checked during the image build.
-
-Every successful build uploads a Linux AMD64 Docker archive alongside the wheel
-artifacts. For example:
+Container builds, smoke tests, and image publishing are paused in CI. The
+local build instructions above are available. To load an existing archive:
 
 ```sh
 docker load --input dev-dull-v0.1.0-py3.11-linux-amd64.tar.gz
 ```
 
-A manual workflow run with `create_release: true` also publishes Linux AMD64 and
-ARM64 images to GHCR and attaches the AMD64 archives to the GitHub release.
-Publishing uses the workflow's `GITHUB_TOKEN` with `packages: write`.
 For this repository, all images use the `ghcr.io/dullcheck/` prefix. Python
 3.11 receives these equivalent references:
 
@@ -110,11 +101,10 @@ For this repository, all images use the `ghcr.io/dullcheck/` prefix. Python
 | `wuff-dev-py3.11:v0.1.0` | Python version in the image name |
 | `wuff-dev-py3.11:latest` | Most recent release of that named image |
 
-After publishing, replace `dev-dull:py3.11` in the run examples with a GHCR
-reference. Repository owners control package visibility in GitHub; make the
+To use an existing GHCR image, replace `dev-dull:py3.11` in the run examples
+with its GHCR reference. Repository owners control package visibility in GitHub; make the
 packages public for anonymous pulls, or authenticate with `docker login ghcr.io`
 for private access. Forks publish under their own lower-case repository name.
-Normal pushes and pull requests build and test without publishing images.
 
 ## Change Log
 

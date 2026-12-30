@@ -85,7 +85,7 @@ def test_outdated_compares_each_backend_and_intersects_constraints(
 
     monkeypatch.setattr("devdull.orchestrator.cli.subprocess.run", run)
     monkeypatch.setattr(outdated, "newest_release", newest)
-    assert main(["outdated", "--json"]) == 0
+    assert main(["--outdated", "--json"]) == 0
     rows = {
         row["backend"]: row for row in json.loads(capsys.readouterr().out)["backends"]
     }

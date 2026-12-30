@@ -11,7 +11,7 @@ tomllint supplies them, and writes one JUnit testcase per file.
 wtomllint
 wtomllint pyproject.toml -o reports/TEST-wtomllint.xml
 wtomllint --version
-devdull run wtomllint
+devdull --check wtomllint
 ```
 
 With no paths it scans the working directory recursively. Platform folders

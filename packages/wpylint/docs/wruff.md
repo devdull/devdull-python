@@ -93,7 +93,7 @@ CI lint scans and exercised by integration tests.
 ## Optional orchestration
 
 Run this wrapper with its defaults alongside other installed tools using
-`devdull run wruff`. See the [controller guide](../dull/README.md) for
+`devdull --check wruff`. See the [controller guide](../dull/README.md) for
 discovery, tool selection and execution.
 
 ## Change Log

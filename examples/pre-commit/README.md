@@ -10,7 +10,7 @@ pre-commit install
 The hook is a Python-based pre-commit entry that launches:
 
 ```sh
-devdull precommit
+devdull --pre-commit
 ```
 
 `verbose: true` is intentional: pre-commit displays one compact result line per
@@ -45,12 +45,12 @@ uv sync --all-packages --all-groups
 uv run pre-commit install
 ```
 
-The workspace and example hooks both run `devdull precommit`. Activate the
+The workspace and example hooks both run `devdull --pre-commit`. Activate the
 project environment before committing so the hook can find `devdull` on `PATH`.
 When rebuilding a workspace wheel without a version bump, refresh the install with
 `uv sync --all-packages --all-groups --no-editable --reinstall`.
 
-The `precommit` controller checks the latest existing commit, not the Git index.
+The `--pre-commit` option checks files from the latest existing commit.
 It passes wrapper-level `--pre-commit` internally. This is
 useful for inspecting `HEAD` consistently, including in post-checkout CI-like
 workflows. Run any desired staged-file prechecks separately before committing.

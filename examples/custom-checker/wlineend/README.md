@@ -40,7 +40,7 @@ cd /tmp/wlineend-demo
 printf 'ready\n' > good.txt
 printf 'missing newline' > bad.txt
 wlineend
-devdull run wlineend --output-dir ./reports
+devdull --check wlineend --output-dir ./reports
 ```
 
 The command exits `1` because `bad.txt` has a finding. Both files appear in the
@@ -49,7 +49,7 @@ After adding the missing newline, the command exits `0`.
 
 It also supports `wlineend --pre-commit` and declares
 `supports_pre_commit=True` plus `pre_commit_suffixes=(".txt",)` in its plugin
-descriptor. The CLI reads that descriptor, so `devdull precommit` and the
+descriptor. The CLI reads that descriptor, so `devdull --pre-commit` and the
 standalone command use one file-selection policy. Add package-specific
 `pre_commit_excludes` and `supports_line_length` only when applicable.
 

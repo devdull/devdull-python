@@ -11,13 +11,18 @@ name: CI
         required: false
         default: "0.13.10"
         type: string
-      python_versions:
-        description: JSON array of Python versions to test and build
+      terraform_version:
+        description: Terraform version for the workspace checks
         required: false
-        default: '["3.11","3.12","3.13","3.14"]'
+        default: "1.17.2"
+        type: string
+      tflint_version:
+        description: TFLint version for the workspace checks
+        required: false
+        default: "0.66.0"
         type: string
       create_release:
-        description: Publish distributions and Python-versioned container images
+        description: Publish Python distributions
         required: false
         default: false
         type: boolean
@@ -25,9 +30,12 @@ name: CI
 permissions:
   contents: read
 
+defaults:
+  run:
+    shell: pwsh
+
 env:
   PYTHONUTF8: "1"
-  UV_VERSION: ${{ github.event.inputs.uv_version || '0.13.10' }}
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
@@ -35,72 +43,14 @@ concurrency:
 
 jobs:
   test:
-    name: Tests (${{ matrix.os }}, Python ${{ matrix.python }})
+    name: Workspace checks
     needs: resolve-build-metadata
-    timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
-        python: ${{ fromJSON(needs.resolve-build-metadata.outputs.python_versions) }}
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@v7.0.1
-      - name: Install uv and set up Python
-        uses: astral-sh/setup-uv@v10.4.0
-        with:
-          version: ${{ env.UV_VERSION }}
-          python-version: ${{ matrix.python }}
-          activate-environment: true
-      - name: Install Terraform for integration tests
-        uses: hashicorp/setup-terraform@v4
-        with:
-          terraform_version: "1.17.2"
-          terraform_wrapper: false
-      - name: Install TFLint for integration tests
-        uses: terraform-linters/setup-tflint@v6
-        with:
-          tflint_version: v0.66.0
-          tflint_wrapper: false
-          cache: false
-      - name: Install Checkov for integration tests
-        shell: bash
-        run: |
-          uv tool install --python 3.13 checkov==3.4.18
-          uv tool dir --bin >> "$GITHUB_PATH"
-      - name: Install package and test dependencies
-        id: install
-        run: uv sync --all-packages --all-groups
-      - name: List installed capabilities
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: devdull list
-      - name: Check types with mypy
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: wmypy
-      - name: Check source with Pylint
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: wpylint packages/wjson/src/devdull/wjson packages/wterraform/src/devdull/wterraform packages/wcheckov/src/devdull/wcheckov packages/dull/src/devdull/orchestrator packages/wruff/src/devdull/wruff packages/common/src/devdull/common packages/pytest/src/devdull/pytest packages/wyamllint/src/devdull/wyamllint packages/wtomllint/src/devdull/wtomllint packages/wbandit/src/devdull/wbandit packages/wpylint/src/devdull/wpylint packages/wmypy/src/devdull/wmypy packages/wpymarkdown/src/devdull/wpymarkdown packages/wcodespell/src/devdull/wcodespell packages/wpysentry/src/devdull/wpysentry
-      - name: Check source and tests with Ruff
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: python -m ruff check packages/wjson/src/devdull packages/wjson/tests/unit packages/wjson/tests/integration packages/wterraform/src/devdull packages/wterraform/tests/unit packages/wterraform/tests/integration packages/wcheckov/src/devdull packages/wcheckov/tests packages/dull/src/devdull packages/dull/tests packages/wruff/src/devdull packages/common/src/devdull packages/pytest/src/devdull packages/wyamllint/src/devdull packages/wbandit/src/devdull packages/wpymarkdown/src/devdull packages/wcodespell/src/devdull packages/wpysentry/src/devdull packages/pytest/tests packages/wyamllint/tests/integration packages/wtomllint/src/devdull packages/wtomllint/tests packages/wbandit/tests/integration packages/wpylint/src/devdull packages/wpylint/tests packages/wmypy/src/devdull packages/wmypy/tests packages/wruff/tests/unit packages/wruff/tests/integration packages/wpymarkdown/tests/integration packages/wcodespell/tests/unit packages/wcodespell/tests/integration packages/wpysentry/tests packages/conftest.py --no-fix --no-fix-only --output-format junit --output-file TEST-ruff-native.xml
-      - name: Run unit tests
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: python -m pytest -m unit --junitxml=TEST-unit.xml
-      - name: Run integration tests
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: python -m pytest -m integration --junitxml=TEST-integration.xml --cov-append
-      - name: Inspect source with Wruff
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: wruff packages/wjson/src/devdull packages/wjson/tests/unit packages/wjson/tests/integration packages/wterraform/src/devdull packages/wterraform/tests/unit packages/wterraform/tests/integration packages/wcheckov/src/devdull packages/wcheckov/tests packages/dull/src/devdull packages/dull/tests packages/wruff/src/devdull packages/common/src/devdull packages/pytest/src/devdull packages/wyamllint/src/devdull packages/wbandit/src/devdull packages/wpymarkdown/src/devdull packages/wcodespell/src/devdull packages/wpysentry/src/devdull packages/pytest/tests packages/wyamllint/tests/integration packages/wtomllint/src/devdull packages/wtomllint/tests packages/wbandit/tests/integration packages/wpylint/src/devdull packages/wpylint/tests packages/wmypy/src/devdull packages/wmypy/tests packages/wruff/tests/unit packages/wruff/tests/integration packages/wpymarkdown/tests/integration packages/wcodespell/tests/unit packages/wcodespell/tests/integration packages/wpysentry/tests packages/conftest.py
-      - name: Upload test and lint reports
-        uses: actions/upload-artifact@v7.0.2
-        if: always()
-        with:
-          name: results-${{ matrix.os }}-${{ matrix.python }}
-          retention-days: 14
-          path: |
-            TEST-*.xml
-            coverage.xml
+    uses: ./.github/workflows/checks.yml
+    with:
+      python_versions: ${{ needs.resolve-build-metadata.outputs.python_versions }}
+      uv_version: ${{ inputs.uv_version }}
+      terraform_version: ${{ github.event.inputs.terraform_version || '1.17.2' }}
+      tflint_version: ${{ github.event.inputs.tflint_version || '0.66.0' }}
 
   validation:
     name: Validation
@@ -111,7 +61,13 @@ jobs:
       - name: Require every matrix check to pass
         env:
           TEST_RESULT: ${{ needs.test.result }}
-        run: test "$TEST_RESULT" = success
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          if ($env:TEST_RESULT -ne 'success')
+          {
+            Write-Error "Workspace checks finished with result '$env:TEST_RESULT'."
+          }
 
   resolve-build-metadata:
     name: Resolve build metadata from pyproject
@@ -124,283 +80,104 @@ jobs:
       - uses: actions/checkout@v7.0.1
       - name: Resolve Python and package versions from pyproject
         id: resolve
-        env:
-          EVENT_NAME: ${{ github.event_name }}
-          INPUT_PYTHON_VERSIONS: ${{ github.event.inputs.python_versions }}
         run: |
-          versions="$(grep -E '^\s*"Programming Language :: Python :: [0-9]+\.[0-9]+"' packages/wruff/pyproject.toml | sed -E 's/.*Python :: ([0-9]+\.[0-9]+)".*/\1/')"
-          pyproject_python_versions="$(printf '%s\n' "$versions" | awk 'NF { printf "%s\"%s\"", sep, $1; sep="," } END { print "" }')"
-          pyproject_python_versions="[$pyproject_python_versions]"
-          any_python_version="$(printf '%s\n' "$versions" | sort -V | tail -n1)"
-          if [ -z "$any_python_version" ]; then
-            echo "No Python classifiers found in pyproject.toml" >&2
-            exit 1
-          fi
-          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
-            python_versions="$INPUT_PYTHON_VERSIONS"
-          else
-            python_versions="$pyproject_python_versions"
-          fi
-          if [ -z "$python_versions" ]; then
-            echo "No Python versions resolved for build matrix" >&2
-            exit 1
-          fi
-          project_version="$(awk '
-            /^\[project\]/ { in_project=1; next }
-            /^\[/ { in_project=0 }
-            in_project && $1 == "version" {
-              gsub(/"/, "", $3)
-              print $3
-              exit
-            }
-          ' packages/wruff/pyproject.toml)"
-          if [ -z "$project_version" ]; then
-            echo "No project.version found in pyproject.toml" >&2
-            exit 1
-          fi
-          echo "python_versions=$python_versions" >> "$GITHUB_OUTPUT"
-          echo "any_python_version=$any_python_version" >> "$GITHUB_OUTPUT"
-          echo "project_version=$project_version" >> "$GITHUB_OUTPUT"
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $config = Get-Content -LiteralPath 'pyproject.toml' -Raw
+          $project = [regex]::Match($config, '(?ms)^\[project\]\r?\n(.*?)(?=^\[|\z)').Groups[1].Value
+          $classifiers = [regex]::Matches($project, '(?m)^\s*"Programming Language :: Python :: (\d+\.\d+)"')
+          $pythonVersions = @($classifiers | ForEach-Object { $_.Groups[1].Value } | Sort-Object { [version]$_ } -Unique)
+          if ($pythonVersions.Count -eq 0) {
+            Write-Error 'No Python classifiers found in pyproject.toml.'
+          }
+          $projectVersion = [regex]::Match($project, '(?m)^\s*version\s*=\s*"([^"]+)"').Groups[1].Value
+          if (-not $projectVersion)
+          {
+            Write-Error 'No project.version found in pyproject.toml.'
+          }
+          $outputs = @(
+            "python_versions=$(ConvertTo-Json -InputObject $pythonVersions -Compress)"
+            "any_python_version=$($pythonVersions[-1])"
+            "project_version=$projectVersion"
+          )
+          Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value $outputs -Encoding utf8
 
   build:
-    name: Build distributions (Python ${{ matrix.python }})
-    needs: [test, validation, resolve-build-metadata]
+    name: Build distributions
+    needs: [validation, resolve-build-metadata]
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    strategy:
-      fail-fast: false
-      matrix:
-        python: ${{ fromJSON(needs.resolve-build-metadata.outputs.python_versions) }}
     steps:
       - uses: actions/checkout@v7.0.1
       - name: Install uv and set up Python
         uses: astral-sh/setup-uv@v10.4.0
         with:
-          version: ${{ env.UV_VERSION }}
-          python-version: ${{ matrix.python }}
-          activate-environment: true
-      - name: Build wheel and source distribution
-        run: uv build --all-packages
-      - name: Install the built wheels
-        run: uv pip install dist/*.whl "ruff==0.15.1"
-      - name: Check the installed command
+          version: ${{ inputs.uv_version }}
+          python-version: ${{ needs.resolve-build-metadata.outputs.any_python_version }}
+      - name: Check the workspace lockfile
         run: |
-          wruff --version
-          wyamllint --version
-          wtomllint --version
-          wbandit --version
-          wpylint --version
-          wmypy --version
-          wpymarkdown --version
-          wcodespell --version
-          wpysentry --version
-          devdull list
-          wterraform --version
-          wcheckov --version
-          wjson --version
-      - name: Add Python version suffix to distribution filenames
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          uv lock --check
+      - name: Build wheels and source distributions
         run: |
-          suffix="py${{ matrix.python }}"
-          mkdir -p dist-upload
-          for file in dist/*.whl; do
-            [ -f "$file" ] || continue
-            filename="$(basename "$file")"
-            stem="${filename%.whl}"
-            cp "$file" "dist-upload/${stem}-${suffix}.whl"
-          done
-          for file in dist/*.tar.gz; do
-            [ -f "$file" ] || continue
-            filename="$(basename "$file")"
-            stem="${filename%.tar.gz}"
-            cp "$file" "dist-upload/${stem}-${suffix}.tar.gz"
-          done
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          uv build --all-packages --no-sources --clear
       - name: Upload distributions
         uses: actions/upload-artifact@v7.0.2
         with:
-          name: distributions-v${{ needs.resolve-build-metadata.outputs.project_version }}-${{ matrix.python }}
-          retention-days: 14
-          path: dist-upload/*
-          if-no-files-found: error
-
-  build-any:
-    name: Build unsuffixed distributions (Python ${{ needs.resolve-build-metadata.outputs.any_python_version }})
-    needs: [test, validation, resolve-build-metadata]
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v7.0.1
-      - name: Install uv and set up Python
-        uses: astral-sh/setup-uv@v10.4.0
-        with:
-          version: ${{ env.UV_VERSION }}
-          python-version: ${{ needs.resolve-build-metadata.outputs.any_python_version }}
-          activate-environment: true
-      - name: Build wheel and source distribution
-        run: uv build --all-packages
-      - name: Install the built wheels
-        run: uv pip install dist/*.whl "ruff==0.15.1"
-      - name: Check the installed command
-        run: |
-          wruff --version
-          wyamllint --version
-          wtomllint --version
-          wbandit --version
-          wpylint --version
-          wmypy --version
-          wpymarkdown --version
-          wcodespell --version
-          wpysentry --version
-          devdull list
-          wterraform --version
-          wcheckov --version
-          wjson --version
-      - name: Upload unsuffixed distributions
-        uses: actions/upload-artifact@v7.0.2
-        with:
-          name: distributions-v${{ needs.resolve-build-metadata.outputs.project_version }}-any
+          name: distributions-v${{ needs.resolve-build-metadata.outputs.project_version }}
           retention-days: 14
           path: |
             dist/*.whl
             dist/*.tar.gz
           if-no-files-found: error
 
-  container:
-    name: Container (Python ${{ matrix.python }})
-    needs: [test, validation, resolve-build-metadata]
+  verify-wheels:
+    name: Verify wheels (Python ${{ matrix.python }})
+    needs: [build, resolve-build-metadata]
     runs-on: ubuntu-latest
-    timeout-minutes: 40
-    permissions:
-      contents: read
-      packages: write
+    timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
         python: ${{ fromJSON(needs.resolve-build-metadata.outputs.python_versions) }}
-    env:
-      PYTHON_VERSION: ${{ matrix.python }}
-      PROJECT_VERSION: ${{ needs.resolve-build-metadata.outputs.project_version }}
     steps:
       - uses: actions/checkout@v7.0.1
-      - name: Set up QEMU for release architectures
-        if: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.create_release == true }}
-        uses: docker/setup-qemu-action@v4
+      - name: Install uv and set up Python
+        uses: astral-sh/setup-uv@v10.4.0
         with:
-          platforms: arm64
-      - uses: docker/setup-buildx-action@v4
-      - name: Build test image
-        uses: docker/build-push-action@v7
+          version: ${{ inputs.uv_version }}
+          python-version: ${{ matrix.python }}
+          activate-environment: true
+      - name: Download the shared distributions
+        uses: actions/download-artifact@v6.0.0
         with:
-          context: .
-          load: true
-          platforms: linux/amd64
-          tags: dev-dull:py${{ matrix.python }}
-          build-args: |
-            PYTHON_VERSION=${{ matrix.python }}
-            UV_VERSION=${{ env.UV_VERSION }}
-            SUITE_VERSION=${{ env.PROJECT_VERSION }}
-          cache-from: type=gha,scope=container-py${{ matrix.python }}
-          cache-to: type=gha,mode=max,scope=container-py${{ matrix.python }}
-      - name: Verify all checker dependencies
-        run: docker run --rm "dev-dull:py${PYTHON_VERSION}" list --json
-      - name: Check read-only mounts, JUnit reports and failure exit status
+          name: distributions-v${{ needs.resolve-build-metadata.outputs.project_version }}
+          path: dist
+      - name: Install the built wheels with locked dependencies
         run: |
-          mkdir -p "$RUNNER_TEMP/project" "$RUNNER_TEMP/reports" "$RUNNER_TEMP/failure-reports"
-          printf '"""Sample module."""\n\nVALUE = 1\n' > "$RUNNER_TEMP/project/good.py"
-          printf '{"enabled": true}\n' > "$RUNNER_TEMP/project/config.json"
-          printf '%s\n' '---' 'enabled: true' > "$RUNNER_TEMP/project/config.yaml"
-          printf 'enabled = true\n' > "$RUNNER_TEMP/project/config.toml"
-          printf '# Sample\n\nValid project.\n' > "$RUNNER_TEMP/project/README.md"
-          printf 'terraform {\n  required_version = ">= 1.0"\n}\n' > "$RUNNER_TEMP/project/main.tf"
-          docker run --rm --user "$(id -u):$(id -g)" \
-            --mount "type=bind,src=$RUNNER_TEMP/project,dst=/workspace,readonly" \
-            --mount "type=bind,src=$RUNNER_TEMP/reports,dst=/reports" \
-            "dev-dull:py${PYTHON_VERSION}" run \
-            wruff wyamllint wtomllint wbandit wpymarkdown wcodespell wterraform wcheckov wjson wpylint wmypy --output-dir /reports
-          python - <<'PYTHON'
-          import os
-          from pathlib import Path
-          import xml.etree.ElementTree as ET
-          project = Path(os.environ["RUNNER_TEMP"]) / "project"
-          reports = list((project.parent / "reports").glob("TEST-*.xml"))
-          assert len(reports) == 11, reports
-          for report in reports:
-              root = ET.parse(report).getroot()
-              assert not root.findall(".//failure"), report
-              assert not root.findall(".//error"), report
-              assert root.findall(".//testcase"), report
-          assert not list(project.glob("TEST-*.xml"))
-          PYTHON
-          printf '{invalid json}\n' > "$RUNNER_TEMP/project/config.json"
-          status=0
-          docker run --rm --user "$(id -u):$(id -g)" \
-            --mount "type=bind,src=$RUNNER_TEMP/project,dst=/workspace,readonly" \
-            --mount "type=bind,src=$RUNNER_TEMP/failure-reports,dst=/reports" \
-            "dev-dull:py${PYTHON_VERSION}" run wjson --output-dir /reports || status=$?
-          test "$status" -eq 1
-          python - <<'PYTHON'
-          import os
-          from pathlib import Path
-          import xml.etree.ElementTree as ET
-          report = Path(os.environ["RUNNER_TEMP"]) / "failure-reports/TEST-wjson.xml"
-          root = ET.parse(report).getroot()
-          assert len(root.findall(".//failure")) == 1
-          assert not root.findall(".//error")
-          PYTHON
-      - name: Upload container smoke reports
-        if: always()
-        uses: actions/upload-artifact@v7.0.2
-        with:
-          name: container-results-${{ matrix.python }}
-          path: ${{ runner.temp }}/reports/TEST-*.xml
-          if-no-files-found: error
-          retention-days: 14
-      - name: Export image archive
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $constraints = Join-Path $env:RUNNER_TEMP 'wheel-constraints.txt'
+          uv export --locked --all-packages --no-dev --no-emit-workspace --no-hashes --output-file $constraints
+          $wheels = @(Get-ChildItem -LiteralPath 'dist' -Filter '*.whl' -File | Select-Object -ExpandProperty FullName)
+          if ($wheels.Count -eq 0) 
+          {
+            Write-Error 'No wheels were downloaded.'
+          }
+          uv pip install --constraint $constraints @wheels
+          uv pip check
+      - name: Verify wheel tags and package versions
         run: |
-          mkdir -p container-upload
-          docker save "dev-dull:py${PYTHON_VERSION}" | gzip > "container-upload/dev-dull-v${PROJECT_VERSION}-py${PYTHON_VERSION}-linux-amd64.tar.gz"
-      - name: Upload image archive
-        uses: actions/upload-artifact@v7.0.2
-        with:
-          name: container-v${{ env.PROJECT_VERSION }}-py${{ matrix.python }}
-          path: container-upload/*.tar.gz
-          if-no-files-found: error
-          retention-days: 14
-      - name: Set GHCR image names
-        id: images
-        if: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.create_release == true }}
-        run: echo "base=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
-      - name: Sign in to GitHub Container Registry
-        if: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.create_release == true }}
-        uses: docker/login-action@v4
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Publish multi-platform release images
-        if: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.create_release == true }}
-        uses: docker/build-push-action@v7
-        with:
-          context: .
-          push: true
-          platforms: linux/amd64,linux/arm64
-          tags: |
-            ${{ steps.images.outputs.base }}:v${{ env.PROJECT_VERSION }}-py${{ matrix.python }}
-            ${{ steps.images.outputs.base }}:py${{ matrix.python }}
-            ${{ steps.images.outputs.base }}-py${{ matrix.python }}:v${{ env.PROJECT_VERSION }}
-            ${{ steps.images.outputs.base }}-py${{ matrix.python }}:latest
-          labels: |
-            org.opencontainers.image.source=https://github.com/${{ github.repository }}
-            org.opencontainers.image.revision=${{ github.sha }}
-          build-args: |
-            PYTHON_VERSION=${{ matrix.python }}
-            UV_VERSION=${{ env.UV_VERSION }}
-            SUITE_VERSION=${{ env.PROJECT_VERSION }}
-          cache-from: type=gha,scope=container-py${{ matrix.python }}
-          cache-to: type=gha,mode=max,scope=container-py${{ matrix.python }}
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          python .github/scripts/check_wheels.py dist
 
   release:
     name: Publish GitHub release
-    needs: [build, build-any, container, resolve-build-metadata]
+    needs: [verify-wheels, resolve-build-metadata]
     if: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.create_release == true }}
     runs-on: ubuntu-latest
     permissions:
@@ -409,42 +186,42 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0
-      - name: Create per-Python Git tags from pyproject version
-        env:
-          PROJECT_VERSION: ${{ needs.resolve-build-metadata.outputs.project_version }}
-          PYTHON_VERSIONS_JSON: ${{ needs.resolve-build-metadata.outputs.python_versions }}
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          python_versions="$(python -c 'import json, os; print("\n".join(json.loads(os.environ["PYTHON_VERSIONS_JSON"])))')"
-          for pyver in $python_versions; do
-            tag="v${PROJECT_VERSION}-py${pyver}"
-            if git ls-remote --tags --exit-code origin "refs/tags/${tag}" > /dev/null 2>&1; then
-              echo "Tag already exists on origin: ${tag}"
-              continue
-            fi
-            git tag -a "${tag}" -m "Release ${tag}" "${GITHUB_SHA}"
-            git push origin "refs/tags/${tag}"
-          done
-      - name: Download all built distributions
+      - name: Download built distributions
         uses: actions/download-artifact@v6.0.0
         with:
-          pattern: distributions-v${{ needs.resolve-build-metadata.outputs.project_version }}-*
+          name: distributions-v${{ needs.resolve-build-metadata.outputs.project_version }}
           path: release-artifacts
-          merge-multiple: true
-      - name: Download container archives
-        uses: actions/download-artifact@v6.0.0
-        with:
-          pattern: container-v${{ needs.resolve-build-metadata.outputs.project_version }}-*
-          path: release-artifacts
-          merge-multiple: true
       - name: Create or update GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: v${{ needs.resolve-build-metadata.outputs.project_version }}
         run: |
-          if gh release view "$TAG" > /dev/null 2>&1; then
-            gh release upload "$TAG" release-artifacts/* --clobber
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $tag = $env:TAG
+          $existingTag = git tag --list $tag
+          if ($existingTag)
+          {
+            $taggedCommit = git rev-parse --verify "refs/tags/$tag^{commit}"
+            if ($taggedCommit -ne $env:GITHUB_SHA)
+            {
+              Write-Error "$tag already refers to a different commit."
+            }
+          }
+          $artifacts = @(Get-ChildItem -LiteralPath 'release-artifacts' -File | Select-Object -ExpandProperty FullName)
+          if ($artifacts.Count -eq 0)
+          {
+            Write-Error 'No release artifacts were downloaded.'
+          }
+          $PSNativeCommandUseErrorActionPreference = $false
+          gh release view $tag *> $null
+          $releaseExists = $LASTEXITCODE -eq 0
+          $PSNativeCommandUseErrorActionPreference = $true
+          if ($releaseExists)
+          {
+            gh release upload $tag @artifacts --clobber
+          }
           else
-            gh release create "$TAG" release-artifacts/* --title "$TAG" --notes "Automated release from CI."
-          fi
+          {
+            gh release create $tag @artifacts --target $env:GITHUB_SHA --title $tag --notes 'Automated release from CI.'
+          }

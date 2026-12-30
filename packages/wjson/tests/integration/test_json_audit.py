@@ -149,7 +149,7 @@ def test_orchestrator_runs_wjson_with_warning_defaults(tmp_path: Path) -> None:
     """Test orchestrator runs wjson with warning defaults."""
     (tmp_path / "duplicate.json").write_text('{"key": 1, "key": 2}')
     completed = subprocess.run(
-        [sys.executable, "-m", "devdull.orchestrator", "run", "wjson"],
+        [sys.executable, "-m", "devdull.orchestrator", "--check", "wjson"],
         cwd=tmp_path,
         capture_output=True,
         text=True,

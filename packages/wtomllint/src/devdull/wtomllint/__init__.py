@@ -1,3 +1,5 @@
 """Read-only TOML syntax checks for /dev/dull."""
 
-__version__ = "0.1.0"
+from importlib.metadata import version
+
+__version__ = version("devdull.wtomllint")

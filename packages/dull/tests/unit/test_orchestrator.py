@@ -94,7 +94,7 @@ def test_disabled_tools_are_filtered_from_controller_commands(
         return 0
 
     monkeypatch.setattr("devdull.orchestrator.cli.subprocess.Popen", fake_popen(run))
-    assert main(["list", "--json"]) == 0
+    assert main(["--list", "--json"]) == 0
     assert [item["name"] for item in json.loads(capsys.readouterr().out)["tools"]] == [
         "second"
     ]
@@ -104,12 +104,12 @@ def test_disabled_tools_are_filtered_from_controller_commands(
     assert [item["name"] for item in json.loads(capsys.readouterr().out)["tools"]] == [
         "second"
     ]
-    assert main(["outdated", "--json"]) == 0
+    assert main(["--outdated", "--json"]) == 0
     assert [
         item["wrapper"] for item in json.loads(capsys.readouterr().out)["backends"]
     ] == ["second"]
-    assert main(["run", "first"]) == 2
-    assert main(["run"]) == 0
+    assert main(["--check", "first"]) == 2
+    assert main(["--check"]) == 0
     assert calls == ["second"]
 
 
@@ -133,9 +133,9 @@ def test_package_run_overrides_selected_modes_and_inherits_the_rest(
         return 1
 
     monkeypatch.setattr("devdull.orchestrator.cli.subprocess.Popen", fake_popen(run))
-    assert main(["run"]) == 0
+    assert main(["--check"]) == 0
     assert "No enabled tools." in capsys.readouterr().out
-    assert main(["run", "--package", "packages/sample"]) == 0
+    assert main(["--check", "--package", "packages/sample"]) == 0
     assert "first WARNING (exit 1" in capsys.readouterr().out
     assert calls == [("first", package)]
     assert Path.cwd() == tmp_path
@@ -178,7 +178,7 @@ def test_warning_mode_keeps_junit_diagnostics_and_allows_the_run_to_finish(  # p
         return 0
 
     monkeypatch.setattr("devdull.orchestrator.cli.subprocess.Popen", fake_popen(run))
-    assert main(["run", "--jobs", "1", "--fail-fast"]) == 0
+    assert main(["--check", "--jobs", "1", "--fail-fast"]) == 0
     assert calls == ["first", "second"]
     terminal = capsys.readouterr().out
     assert f"first WARNING (exit {code}" in terminal
@@ -279,7 +279,7 @@ def test_list_reports_readiness_and_optional_details_without_running(
         raise AssertionError("list must not run a process")
 
     monkeypatch.setattr("devdull.orchestrator.cli.subprocess.Popen", forbidden)
-    assert main(["list", *(["--verbose"] if verbose else [])]) == 0
+    assert main(["--list", *(["--verbose"] if verbose else [])]) == 0
     output = capsys.readouterr().out
     rows = [line.split(maxsplit=3) for line in output.splitlines()]
     assert ["first", "1.0", "READY", "Sample checks"] in rows
@@ -305,7 +305,7 @@ def test_run_uses_defaults_current_interpreter_directory_and_order(
         return 0
 
     monkeypatch.setattr("devdull.orchestrator.cli.subprocess.Popen", fake_popen(run))
-    assert main(["run", "--jobs", "1", *arguments]) == 0
+    assert main(["--check", "--jobs", "1", *arguments]) == 0
     names = arguments or ["first", "second"]
     assert [call[0] for call in calls] == [
         [sys.executable, "-m", WORKER_MODULE, f"sample.{name}:main", name]
@@ -334,7 +334,7 @@ def test_controller_passes_shared_line_length_to_capable_tools(
 
     monkeypatch.setattr("devdull.orchestrator.cli.subprocess.Popen", fake_popen(run))
 
-    assert main(["run", "--jobs", "1", "first"]) == 0
+    assert main(["--check", "--jobs", "1", "first"]) == 0
     assert calls[0][-1] == "--line-length=88"
 
 
@@ -363,7 +363,7 @@ def test_run_resolves_platform_once_for_tools_that_accept_it(
 
     monkeypatch.setattr("devdull.orchestrator.cli.resolve_platform_scan", resolve)
     monkeypatch.setattr("devdull.orchestrator.cli.subprocess.Popen", fake_popen(run))
-    assert main(["run", "--jobs", "1", "--platform", "GitHub"]) == 0
+    assert main(["--check", "--jobs", "1", "--platform", "GitHub"]) == 0
     assert resolutions == [Platform.GITHUB]
     assert environments == {"first": payload, "second": {}, "third": payload}
 
@@ -385,7 +385,7 @@ def test_failures_continue_and_findings_status_takes_precedence(
         "devdull.orchestrator.cli.subprocess.Popen",
         fake_popen(lambda *args, **kwargs: next(returned)),
     )
-    assert main(["run", "--jobs", "1"]) == expected
+    assert main(["--check", "--jobs", "1"]) == expected
     output = capsys.readouterr().out
     assert f"exit {codes[0]}" in output
     assert f"exit {codes[1]}" in output
@@ -405,7 +405,7 @@ def test_fail_fast_reports_unattempted_tools(
         return 2
 
     monkeypatch.setattr("devdull.orchestrator.cli.subprocess.Popen", fake_popen(run))
-    assert main(["run", "--jobs", "1", "--fail-fast"]) == 2
+    assert main(["--check", "--jobs", "1", "--fail-fast"]) == 2
     assert len(calls) == 1
     assert (
         "second SKIPPED (--fail-fast) [100%] | Files covered: N/A"
@@ -424,7 +424,7 @@ def test_fail_fast_continues_after_findings(monkeypatch: pytest.MonkeyPatch) -> 
         return 1 if len(calls) == 1 else 0
 
     monkeypatch.setattr("devdull.orchestrator.cli.subprocess.Popen", fake_popen(run))
-    assert main(["run", "--jobs", "1", "--fail-fast"]) == 1
+    assert main(["--check", "--jobs", "1", "--fail-fast"]) == 1
     assert calls == ["first", "second"]
 
 
@@ -440,7 +440,7 @@ def test_default_runs_tools_concurrently(monkeypatch: pytest.MonkeyPatch) -> Non
 
     monkeypatch.setattr("devdull.orchestrator.cli.os.cpu_count", lambda: 2)
     monkeypatch.setattr("devdull.orchestrator.cli.subprocess.Popen", fake_popen(run))
-    assert main(["run"]) == 0
+    assert main(["--check"]) == 0
 
 
 def test_duplicate_unavailable_registrations_are_both_reported(
@@ -448,7 +448,7 @@ def test_duplicate_unavailable_registrations_are_both_reported(
 ) -> None:
     """Test duplicate unavailable registrations are both reported."""
     tools[:] = [capability("first", "duplicate"), capability("first", "duplicate")]
-    assert main(["run"]) == 2
+    assert main(["--check"]) == 2
     output = capsys.readouterr().out
     assert output.count("first UNAVAILABLE (exit 2") == 2
     assert "SKIPPED" not in output
@@ -459,7 +459,7 @@ def test_duplicate_unavailable_registrations_are_both_reported(
 def test_invalid_job_count_is_rejected(jobs: str) -> None:
     """Test invalid job count is rejected."""
     with pytest.raises(SystemExit) as exc:
-        main(["run", "--jobs", jobs])
+        main(["--check", "--jobs", jobs])
     assert exc.value.code == 2
 
 
@@ -475,7 +475,7 @@ def test_invalid_selection_runs_nothing(
         raise AssertionError("invalid selection must run nothing")
 
     monkeypatch.setattr("devdull.orchestrator.cli.subprocess.run", forbidden)
-    assert main(["run", *arguments]) == 2
+    assert main(["--check", *arguments]) == 2
 
 
 def test_empty_environment_is_visible_and_cannot_pass_a_run(
@@ -483,9 +483,9 @@ def test_empty_environment_is_visible_and_cannot_pass_a_run(
 ) -> None:
     """Test empty environment is visible and cannot pass a run."""
     monkeypatch.setattr("devdull.orchestrator.cli.discover", list)
-    assert main(["list"]) == 0
+    assert main(["--list"]) == 0
     assert "No registered tools" in capsys.readouterr().out
-    assert main(["run", "--jobs", "1"]) == 2
+    assert main(["--check", "--jobs", "1"]) == 2
 
 
 def test_unavailable_tool_does_not_prevent_ready_tool_execution(
@@ -503,7 +503,7 @@ def test_unavailable_tool_does_not_prevent_ready_tool_execution(
         return 0
 
     monkeypatch.setattr("devdull.orchestrator.cli.subprocess.Popen", fake_popen(run))
-    assert main(["run", "--jobs", "1"]) == 2
+    assert main(["--check", "--jobs", "1"]) == 2
     assert calls == ["second"]
     assert "UNAVAILABLE" in capsys.readouterr().out
 
@@ -523,7 +523,7 @@ def test_launch_error_is_reported_and_later_tools_run(
         return 0
 
     monkeypatch.setattr("devdull.orchestrator.cli.subprocess.Popen", fake_popen(run))
-    assert main(["run", "--jobs", "1"]) == 2
+    assert main(["--check", "--jobs", "1"]) == 2
     assert calls == ["first", "second"]
     errors = capsys.readouterr().err
     assert "ERRORS [first]" in errors
@@ -542,7 +542,9 @@ def test_markdown_summary_includes_unstarted_tools_after_error(
     report = tmp_path / "summary.md"
     report.write_text("old report\n")
     assert (
-        main(["run", "--jobs", "1", "--fail-fast", "--summary-markdown", str(report)])
+        main(
+            ["--check", "--jobs", "1", "--fail-fast", "--summary-markdown", str(report)]
+        )
         == 2
     )
     content = report.read_text(encoding="utf-8")
@@ -568,7 +570,7 @@ def test_markdown_failure_preserves_findings_status(  # pylint: disable=too-many
     )
     destination = tmp_path / "directory.md"
     destination.mkdir()
-    assert main(["run", "--summary-markdown", str(destination)]) == expected
+    assert main(["--check", "--summary-markdown", str(destination)]) == expected
     assert "cannot write Markdown summary" in capsys.readouterr().err
     assert list(tmp_path.iterdir()) == [destination]
 
@@ -584,7 +586,7 @@ def test_invalid_markdown_destination_does_not_run_tools(
         raise AssertionError("invalid summary path must not run tools")
 
     monkeypatch.setattr("devdull.orchestrator.cli.subprocess.Popen", forbidden)
-    assert main(["run", "--summary-markdown", str(tmp_path / "summary.txt")]) == 2
+    assert main(["--check", "--summary-markdown", str(tmp_path / "summary.txt")]) == 2
     assert "must end in .md" in capsys.readouterr().err
 
 
@@ -645,7 +647,7 @@ def test_json_listing_is_parseable_and_preserves_unavailable_tools(
                 "broken", "sample-broken", "1.0", "/environment", None, "import failed"
             )
         )
-    assert main(["list", "--json"]) == 0
+    assert main(["--list", "--json"]) == 0
     captured = capsys.readouterr()
     payload = json.loads(captured.out)
     assert not captured.err
@@ -705,6 +707,6 @@ def test_invalid_report_registration_prevents_all_execution(
 
     monkeypatch.setattr("devdull.orchestrator.cli.subprocess.Popen", forbidden)
     directory = tmp_path / "reports"
-    assert main(["run", "--output-dir", str(directory)]) == 2
+    assert main(["--check", "--output-dir", str(directory)]) == 2
     assert not directory.exists()
     assert "devdull:" in capsys.readouterr().err

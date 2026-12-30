@@ -72,7 +72,7 @@ def test_controller_runs_tomllint_with_custom_report_directory(tmp_path: Path) -
             sys.executable,
             "-m",
             "devdull.orchestrator",
-            "run",
+            "--check",
             "wtomllint",
             "--output-dir",
             "reports",

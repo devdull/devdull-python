@@ -49,7 +49,7 @@ class _RunStatus(StrEnum):
 
 
 class _ShowVersions(argparse.Action):  # pylint: disable=too-few-public-methods
-    """Print versions before argparse requires a subcommand."""
+    """Print controller and wrapper versions as JSON."""
 
     def __call__(
         self,
@@ -79,30 +79,50 @@ class _ShowVersions(argparse.Action):  # pylint: disable=too-few-public-methods
 def main(argv: list[str] | None = None) -> int:
     """Expose optional orchestration without changing standalone tool commands."""
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
-    parser.add_argument(
+    workflows = parser.add_mutually_exclusive_group(required=True)
+    workflows.add_argument(
         "--version",
         action=_ShowVersions,
         nargs=0,
         help="Show controller, installed wrapper, and backend versions as JSON.",
     )
-    quick = parser.add_mutually_exclusive_group()
-    quick.add_argument(
-        "--outdated",
+    workflows.add_argument(
+        "--check",
+        nargs=argparse.REMAINDER,
+        help="Run available registrations with defaults. See --check --help.",
+    )
+    workflows.add_argument(
+        "--pre-commit",
         action="store_true",
-        help="Check allowed backend updates without invoking the subcommand.",
-    )
-    commands = parser.add_subparsers(dest="command")
-    commands.add_parser(
-        "precommit",
         help="Check files from the latest commit with all capable wrappers.",
+    )
+    workflows.add_argument(
+        "--list",
+        nargs=argparse.REMAINDER,
+        help="Show installed tools and dependency readiness. See --list --help.",
+    )
+    workflows.add_argument(
+        "--outdated",
+        nargs=argparse.REMAINDER,
+        help="Check for allowed backend updates. See --outdated --help.",
+    )
+    args = _configure_workflow(parser.prog, parser.parse_args(argv))
+    try:
+        return _dispatch_in_package(args)
+    except (OSError, ValueError) as exc:
+        print(" ERRORS ".center(80, "="), file=sys.stderr)
+        print(f"devdull: {exc}", file=sys.stderr)
+        return 2
+
+
+def _parse_list_args(prog: str, argv: list[str]) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        prog=f"{prog} --list",
+        description="Show installed tools and dependency readiness.",
         allow_abbrev=False,
     )
-    listing = commands.add_parser(
-        "list",
-        help="Show installed tools and dependency readiness.",
-        allow_abbrev=False,
-    )
-    output = listing.add_mutually_exclusive_group()
+    parser.set_defaults(command="list")
+    output = parser.add_mutually_exclusive_group()
     output.add_argument(
         "-v",
         "--verbose",
@@ -112,61 +132,66 @@ def main(argv: list[str] | None = None) -> int:
     output.add_argument(
         "--json", action="store_true", help="Output capability details as JSON."
     )
-    outdated = commands.add_parser(
-        "outdated", help="Check for allowed backend updates.", allow_abbrev=False
+    return parser.parse_args(argv)
+
+
+def _parse_outdated_args(prog: str, argv: list[str]) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        prog=f"{prog} --outdated",
+        description="Check for allowed backend updates.",
+        allow_abbrev=False,
     )
-    outdated.add_argument(
-        "tools", nargs="*", help="Tool names; default: all installed."
-    )
-    outdated.add_argument(
+    parser.set_defaults(command="outdated")
+    parser.add_argument("tools", nargs="*", help="Tool names; default: all installed.")
+    parser.add_argument(
         "--json", action="store_true", help="Output backend versions as JSON."
     )
-    run = commands.add_parser(
-        "run", help="Run available registrations with defaults.", allow_abbrev=False
+    return parser.parse_args(argv)
+
+
+def _parse_check_args(prog: str, argv: list[str]) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        prog=f"{prog} --check",
+        description="Run available registrations with defaults.",
+        allow_abbrev=False,
     )
-    run.add_argument(
+    parser.set_defaults(command="check", pre_commit=False)
+    parser.add_argument(
         "tools",
         nargs="*",
         help="Tool names; default: all installed, sorted by name.",
     )
-    run.add_argument(
+    parser.add_argument(
         "--package",
         type=Path,
         metavar="DIR",
         help="Run in a package directory and apply its tool mode overrides.",
     )
-    run.add_argument(
+    parser.add_argument(
         "-j",
         "--jobs",
         type=_positive_integer,
         default=os.cpu_count() or 1,
         help="Maximum simultaneous tools (default: CPU count; 1 runs sequentially).",
     )
-    run.add_argument(
+    parser.add_argument(
         "--fail-fast",
         action="store_true",
         help="Stop starting tools after a tooling error; findings do not stop the run.",
     )
-    run.add_argument(
+    parser.add_argument(
         "--output-dir",
         type=Path,
         help="Write each tool's JUnit report into this directory.",
     )
-    run.add_argument(
+    parser.add_argument(
         "--summary-markdown",
         type=Path,
         metavar="PATH",
         help="Write the controller summary to a Markdown file.",
     )
-    add_platform_argument(run)
-    args = parser.parse_args(argv)
-    _configure_global_workflow(parser, args)
-    try:
-        return _dispatch_in_package(args)
-    except (OSError, ValueError) as exc:
-        print(" ERRORS ".center(80, "="), file=sys.stderr)
-        print(f"devdull: {exc}", file=sys.stderr)
-        return 2
+    add_platform_argument(parser)
+    return parser.parse_args(argv)
 
 
 def _dispatch_in_package(args: argparse.Namespace) -> int:
@@ -245,29 +270,24 @@ def _configured_capabilities() -> tuple[list[Capability], bool]:
     return configured, bool(installed)
 
 
-def _configure_global_workflow(
-    parser: argparse.ArgumentParser, args: argparse.Namespace
-) -> None:
-    """Translate global convenience flags into the existing run workflows."""
-    if args.command == "precommit":
-        args.pre_commit = True
-        args.command = "run"
-        args.tools = []
-        args.jobs = 1
-        args.fail_fast = False
-        args.output_dir = None
-        args.summary_markdown = None
-        args.platform = None
-        return
-    args.pre_commit = False
-    if not args.command and not args.outdated:
-        parser.error("a command, precommit, or --outdated is required")
-    if args.command and args.outdated:
-        parser.error("global --outdated cannot be combined with a command")
-    if args.outdated:
-        args.command = "outdated"
-        args.tools = []
-        args.json = False
+def _configure_workflow(prog: str, args: argparse.Namespace) -> argparse.Namespace:
+    """Parse the selected workflow's arguments or configure a latest-commit scan."""
+    if args.check is not None:
+        return _parse_check_args(prog, args.check)
+    if args.list is not None:
+        return _parse_list_args(prog, args.list)
+    if args.outdated is not None:
+        return _parse_outdated_args(prog, args.outdated)
+    return argparse.Namespace(
+        command="check",
+        pre_commit=True,
+        tools=[],
+        jobs=1,
+        fail_fast=False,
+        output_dir=None,
+        summary_markdown=None,
+        platform=None,
+    )
 
 
 def _precommit_capabilities(capabilities: list[Capability]) -> list[Capability]:
@@ -381,7 +401,7 @@ def _list(capabilities: list[Capability], verbose: bool) -> None:
     if verbose:
         _print_capability_details(capabilities)
     else:
-        print("Use 'devdull list --verbose' for package and executable paths.")
+        print("Use 'devdull --list --verbose' for package and executable paths.")
 
 
 def _print_capability_table(capabilities: list[Capability]) -> None:
@@ -510,7 +530,7 @@ def _invoke(
         )
         if not pre_commit:
             with _OUTPUT_LOCK:
-                print(f"devdull [run {capability.name}]: {displayed}", flush=True)
+                print(f"devdull [--check {capability.name}]: {displayed}", flush=True)
         code, stdout, stderr = _capture_tool(
             capability.name, command, environment, pre_commit
         )
@@ -625,7 +645,7 @@ def _print_run_start(
 ) -> None:
     if pre_commit:
         print(
-            f"devdull pre-commit: {len(capabilities)} linters "
+            f"devdull --pre-commit: {len(capabilities)} linters "
             "(HEAD changes; supported file types only)",
             flush=True,
         )

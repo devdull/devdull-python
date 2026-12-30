@@ -2,8 +2,8 @@
 
 A custom checker is a Python package that registers a `Tool` in the
 `devdull.tools` entry-point group. Install it in the same Python environment
-as `devdull`. It then appears in `devdull list` and can run independently or as
-part of `devdull run`.
+as `devdull`. It then appears in `devdull --list` and can run independently or as
+part of `devdull --check`.
 
 The complete, independently installable example is in
 [`examples/custom-checker/wlineend`](examples/custom-checker/wlineend). It builds
@@ -46,7 +46,7 @@ descriptor is side-effect free. The registration name and `Tool.name` match
 and must remain unique among installed checkers. Set `supports_pre_commit=True`
 and `pre_commit_suffixes=(...)` in the descriptor after adding the wrapper's
 `--pre-commit` argument. The descriptor is the single source of truth for the
-file types owned by the checker, so `devdull precommit` and the standalone
+file types owned by the checker, so `devdull --pre-commit` and the standalone
 wrapper apply the same selection policy.
 
 Set `pre_commit_excludes=(...)` for package-specific paths. Add
@@ -77,7 +77,7 @@ the file types that wrapper owns in its `Tool` descriptor, rather than repeating
 them in the CLI. Unrelated files from the latest commit are then ignored
 without producing configuration or unsupported-file errors.
 
-`devdull precommit` writes temporary reports outside the project and reads each
+`devdull --pre-commit` writes temporary reports outside the project and reads each
 report for completed, failed, skipped, error, warning and diagnostic counts.
 Keep warning records in `result.warnings`; the shared reporter writes them into
 JUnit `system-out` for the aggregate.
@@ -109,26 +109,26 @@ and one finding. Both scan commands should exit `1`.
 ```sh
 printf 'ready\n' > good.txt
 printf 'missing newline' > bad.txt
-devdull list
+devdull --list
 devdull --version
 wlineend --version
 wlineend
-devdull run wlineend --output-dir ./reports
+devdull --check wlineend --output-dir ./reports
 ```
 
 Confirm that both files appear in the terminal and
 `reports/TEST-wlineend.xml`. Add the missing newline and rerun for exit `0`.
 Then add a `.txt` file containing invalid UTF-8 and rerun for exit `2`.
 
-Run `devdull precommit` after committing a dependency manifest or `.txt` source
-to exercise the controller selection path. Normal `devdull run` scans the
-wrapper's full configured defaults; precommit scans only changed `HEAD` paths.
+Run `devdull --pre-commit` after committing a dependency manifest or `.txt` source
+to exercise the controller selection path. Normal `devdull --check` scans the
+wrapper's full configured defaults. Use `--pre-commit` to scan changed `HEAD` paths.
 
 ## Connecting a different backend
 
 - For a Python dependency, list it in `[project].dependencies` and
   `required_distributions`. For a separately installed command, use
-  `required_executables` so `devdull list` can flag a missing backend on `PATH`.
+  `required_executables` so `devdull --list` can flag a missing backend on `PATH`.
   The [Wterraform descriptor](packages/wterraform/src/devdull/wterraform/plugin.py)
   declares two executables.
 - For subprocess backends, use `CommandScanResult.run()` to capture the actual
@@ -139,7 +139,7 @@ wrapper's full configured defaults; precommit scans only changed `HEAD` paths.
   `print_package_version()` for Python package versions and
   `executable_version()` with `print_version()` for commands that support
   `--version`.
-- `devdull outdated` uses installed dependency metadata for Python packages. To
+- `devdull --outdated` uses installed dependency metadata for Python packages. To
   enable release checks for an external tool, declare a `BackendSource` in
   `backend_sources`. Its name must match the key in your `--version` JSON.
   See the [controller guide](packages/dull/README.md) for source overrides and

@@ -102,7 +102,7 @@ uv creates the virtual environment and installs all workspace packages:
 
 ```sh
 uv sync --all-packages --no-dev
-uv run --no-dev devdull list
+uv run --no-dev devdull --list
 ```
 
 ### With Python and pip
@@ -120,12 +120,12 @@ and check the available tools:
 <!-- pyml disable line-length -->
 ```sh
 python -m pip install ./packages/common ./packages/pytest ./packages/dull ./packages/wruff ./packages/wjson ./packages/wterraform ./packages/wcheckov ./packages/wyamllint ./packages/wtomllint ./packages/wbandit ./packages/wpylint ./packages/wmypy ./packages/wpymarkdown ./packages/wcodespell ./packages/wpysentry
-devdull list
+devdull --list
 ```
 <!-- pyml enable line-length -->
 
-With either method, activate `.venv` as above, then run `devdull run` from the
-directory you want to check, or select tools with `devdull run wruff wjson`.
+With either method, activate `.venv` as above, then run `devdull --check` from the
+directory you want to check, or select tools with `devdull --check wruff wjson`.
 
 ### Pre-commit checks
 
@@ -139,7 +139,7 @@ uv run pre-commit install
 The committed [`.pre-commit-config.yaml`](.pre-commit-config.yaml) runs:
 
 ```sh
-devdull precommit
+devdull --pre-commit
 ```
 
 Activate the project environment before committing so the hook can find
@@ -163,7 +163,7 @@ workspace root once; changed member manifests audit the affected members with
 the root workspace lock. Coverage for project audits is displayed as project
 counts rather than filesystem percentages.
 
-Use `devdull --outdated` for the global equivalent of `devdull outdated`.
+Use `devdull --outdated` to check for available backend updates.
 
 See the [standalone pre-commit example](examples/pre-commit/README.md) for a
 configuration to copy into another codebase.
@@ -192,9 +192,9 @@ Follow the [custom checker guide](CUSTOM_CHECKER.md) to add a checker to `devdul
 Use the [default analysis tool validation template](ANALYSIS_TOOL_VALIDATION.md)
 to check per-file output, JUnit reports and process exit codes for each wrapper.
 Recursive Python scans allow `.github` by default. Use `--platform` on
-`devdull run`, `wruff`, `wbandit`, `wpylint`, or `wmypy` to select another platform.
+`devdull --check`, `wruff`, `wbandit`, `wpylint`, or `wmypy` to select another platform.
 The options are `github`, `azure-devops`, `gitlab`, and `circleci`.
-For example, `devdull run --platform azure-devops wruff wbandit wpylint`
+For example, `devdull --check --platform azure-devops wruff wbandit wpylint`
 includes `.azure-pipelines` and `.azuredevops`.
 Scripts can set `DEVDULL_PLATFORM` for subprocesses. An explicit `--platform`
 takes precedence.
@@ -213,9 +213,9 @@ include-folders = [".platform-config"]
 These entries allow traversal of the named dot-prefixed directories. The
 wrappers still skip hidden files within them and honor backend exclusions.
 
-To run installed tools together with their defaults, use `uv run devdull run`.
-Choose tools with `uv run devdull run wruff wyamllint` or limit concurrency with
-`uv run devdull run --jobs 1`; see the
+To run installed tools together with their defaults, use `uv run devdull --check`.
+Choose tools with `uv run devdull --check wruff wyamllint` or limit concurrency with
+`uv run devdull --check --jobs 1`; see the
 [controller guide](packages/dull/README.md) for registration and availability.
 
 The `[tool.bandit]` table in the root `pyproject.toml` excludes Wruff's
@@ -248,22 +248,24 @@ Package-specific tests and examples are described in each package's README.
 
 ## CI and builds
 
-The [GitHub Actions workflow](.github/workflows/ci.yml) runs mypy, Pylint,
-Ruff, unit tests, integration tests and Wruff across Python
-3.11–3.14 on Linux, Windows and macOS by default. Reports are retained as
-artifacts; all checks must pass before building distributions for all packages.
+The [GitHub Actions workflow](.github/workflows/ci.yml) runs the shared checks
+for Python 3.11–3.14 on Linux, Windows and macOS concurrently. Each
+`results-python-<version>` artifact collects that version's JUnit and coverage
+reports. The Validation check requires every matrix job to pass before CI
+builds one `py3-none-any` wheel and one source distribution per workspace
+package. CI installs those same wheels on every supported Python version and
+checks their package metadata and CLI versions.
 
-Build metadata comes from [Wruff's pyproject.toml](packages/wruff/pyproject.toml).
-Distribution artifacts have a `-py3.xx` suffix for each build Python version;
-the `any` artifact contains unsuffixed distributions built with the highest
-supported Python version.
+The root `project.version` is the release version. To prepare a release, update
+it and each workspace member's `project.version` together, then run `uv lock`
+and commit the changes before running CI. Keep inter-package dependency ranges
+compatible with that release. For example, the Git tag `v1.0.0-rc.1` corresponds
+to the Python package version `1.0.0rc1` in wheel filenames and metadata.
 
-For manual runs, set `create_release` to `true` to create or update the GitHub
-Release tagged `v<project.version>`, upload the distributions and create
-`v<project.version>-py3.xx` tags. Normal pushes and pull requests run validation
-and builds without creating a release. The same release option publishes
-Python-versioned images to GHCR and attaches Docker archives alongside the wheels;
-see the [container guide](containers/README.md) for image names and tags.
+For manual runs, set `create_release` to `true` to publish the verified wheels
+and source distributions in a GitHub release tagged `v<project.version>`. CI
+container builds are paused. See the [container guide](containers/README.md)
+for local builds.
 
 [MIT License](LICENSE) · Copyright 2026 Martin Palmer.
 Modification and redistribution are permitted with the copyright and license notice retained.
