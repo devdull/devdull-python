@@ -25,6 +25,29 @@ def latest_commit_paths(
     excludes: tuple[str, ...] = (),
 ) -> list[str]:
     """Return existing regular files from HEAD that match the supplied filters."""
+    return [
+        str(path)
+        for _, path, _relative in _latest_commit_records(suffixes, excludes)
+    ]
+
+
+def latest_commit_changes(
+    *,
+    suffixes: tuple[str, ...] = (),
+    excludes: tuple[str, ...] = (),
+) -> list[tuple[str, str]]:
+    """Return Git-style status codes and repository-relative changed paths."""
+    return [
+        (status, relative.as_posix())
+        for status, _path, relative in _latest_commit_records(suffixes, excludes)
+    ]
+
+
+def _latest_commit_records(
+    suffixes: tuple[str, ...],
+    excludes: tuple[str, ...],
+) -> list[tuple[str, Path, Path]]:
+    """Return filtered HEAD change records with absolute and relative paths."""
     try:
         repository = Repo(Path.cwd(), search_parent_directories=True)
     except (InvalidGitRepositoryError, NoSuchPathError) as exc:
@@ -35,44 +58,70 @@ def latest_commit_paths(
         root = Path(repository.working_tree_dir or repository.working_dir).resolve()
         output = repository.git.diff_tree(
             "--no-commit-id",
-            "--name-only",
+            "--name-status",
             "-r",
             "--root",
             "--diff-filter=ACMR",
+            "--find-renames",
             "-z",
             "HEAD",
         )
     except GitCommandError as exc:
         raise ValueError(f"Unable to inspect the latest Git commit: {exc}") from exc
     suffix_set = {suffix.casefold() for suffix in suffixes}
-    selected: set[Path] = set()
-    for relative in output.split("\0"):
+    selected: dict[Path, tuple[str, Path]] = {}
+    fields = iter(output.split("\0"))
+    for status in fields:
+        if not status:
+            break
+        old_relative = next(fields, "")
+        if status[0] in {"R", "C"}:
+            relative = next(fields, "")
+        else:
+            relative = old_relative
         if not relative:
-            continue
+            break
         path = (root / relative).resolve()
-        if not path.is_file() or path.is_symlink():
-            continue
-        if path.name.startswith("TEST-") and path.suffix.lower() == ".xml":
-            continue
-        try:
-            relative_path = path.relative_to(root)
-        except ValueError:
-            continue
-        relative_parts = relative_path.parts
-        if any(_path_excluded(relative_path, item) for item in excludes):
-            continue
-        if any(
-            relative_parts[index : index + len(parts)] == parts
-            for parts in _EXCLUDED_PATH_PARTS
-            for index in range(len(relative_parts) - len(parts) + 1)
-        ):
-            continue
-        if suffix_set and not any(
-            path.name.casefold().endswith(value) for value in suffix_set
-        ):
-            continue
-        selected.add(path)
-    return [str(path) for path in sorted(selected)]
+        relative_path = _selected_relative_path(
+            path, root, suffix_set, excludes
+        )
+        if relative_path is not None:
+            selected[path] = (status[0], relative_path)
+    return [
+        (selected[path][0], path, selected[path][1])
+        for path in sorted(selected)
+    ]
+
+
+def _selected_relative_path(
+    path: Path,
+    root: Path,
+    suffixes: set[str],
+    excludes: tuple[str, ...],
+) -> Path | None:
+    """Return the repository-relative path when the change is eligible."""
+    if (
+        not path.is_file()
+        or path.is_symlink()
+        or (path.name.startswith("TEST-") and path.suffix.lower() == ".xml")
+    ):
+        return None
+    try:
+        relative = path.relative_to(root)
+    except ValueError:
+        return None
+    parts = relative.parts
+    if any(_path_excluded(relative, item) for item in excludes):
+        return None
+    if any(
+        parts[index : index + len(excluded)] == excluded
+        for excluded in _EXCLUDED_PATH_PARTS
+        for index in range(len(parts) - len(excluded) + 1)
+    ):
+        return None
+    if suffixes and not any(path.name.casefold().endswith(value) for value in suffixes):
+        return None
+    return relative
 
 
 def _path_excluded(path: Path, pattern: str) -> bool:

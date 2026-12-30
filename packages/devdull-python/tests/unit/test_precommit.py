@@ -8,7 +8,11 @@ from pathlib import Path
 import pytest
 from devdull.common import MAX_LINE_LENGTH
 from devdull.common.discovery import is_project_excluded
-from devdull.common.precommit import latest_commit_paths, resolve_scan_paths
+from devdull.common.precommit import (
+    latest_commit_changes,
+    latest_commit_paths,
+    resolve_scan_paths,
+)
 from devdull.common.tools import Tool
 from devdull.orchestrator import cli
 from devdull.orchestrator.discovery import Capability
@@ -56,6 +60,10 @@ def test_latest_commit_paths_include_only_existing_matching_changes(
     monkeypatch.chdir(tmp_path)
 
     assert latest_commit_paths(suffixes=(".py", ".pyi")) == [str(renamed.resolve())]
+    assert latest_commit_changes() == [
+        ("A", "new.json"),
+        ("R", "renamed.py"),
+    ]
     assert resolve_scan_paths([], True) == [
         str((tmp_path / "new.json").resolve()),
         str(renamed.resolve()),
@@ -135,7 +143,9 @@ def test_generated_test_reports_are_excluded(
 
 
 def test_precommit_global_flag_runs_only_capable_tools(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     """Test precommit global flag runs only capable tools."""
     capable = Tool(
@@ -189,6 +199,9 @@ def test_precommit_global_flag_runs_only_capable_tools(
     assert [item.name for item in selected] == ["capable"]
     assert pre_commit is True
     assert output_dir.name.startswith("devdull-pre-commit-")
+    output = capsys.readouterr().out
+    assert "files checked from HEAD:" in output
+    assert " A changed.py" in output
 
 
 def test_precommit_global_flag_passes_when_head_has_no_owned_files(

@@ -25,7 +25,6 @@ from devdull.common.discovery import (
     add_platform_argument,
     resolve_platform_scan,
 )
-from devdull.common.precommit import precommit_has_paths
 from devdull.common.tool_modes import ToolMode, load_tool_modes
 from devdull.common.tools import Tool
 from devdull.common.versions import ToolVersion, parse_tool_version
@@ -33,6 +32,10 @@ from devdull.orchestrator import __version__
 from devdull.orchestrator.coverage import ProjectCoverage
 from devdull.orchestrator.discovery import Capability, discover
 from devdull.orchestrator.outdated import show_outdated
+from devdull.orchestrator.precommit import (
+    capable_with_files,
+    print_selected_changes,
+)
 from devdull.orchestrator.warnings import write_warnings
 
 WORKER_MODULE = "devdull.orchestrator.worker"
@@ -235,7 +238,7 @@ def _dispatch(args: argparse.Namespace) -> int:
         print("No enabled tools.")
         return 0
     if args.pre_commit:
-        selected = _precommit_capabilities(selected)
+        selected = capable_with_files(selected)
         if not selected:
             print("No installed tool has files to inspect from HEAD.")
             return 0
@@ -290,24 +293,11 @@ def _configure_workflow(prog: str, args: argparse.Namespace) -> argparse.Namespa
     )
 
 
-def _precommit_capabilities(capabilities: list[Capability]) -> list[Capability]:
-    """Keep only registered wrappers that advertise the shared CLI option."""
-    return [
-        capability
-        for capability in capabilities
-        if capability.tool is not None
-        and capability.tool.supports_pre_commit
-        and precommit_has_paths(
-            capability.tool.pre_commit_suffixes,
-            capability.tool.pre_commit_excludes,
-        )
-    ]
-
-
 def _run_precommit(
     selected: list[Capability], args: argparse.Namespace, scope: PlatformScan | None
 ) -> int:
     """Run a latest-commit check without leaving per-tool reports in the tree."""
+    print_selected_changes(selected)
     with tempfile.TemporaryDirectory(prefix="devdull-pre-commit-") as directory:
         args.output_dir = Path(directory)
         output_dir = _prepare_reports(selected, args.output_dir)

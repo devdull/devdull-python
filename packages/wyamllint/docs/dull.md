@@ -101,7 +101,7 @@ lists each selected tool on one line and marks any tool bypassed by
 `--fail-fast` as `SKIPPED`. No combined JUnit file is generated.
 
 `devdull-python --pre-commit` is a focused, sequential mode. It selects `HEAD` dependency
-and source files, runs only wrappers that advertise the matching file types,
+and source files. It prints a deduplicated Git-style status line for every eligible file, then runs only wrappers that advertise the matching file types,
 suppresses per-file diagnostic blocks, and prints one checker-first row with
 elapsed time plus JUnit-derived file counts. It always continues after findings
 so the aggregate contains all selected wrappers. Standalone wrapper commands
