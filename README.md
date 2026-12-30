@@ -129,25 +129,32 @@ directory you want to check, or select tools with `devdull --check wruff wjson`.
 
 ### Pre-commit checks
 
-Install the Python-based pre-commit hook after syncing development dependencies:
+Configure Git to use the repository hooks:
 
 ```sh
-uv sync --all-packages --all-groups
-uv run pre-commit install
+git config core.hooksPath .githooks
 ```
 
-The committed [`.pre-commit-config.yaml`](.pre-commit-config.yaml) runs:
+On Windows, Git launches the hook through Git Bash. If `pwsh` is on `PATH`, the
+hook delegates to [`.githooks/pre-commit.ps1`](.githooks/pre-commit.ps1);
+otherwise, it runs the equivalent commands directly through Git's shell. The
+same fallback is used on macOS and Linux.
+
+The committed [`.githooks/pre-commit`](.githooks/pre-commit) hook discovers a
+system Python that satisfies the project's `requires-python` constraint and
+forces uv to use the repository-local `.venv`. It then prepares the workspace
+tooling:
 
 ```sh
-devdull --pre-commit
+uv sync --python <compatible-system-python> \
+  --all-packages --all-groups --no-editable --reinstall
 ```
 
-Activate the project environment before committing so the hook can find
-`devdull` on `PATH`. When rebuilding changed workspace distributions without
-a version bump, force wheel refresh:
+It activates `.venv` using the platform-appropriate script and runs the checks
+from that active environment without syncing again:
 
 ```sh
-uv sync --all-packages --all-groups --no-editable --reinstall
+uv run --active --no-sync devdull --pre-commit
 ```
 
 The command inspects existing files added, copied, modified, or renamed in the
@@ -166,7 +173,7 @@ counts rather than filesystem percentages.
 Use `devdull --outdated` to check for available backend updates.
 
 See the [standalone pre-commit example](examples/pre-commit/README.md) for a
-configuration to copy into another codebase.
+pre-commit framework configuration to copy into another codebase.
 
 Wrappers for external Python linters install them as package dependencies.
 [Wjson](packages/wjson/README.md) uses Python's standard-library JSON parser.

@@ -163,7 +163,7 @@ jobs:
           $constraints = Join-Path $env:RUNNER_TEMP 'wheel-constraints.txt'
           uv export --locked --all-packages --no-dev --no-emit-workspace --no-hashes --output-file $constraints
           $wheels = @(Get-ChildItem -LiteralPath 'dist' -Filter '*.whl' -File | Select-Object -ExpandProperty FullName)
-          if ($wheels.Count -eq 0) 
+          if ($wheels.Count -eq 0)
           {
             Write-Error 'No wheels were downloaded.'
           }

@@ -1,0 +1,27 @@
+$ErrorActionPreference = 'Stop'
+$PSNativeCommandUseErrorActionPreference = $true
+
+$repository = git rev-parse --show-toplevel
+Set-Location -LiteralPath $repository
+
+$python = uv python find --system
+$env:UV_PROJECT_ENVIRONMENT = Join-Path $repository '.venv'
+
+uv sync `
+  --python $python `
+  --all-packages `
+  --all-groups `
+  --no-editable `
+  --reinstall
+
+$activateScript = @(
+  (Join-Path $repository '.venv/Scripts/Activate.ps1'),
+  (Join-Path $repository '.venv/bin/Activate.ps1')
+) | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+
+if (-not $activateScript) {
+  Write-Error 'Unable to find the .venv activation script.'
+}
+
+. $activateScript
+uv run --active --no-sync devdull --pre-commit
