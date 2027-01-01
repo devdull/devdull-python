@@ -120,8 +120,9 @@ Confirm that both files appear in the terminal and
 `reports/TEST-lineend.xml`. Add the missing newline and rerun for exit `0`.
 Then add a `.txt` file containing invalid UTF-8 and rerun for exit `2`.
 
-Run `devdull-python --pre-commit` after committing a dependency manifest or `.txt` source
-to exercise the controller selection path. Normal `devdull-python --check` scans the
+Stage a dependency manifest or `.txt` source, then run
+`devdull-python --pre-commit` before committing to exercise the controller
+selection path. Normal `devdull-python --check` scans the
 wrapper's full configured defaults. Use `--pre-commit` to scan staged paths.
 
 ## Connecting a different backend

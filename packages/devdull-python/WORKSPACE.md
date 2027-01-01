@@ -163,6 +163,8 @@ option and filters paths to its registered suffixes. The pre-commit controller
 prints one checker-first row with completion percentage, elapsed time, coverage,
 and JUnit-derived passed/failed/skipped/error/warning counts. All relevant
 wrappers finish so the final aggregate includes every selected file/project.
+If a selected file also has unstaged changes, the command stops. Stage the
+intended contents or set aside the unstaged edits before retrying.
 Detailed diagnostics remain available by running a wrapper directly.
 
 PySentry is project-scoped. A changed root manifest or lockfile audits the

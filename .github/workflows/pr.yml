@@ -35,8 +35,8 @@ jobs:
           }
           Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value "python_versions=$(ConvertTo-Json -InputObject $pythonVersions -Compress)" -Encoding utf8
 
-  checks:
-    name: Checks
+  matrix:
+    name: Workspace checks
     needs: resolve-python-versions
     uses: ./.github/workflows/checks.yml
     with:
@@ -45,10 +45,24 @@ jobs:
       terraform_version: 1.17.2
       tflint_version: 0.66.0
 
+  checks:
+    name: Checks
+    if: always()
+    needs: matrix
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require the workspace checks to pass
+        env:
+          TEST_RESULT: ${{ needs.matrix.result }}
+        run: |
+          if ($env:TEST_RESULT -ne 'success') {
+            throw "Workspace checks finished with result '$env:TEST_RESULT'."
+          }
+
   pipeline-report:
     name: Pipeline report
     if: always()
-    needs: [resolve-python-versions, checks]
+    needs: [resolve-python-versions, matrix, checks]
     uses: ./.github/workflows/report.yml
     with:
       python_versions: ${{ needs.resolve-python-versions.outputs.python_versions }}

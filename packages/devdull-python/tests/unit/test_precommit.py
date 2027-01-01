@@ -97,6 +97,32 @@ def test_staged_paths_include_first_commit(
     assert staged_changes() == [("A", "source.py")]
 
 
+@pytest.mark.parametrize(
+    "working_tree_contents", ["{}", None], ids=["edited", "deleted"]
+)
+def test_precommit_rejects_working_tree_changes_to_staged_files(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    working_tree_contents: str | None,
+) -> None:
+    """Reject a staged file if its working-tree copy was edited or removed."""
+    repository = Repo.init(tmp_path)
+    path = tmp_path / "staged file.json"
+    path.write_text("{invalid json}", encoding="utf-8")
+    repository.index.add([path.name])
+    if working_tree_contents is None:
+        path.unlink()
+    else:
+        path.write_text(working_tree_contents, encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+
+    with pytest.raises(ValueError, match=r"unstaged changes: 'staged file\.json'"):
+        staged_paths(suffixes=(".json",))
+
+    assert staged_paths(suffixes=(".py",)) == []
+    assert repository.git.show(f":{path.name}") == "{invalid json}"
+
+
 def test_staged_paths_honor_wrapper_excludes(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

@@ -66,20 +66,38 @@ def _staged_records(
     except GitCommandError as exc:
         raise ValueError(f"Unable to inspect staged Git changes: {exc}") from exc
     suffix_set = {suffix.casefold() for suffix in suffixes}
-    selected: dict[Path, tuple[str, Path]] = {}
-    for status, relative in _parse_staged_diff(output):
-        if not relative:
-            continue
-        path = (root / relative).resolve()
-        relative_path = _selected_relative_path(
-            path, root, suffix_set, excludes
-        )
-        if relative_path is not None:
-            selected[path] = (status[0], relative_path)
+    selected = {
+        Path(relative): status
+        for status, relative in _parse_staged_diff(output)
+        if _eligible_path(Path(relative), suffix_set, excludes)
+    }
+    if selected:
+        _reject_unstaged_changes(repository, selected)
     return [
-        (selected[path][0], path, selected[path][1])
-        for path in sorted(selected)
+        (selected[relative], root / relative, relative)
+        for relative in sorted(selected)
+        if (root / relative).is_file() and not (root / relative).is_symlink()
     ]
+
+
+def _reject_unstaged_changes(repository: Repo, selected: dict[Path, str]) -> None:
+    """Require the selected index paths to match the working tree before scanning."""
+    try:
+        output = repository.git.diff(
+            "--name-only", "--no-renames", "--no-ext-diff", "--no-textconv", "-z"
+        )
+    except GitCommandError as exc:
+        raise ValueError(
+            f"Unable to compare the working tree with the index: {exc}"
+        ) from exc
+    changed = selected.keys() & {Path(name) for name in output.split("\0") if name}
+    if changed:
+        names = ", ".join(repr(path.as_posix()) for path in sorted(changed))
+        raise ValueError(
+            f"Staged files also have unstaged changes: {names}. "
+            "Stage the intended contents or set aside the unstaged edits before "
+            "running --pre-commit."
+        )
 
 
 def _parse_staged_diff(output: str) -> list[tuple[str, str]]:
@@ -97,35 +115,26 @@ def _parse_staged_diff(output: str) -> list[tuple[str, str]]:
     return changes
 
 
-def _selected_relative_path(
-    path: Path,
-    root: Path,
+def _eligible_path(
+    relative: Path,
     suffixes: set[str],
     excludes: tuple[str, ...],
-) -> Path | None:
-    """Return the repository-relative path when the change is eligible."""
-    if (
-        not path.is_file()
-        or path.is_symlink()
-        or (path.name.startswith("TEST-") and path.suffix.lower() == ".xml")
-    ):
-        return None
-    try:
-        relative = path.relative_to(root)
-    except ValueError:
-        return None
+) -> bool:
+    """Apply wrapper filters to the index path before looking at the working tree."""
+    if relative.name.startswith("TEST-") and relative.suffix.lower() == ".xml":
+        return False
     parts = relative.parts
     if any(_path_excluded(relative, item) for item in excludes):
-        return None
+        return False
     if any(
         parts[index : index + len(excluded)] == excluded
         for excluded in _EXCLUDED_PATH_PARTS
         for index in range(len(parts) - len(excluded) + 1)
     ):
-        return None
-    if suffixes and not any(path.name.casefold().endswith(value) for value in suffixes):
-        return None
-    return relative
+        return False
+    return not suffixes or any(
+        relative.name.casefold().endswith(value) for value in suffixes
+    )
 
 
 def _path_excluded(path: Path, pattern: str) -> bool:

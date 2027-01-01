@@ -118,7 +118,8 @@ Activate it with `source .venv/bin/activate` on macOS/Linux, or
 and check the available tools:
 
 ```sh
-pip install .[dev]
+python -m pip install ./packages/common ./packages/devdull-pytest ./packages/devdull-python ./packages/wruff ./packages/wjson ./packages/wterraform ./packages/wcheckov ./packages/wyamllint ./packages/wtomllint ./packages/wbandit ./packages/wpylint ./packages/wmypy ./packages/wpymarkdown ./packages/wcodespell ./packages/wpysentry
+devdull-python --list
 ```
 
 With either method, activate `.venv` as above, then run `devdull-python --check` from the
@@ -159,6 +160,8 @@ option and filters paths to its registered suffixes. The pre-commit controller
 prints one checker-first row with completion percentage, elapsed time, coverage,
 and JUnit-derived passed/failed/skipped/error/warning counts. All relevant
 wrappers finish so the final aggregate includes every selected file/project.
+If a selected file also has unstaged changes, the command stops. Stage the
+intended contents or set aside the unstaged edits before retrying.
 Detailed diagnostics remain available by running a wrapper directly.
 
 PySentry is project-scoped. A changed root manifest or lockfile audits the
@@ -168,8 +171,8 @@ counts rather than filesystem percentages.
 
 Use `devdull-python --outdated` to check for available backend updates.
 
-See the [standalone pre-commit example](examples/githooks/README.md) for a
-pre-commit framework configuration to copy into another codebase.
+See the [standalone Git hook example](examples/githooks/README.md) for a
+native Git hook configuration to copy into another codebase.
 
 Wrappers for external Python linters install them as package dependencies.
 [Wjson](packages/wjson/README.md) uses Python's standard-library JSON parser.

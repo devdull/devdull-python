@@ -84,7 +84,7 @@ uv run wruff packages/wruff/src/devdull/wruff packages/wruff/tests/unit packages
 ```
 <!-- pyml enable line-length -->
 
-The deliberately failing [samples](../tests/failures/README.md) can be inspected
+The deliberately failing [samples](../../wruff/tests/failures/README.md) can be inspected
 with `uv run wruff packages/wruff/tests/failures`. These are excluded from normal
 CI lint scans and exercised by integration tests.
 
