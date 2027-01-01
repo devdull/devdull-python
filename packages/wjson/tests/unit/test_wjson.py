@@ -136,7 +136,7 @@ def test_duplicate_modes_control_exit_status_and_junit_without_modification(
     source.write_text('{"x": 1, "x": 2}\n')
     original = source.read_bytes()
     assert main(arguments) == exit_code
-    root = ET.parse("TEST-wjson.xml").getroot()
+    root = ET.parse("TEST-json.xml").getroot()
     assert root.get("tests") == "1"
     failed = exit_code == 1
     assert root.get("failures") == str(exit_code)
@@ -166,7 +166,7 @@ def test_warnings_and_validation_errors_are_preserved_together(
     monkeypatch.chdir(tmp_path)
     (tmp_path / "mixed.json").write_text('{"x": NaN, "x": 2}')
     assert main([]) == 1
-    root = ET.parse("TEST-wjson.xml").getroot()
+    root = ET.parse("TEST-json.xml").getroot()
     case = root.find(".//testcase")
     assert root.get("tests") == "1"
     assert case is not None
@@ -203,7 +203,7 @@ def test_invalid_utf8_fails_but_utf8_bom_is_accepted(
     (tmp_path / "bad.json").write_bytes(b'{"name": "\xff"}')
     (tmp_path / "bom.json").write_bytes(b'\xef\xbb\xbf{"name": "ok"}')
     assert main([]) == 1
-    root = ET.parse("TEST-wjson.xml").getroot()
+    root = ET.parse("TEST-json.xml").getroot()
     assert root.get("failures") == "1"
     assert root.find(".//testcase[@name='bom.json']/failure") is None
     failure = root.findtext(".//testcase[@name='bad.json']/failure", "")
@@ -224,7 +224,7 @@ def test_read_error_is_a_tooling_error_with_inventory_retained(
 
     monkeypatch.setattr("devdull.wjson.runner._validate", unreadable)
     assert main([]) == 2
-    root = ET.parse("TEST-wjson.xml").getroot()
+    root = ET.parse("TEST-json.xml").getroot()
     assert root.get("errors") == "1"
     assert root.get("skipped") == "1"
     assert "PASSED" not in capsys.readouterr().out
@@ -244,7 +244,7 @@ def test_decoder_capacity_failure_is_not_misreported_as_invalid_json(
 
     monkeypatch.setattr("devdull.wjson.runner.json.loads", too_deep)
     assert main([]) == 2
-    root = ET.parse("TEST-wjson.xml").getroot()
+    root = ET.parse("TEST-json.xml").getroot()
     assert root.get("failures") == "0"
     assert root.get("errors") == "1"
 
@@ -255,9 +255,9 @@ def test_empty_context_is_a_zero_test_scan_and_missing_path_is_error(
     """Test empty contexts and missing paths."""
     monkeypatch.chdir(tmp_path)
     assert main([]) == 0
-    assert ET.parse("TEST-wjson.xml").getroot().get("tests") == "0"
+    assert ET.parse("TEST-json.xml").getroot().get("tests") == "0"
     assert main(["missing.json"]) == 2
-    assert ET.parse("TEST-wjson.xml").getroot().get("errors") == "1"
+    assert ET.parse("TEST-json.xml").getroot().get("errors") == "1"
 
 
 def test_report_destination_cannot_replace_json_source(
@@ -269,4 +269,4 @@ def test_report_destination_cannot_replace_json_source(
     source.write_text("{}")
     assert main(["-o", str(source)]) == 2
     assert source.read_text() == "{}"
-    assert ET.parse("TEST-wjson.xml").getroot().get("errors") == "1"
+    assert ET.parse("TEST-json.xml").getroot().get("errors") == "1"

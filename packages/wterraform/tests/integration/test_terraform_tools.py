@@ -64,7 +64,7 @@ def test_real_sample_outcomes_and_unchanged_bytes(
     original = {path: path.read_bytes() for path in directory.iterdir()}
     completed = run_wterraform(tmp_path, str(directory))
     assert completed.returncode == expected, completed.stdout + completed.stderr
-    report = ET.parse(tmp_path / "TEST-wterraform.xml").getroot()
+    report = ET.parse(tmp_path / "TEST-terraform.xml").getroot()
     assert report.get("tests") == str(files)
     assert report.get("errors") == "0"
     assert "Wterraform session starts" in completed.stdout
@@ -91,7 +91,7 @@ def test_recursive_inventory_and_multiple_diagnostics_per_failed_file(
     }
     completed = run_wterraform(tmp_path, str(samples))
     assert completed.returncode == 1, completed.stdout + completed.stderr
-    root = ET.parse(tmp_path / "TEST-wterraform.xml").getroot()
+    root = ET.parse(tmp_path / "TEST-terraform.xml").getroot()
     assert root.get("tests") == "6"
     assert root.get("errors") == "0"
     syntax = root.find(".//testcase[@name='samples/syntax/main.tf']/failure")
@@ -115,7 +115,7 @@ def test_single_file_keeps_siblings_in_audit_and_honours_config(
     )
     completed = run_wterraform(tmp_path, str(module / "main.tf"), "-c", str(config))
     assert completed.returncode == 0, completed.stdout + completed.stderr
-    assert ET.parse(tmp_path / "TEST-wterraform.xml").getroot().get("tests") == "2"
+    assert ET.parse(tmp_path / "TEST-terraform.xml").getroot().get("tests") == "2"
 
 
 def test_nonstandard_varfile_spelling_and_json_context_are_checked(
@@ -129,7 +129,7 @@ def test_nonstandard_varfile_spelling_and_json_context_are_checked(
     (module / "test.tfvars.json").write_text('{"message": "hello"}\n', encoding="utf-8")
     completed = run_wterraform(tmp_path, str(alias))
     assert completed.returncode == 1, completed.stdout + completed.stderr
-    root = ET.parse(tmp_path / "TEST-wterraform.xml").getroot()
+    root = ET.parse(tmp_path / "TEST-terraform.xml").getroot()
     assert root.get("tests") == "4"
     assert root.get("errors") == "0"
     failure = root.find(".//testcase[@name='samples/passing/test.tfvar']/failure")
@@ -148,7 +148,7 @@ def test_invalid_tflint_config_is_an_error_not_a_passing_scan(
     config.write_text("config {\n", encoding="utf-8")
     completed = run_wterraform(tmp_path, str(samples / "passing"), "-c", str(config))
     assert completed.returncode == 2, completed.stdout + completed.stderr
-    root = ET.parse(tmp_path / "TEST-wterraform.xml").getroot()
+    root = ET.parse(tmp_path / "TEST-terraform.xml").getroot()
     assert root.get("errors") == "1"
     assert root.get("skipped") == "2"
     assert "PASSED" not in completed.stdout
@@ -168,8 +168,8 @@ def test_orchestrator_discovers_and_runs_terraform_wrapper(  # pylint: disable=u
         env={**os.environ, "PYTHONIOENCODING": "utf-8", "CHECKPOINT_DISABLE": "1"},
     )
     assert completed.returncode == 0, completed.stdout + completed.stderr
-    assert "wterraform PASSED" in completed.stdout
-    assert (samples / "passing" / "TEST-wterraform.xml").is_file()
+    assert "terraform PASSED" in completed.stdout
+    assert (samples / "passing" / "TEST-terraform.xml").is_file()
 
 
 def test_required_tools_are_available(

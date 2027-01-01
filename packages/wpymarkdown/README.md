@@ -13,7 +13,7 @@ wpymarkdown -o reports/TEST-markdown.xml README.md docs/
 wpymarkdown --version
 ```
 
-The default report is `TEST-wpymarkdown.xml`. Configuration is passed to the
+The default report is `TEST-pymarkdown.xml`. Configuration is passed to the
 PyMarkdown API before discovering or scanning files. Recursive scans skip
 build outputs and virtual environments. Scans are read-only. Each rule or
 pragma failure marks its file as failed. The terminal shows the timed API
@@ -25,10 +25,15 @@ minimum supported version because it adds YAML configuration-file support.
 ## Optional orchestration
 
 Run this wrapper with its defaults alongside other installed tools using
-`devdull --check wpymarkdown`. See the [controller guide](docs/dull.md) for
+`devdull-python --check wpymarkdown`. See the [controller guide](docs/dull.md) for
 discovery, tool selection and execution.
 
 ## Change Log
+
+### 1.0.0-rc.2
+
+- Updated package identities, native Git hooks, and release automation.
+- Refreshed backend compatibility and release verification.
 
 ### 1.0.0-rc.1
 

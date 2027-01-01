@@ -2,7 +2,7 @@
 
 from devdull.common.tools import Tool
 
-DEFAULT_REPORT = "TEST-wtomllint.xml"
+DEFAULT_REPORT = "TEST-tomllint.xml"
 
 tool = Tool(
     name="wtomllint",

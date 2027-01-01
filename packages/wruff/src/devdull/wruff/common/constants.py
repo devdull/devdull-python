@@ -5,7 +5,7 @@ from devdull.common.constants import ROOT_NAMESPACE
 WRUFF_DISTRIBUTION_NAME = f"{ROOT_NAMESPACE}.wruff"
 COMMAND_NAME = "wruff"
 RUFF_EXECUTABLE = "ruff"
-DEFAULT_REPORT = "TEST-wruff.xml"
+DEFAULT_REPORT = "TEST-ruff.xml"
 REPORT_SUFFIX = ".xml"
 ARGUMENT_SEPARATOR = "--"
 VERSION_OPTION = "--version"

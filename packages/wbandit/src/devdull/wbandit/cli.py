@@ -26,7 +26,7 @@ from devdull.wbandit.plugin import tool
 from devdull.wbandit.reporting import WbanditJUnitReport
 from devdull.wbandit.runner import bandit_version, scan
 
-DEFAULT_REPORT = "TEST-wbandit.xml"
+DEFAULT_REPORT = "TEST-bandit.xml"
 
 
 def _project_config() -> str | None:

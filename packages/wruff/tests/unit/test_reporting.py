@@ -31,7 +31,7 @@ def test_grouping_and_lossless_raw_diagnostics(
     monkeypatch.chdir(tmp_path)
     bad, good = tmp_path / "bad.py", tmp_path / "good.py"
     raw = [diagnostic(bad), diagnostic(bad, "Unicode: café 🐶")]
-    output = tmp_path / "nested" / "TEST-wruff.xml"
+    output = tmp_path / "nested" / "TEST-ruff.xml"
     WruffJUnitReport.write_report(output, Scan([str(bad), str(good), str(good)], raw))
     root = ET.parse(output).getroot()
     assert root.attrib == {"tests": "2", "failures": "1", "errors": "0", "skipped": "0"}
@@ -43,7 +43,7 @@ def test_grouping_and_lossless_raw_diagnostics(
 
 def test_error_skips_unchecked_files(tmp_path: Path) -> None:
     """Test error skips unchecked files."""
-    output = tmp_path / "TEST-wruff.xml"
+    output = tmp_path / "TEST-ruff.xml"
     WruffJUnitReport.write_report(
         output, Scan([str(tmp_path / "good.py")]), "Ruff failed\x01"
     )
@@ -58,6 +58,6 @@ def test_error_skips_unchecked_files(tmp_path: Path) -> None:
 
 def test_empty_scan(tmp_path: Path) -> None:
     """Test empty scan."""
-    output = tmp_path / "TEST-wruff.xml"
+    output = tmp_path / "TEST-ruff.xml"
     WruffJUnitReport.write_report(output, Scan())
     assert ET.parse(output).getroot().get("tests") == "0"

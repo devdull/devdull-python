@@ -64,7 +64,7 @@ def test_partial_audit_keeps_completed_clean_file_passing(
     output = capsys.readouterr().out
     assert f"{completed} PASSED [ 50%]" in output
     assert f"{unreadable} SKIPPED [100%]" in output
-    root = ET.parse("TEST-wcodespell.xml").getroot()
+    root = ET.parse("TEST-codespell.xml").getroot()
     assert root.attrib == {"tests": "3", "failures": "0", "errors": "1", "skipped": "1"}
 
 
@@ -103,7 +103,7 @@ def test_native_file_warnings_are_visible_in_cli_and_junit(
 
     monkeypatch.setattr("devdull.pytest.pytest.subprocess.run", checked)
     assert main([str(source)]) == 0
-    root = ET.parse("TEST-wcodespell.xml").getroot()
+    root = ET.parse("TEST-codespell.xml").getroot()
     assert root.get("tests") == "1"
     assert root.get("failures") == root.get("errors") == "0"
     assert "Dictionary notice for this file" in root.findtext(".//system-out", "")

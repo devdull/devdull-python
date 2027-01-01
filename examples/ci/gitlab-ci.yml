@@ -14,6 +14,6 @@ wruff:
   artifacts:
     when: always
     paths:
-      - TEST-wruff.xml
+      - TEST-ruff.xml
     reports:
-      junit: TEST-wruff.xml
+      junit: TEST-ruff.xml

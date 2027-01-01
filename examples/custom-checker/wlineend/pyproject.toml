@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "devdull.wlineend"
-version = "1.0.0-rc.1"
+version = "1.0.0-rc.2"
 description = "Example /dev/dull checker for missing final newlines"
 readme = "README.md"
 license = "MIT"
@@ -27,7 +27,7 @@ namespaces = true
 "*" = ["tests", "tests/*"]
 
 [tool.mypy]
-mypy_path = "$MYPY_CONFIG_FILE_DIR/src,$MYPY_CONFIG_FILE_DIR/../../../packages/common/src,$MYPY_CONFIG_FILE_DIR/../../../packages/pytest/src"
+mypy_path = "$MYPY_CONFIG_FILE_DIR/src,$MYPY_CONFIG_FILE_DIR/../../../packages/common/src,$MYPY_CONFIG_FILE_DIR/../../../packages/devdull-pytest/src"
 explicit_package_bases = true
 namespace_packages = true
 strict = true

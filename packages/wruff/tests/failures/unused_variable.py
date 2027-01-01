@@ -2,4 +2,5 @@
 
 
 def calculate():
+    unused_result = 42
     return 0

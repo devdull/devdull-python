@@ -4,7 +4,7 @@
 # /dev/dull · Common
 
 `devdull.common` provides shared identity and diagnostic contracts for the
-[/dev/dull workspace](../../README.md). This package lets tools and report
+[/dev/dull workspace](../../../README.md). This package lets tools and report
 writers agree on diagnostic fields and tool-specific labels.
 
 It provides:
@@ -17,8 +17,8 @@ It provides:
 - Shared discovery, precommit path selection, line-length defaults, subprocess
   error formatting, warning records, and generated-path exclusions.
 
-The [reporting package](../pytest/README.md) uses these contracts;
-[Wruff](../wruff/README.md) supplies the concrete Ruff-specific labels.
+The [reporting package](../../devdull-pytest/README.md) uses these contracts;
+[Wruff](../../wruff/README.md) supplies the concrete Ruff-specific labels.
 
 ## Use
 
@@ -38,10 +38,10 @@ passes the shared `--pre-commit` and `--line-length` options only to wrappers
 that advertise those capabilities.
 
 Requires Python 3.11–3.14. Install and develop it through the
-[workspace setup](../../README.md#workspace-setup).
+[workspace setup](../../../README.md#workspace-setup).
 
-[MIT License](../../LICENSE)
+[MIT License](../../../LICENSE)
 
 For tool registration and default execution, see the
-[controller guide](../dull/README.md). This contract is separate from the JUnit
+[controller guide](../../devdull-python/README.md). This contract is separate from the JUnit
 reporting activity contract, and does not require installing the controller.

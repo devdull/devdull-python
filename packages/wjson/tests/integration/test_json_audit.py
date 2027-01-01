@@ -51,7 +51,7 @@ def test_all_files_are_reported_and_duplicate_policy_is_respected(
     original = {path: path.read_bytes() for path in samples.glob("*.json")}
     completed = run_wjson(tmp_path, str(samples), "--duplicate-keys", policy)
     assert completed.returncode == 1, completed.stdout + completed.stderr
-    root = ET.parse(tmp_path / "TEST-wjson.xml").getroot()
+    root = ET.parse(tmp_path / "TEST-json.xml").getroot()
     assert root.attrib == {
         "tests": "4",
         "failures": str(failed),
@@ -123,7 +123,7 @@ def test_fail_on_duplicates_and_allow_modes_are_available_on_cli(
     assert allowed.returncode == 0, allowed.stderr
     assert "WARNING" in allowed.stdout
     assert "enforcement skipped" in allowed.stdout
-    case = ET.parse(tmp_path / "TEST-wjson.xml").getroot().find(".//testcase")
+    case = ET.parse(tmp_path / "TEST-json.xml").getroot().find(".//testcase")
     assert case is not None
     assert case.find("failure") is None
     assert case.find("skipped") is None
@@ -142,7 +142,7 @@ def test_version_is_informational_and_does_not_scan_or_create_report(
         "version": __version__,
         "backends": {"python": platform.python_version()},
     }
-    assert not (tmp_path / "TEST-wjson.xml").exists()
+    assert not (tmp_path / "TEST-json.xml").exists()
 
 
 def test_orchestrator_runs_wjson_with_warning_defaults(tmp_path: Path) -> None:
@@ -158,9 +158,9 @@ def test_orchestrator_runs_wjson_with_warning_defaults(tmp_path: Path) -> None:
         env={**os.environ, "PYTHONIOENCODING": "utf-8"},
     )
     assert completed.returncode == 0, completed.stdout + completed.stderr
-    assert "wjson PASSED" in completed.stdout
+    assert "json PASSED" in completed.stdout
     assert "WARNING duplicate-key" in completed.stdout
-    root = ET.parse(tmp_path / "TEST-wjson.xml").getroot()
+    root = ET.parse(tmp_path / "TEST-json.xml").getroot()
     assert root.get("tests") == "1"
     assert root.get("failures") == "0"
 

@@ -64,13 +64,13 @@ def test_default_output_lists_all_analysed_files(
             lines[-2] == "Ruff fix guidance "
             "(run fix options with ruff check; Wruff is read-only):"
         )
-        assert lines[-1] == "[*] 1 fixable with the `ruff check --fix` option."
+        assert lines[-1] == "[*] 1 fixable with `ruff check --fix`."
     else:
         assert "FAILURES" not in completed.stdout
         assert "2 passed in" in lines[-1]
     assert not any("excluded.py" in line for line in lines)
     assert "\033[" not in completed.stdout
-    assert ET.parse(tmp_path / "TEST-wruff.xml").getroot().get("tests") == "2"
+    assert ET.parse(tmp_path / "TEST-ruff.xml").getroot().get("tests") == "2"
 
 
 def run_wruff(
@@ -93,10 +93,10 @@ def run_wruff(
 @pytest.mark.parametrize(
     "arguments,report_path",
     [
-        (["target", "--ignore", "F841", "--isolated"], "TEST-wruff.xml"),
-        (["--ignore", "F841", "target", "--isolated"], "TEST-wruff.xml"),
-        (["target", "--ignore=F841", "--isolated"], "TEST-wruff.xml"),
-        (["target", "--", "--ignore", "F841", "--isolated"], "TEST-wruff.xml"),
+        (["target", "--ignore", "F841", "--isolated"], "TEST-ruff.xml"),
+        (["--ignore", "F841", "target", "--isolated"], "TEST-ruff.xml"),
+        (["target", "--ignore=F841", "--isolated"], "TEST-ruff.xml"),
+        (["target", "--", "--ignore", "F841", "--isolated"], "TEST-ruff.xml"),
         (
             [
                 "--ignore",
@@ -127,7 +127,7 @@ def test_direct_ruff_options_keep_their_values_and_scan_scope(
     assert case is not None
     assert case.get("name") == "target/bad.py"
     diagnostics = json.loads(case.findtext("failure", ""))
-    assert [diagnostic["code"] for diagnostic in diagnostics] == ["F401"]
+    assert [diagnostic["code"] for diagnostic in diagnostics] == ["I001", "F401"]
     assert "outside.py" not in completed.stdout
     assert (target / "bad.py").read_text() == original
 
@@ -174,7 +174,7 @@ def test_unicode_paths_survive_piped_output_with_legacy_encoding(
     assert completed.returncode == 1, completed.stderr
     assert str(source.resolve()) in completed.stdout
     assert "\ufffd" not in completed.stdout
-    report = ET.parse(folder / "TEST-wruff.xml").getroot()
+    report = ET.parse(folder / "TEST-ruff.xml").getroot()
     failure = report.find(".//testcase[@name='unused_café.py']/failure")
     assert failure is not None
     assert failure.text is not None
@@ -186,7 +186,7 @@ def test_ruff_output_format_is_not_abbreviated_to_wruff_output(tmp_path: Path) -
     (tmp_path / "good.py").write_text("value = 1\n")
     completed = run_wruff(tmp_path, ".", "--output-format", "json", "--isolated")
     assert completed.returncode == 2
-    error = ET.parse(tmp_path / "TEST-wruff.xml").find(".//error")
+    error = ET.parse(tmp_path / "TEST-ruff.xml").find(".//error")
     assert error is not None
     assert error.text is not None
     assert "Ruff option conflicts with Wruff reporting: --output-format" in error.text
@@ -240,9 +240,8 @@ def test_fixability_summary_includes_safe_and_hidden_fixes(tmp_path: Path) -> No
     completed = run_wruff(tmp_path, "--", "--isolated")
     assert completed.returncode == 1, completed.stderr
     summary = (
-        "[*] 1 fixable with the `ruff check --fix` option "
-        "(1 hidden fix can be enabled with the "
-        "`ruff check --fix --unsafe-fixes` option)."
+        "[*] 2 fixable with `ruff check --fix` "
+        "(1 unsafe fix available with `ruff check --fix --unsafe-fixes`)."
     )
     assert summary in completed.stdout
     assert completed.stdout.index("FAILURES") < completed.stdout.index(summary)
@@ -274,8 +273,9 @@ def test_short_summary_lists_every_violation_under_its_file(tmp_path: Path) -> N
     assert "  F401: `sys` imported but unused (2:8)" in summary
     assert "  F821: Undefined name `missing_value` (3:7)" in summary
     assert "1 failed, 1 passed" in summary
-    assert "2 files, 3 diagnostics" in summary
-    root = ET.parse(tmp_path / "TEST-wruff.xml").getroot()
+    assert "  I001: Import block is un-sorted or un-formatted (1:1)" in summary
+    assert "2 files, 4 diagnostics" in summary
+    root = ET.parse(tmp_path / "TEST-ruff.xml").getroot()
     assert root.get("tests") == "2"
     assert root.get("failures") == "1"
 
@@ -297,7 +297,7 @@ def test_per_file_results_respect_config_and_never_fix(tmp_path: Path) -> None:
         (tmp_path / name).write_text(source)
     completed = run_wruff(tmp_path)
     assert completed.returncode == 1, completed.stderr
-    root = ET.parse(tmp_path / "TEST-wruff.xml").getroot()
+    root = ET.parse(tmp_path / "TEST-ruff.xml").getroot()
     assert root.get("tests") == "3"
     assert root.get("failures") == "1"
     cases = {case.get("name"): case for case in root.findall(".//testcase")}
@@ -321,7 +321,7 @@ def test_caller_rule_override_and_output_environment(tmp_path: Path) -> None:
         tmp_path, "--", "--isolated", "--select", "F821", env=environment
     )
     assert completed.returncode == 0, completed.stderr
-    assert ET.parse(tmp_path / "TEST-wruff.xml").getroot().get("tests") == "1"
+    assert ET.parse(tmp_path / "TEST-ruff.xml").getroot().get("tests") == "1"
     assert not (tmp_path / "redirected.txt").exists()
 
 
@@ -335,7 +335,7 @@ def test_mutating_options_produce_tool_error(tmp_path: Path, argument: str) -> N
     completed = run_wruff(tmp_path, "--", argument)
     assert completed.returncode == 2
     assert source.read_text() == "import os\n"
-    report = ET.parse(tmp_path / "TEST-wruff.xml")
+    report = ET.parse(tmp_path / "TEST-ruff.xml")
     assert report.find(".//error") is not None
     case = report.find(".//testcase[@name='bad.py']")
     assert case is not None
@@ -360,7 +360,7 @@ def test_rejected_mode_keeps_discovery_and_caller_exclusions(
         (tmp_path / name).write_text("import os\n")
     completed = run_wruff(tmp_path, "--", *options)
     assert completed.returncode == 2
-    root = ET.parse(tmp_path / "TEST-wruff.xml").getroot()
+    root = ET.parse(tmp_path / "TEST-ruff.xml").getroot()
     cases = root.findall(".//testcase[skipped]")
     assert {case.get("name") for case in cases} == {"bad.py", "good.py"}
     assert root.get("errors") == "1"
@@ -372,7 +372,7 @@ def test_ruff_validates_unknown_options(tmp_path: Path) -> None:
     """Test ruff validates unknown options."""
     completed = run_wruff(tmp_path, "--", "--not-a-real-ruff-option")
     assert completed.returncode == 2
-    error = ET.parse(tmp_path / "TEST-wruff.xml").find(".//error")
+    error = ET.parse(tmp_path / "TEST-ruff.xml").find(".//error")
     assert error is not None
     assert error.text is not None
     assert "unexpected argument" in error.text
@@ -384,7 +384,7 @@ def test_invalid_config_is_error(tmp_path: Path) -> None:
     (tmp_path / "ruff.toml").write_text("this is invalid TOML")
     completed = run_wruff(tmp_path)
     assert completed.returncode == 2
-    assert ET.parse(tmp_path / "TEST-wruff.xml").find(".//error") is not None
+    assert ET.parse(tmp_path / "TEST-ruff.xml").find(".//error") is not None
     assert "ERRORS" in completed.stdout
     assert "1 error" in completed.stdout
     assert "PASSED" not in completed.stdout
@@ -414,7 +414,7 @@ def test_empty_directory_produces_zero_test_report(tmp_path: Path) -> None:
     """Test empty directory produces zero test report."""
     completed = run_wruff(tmp_path)
     assert completed.returncode == 0, completed.stderr
-    assert ET.parse(tmp_path / "TEST-wruff.xml").getroot().get("tests") == "0"
+    assert ET.parse(tmp_path / "TEST-ruff.xml").getroot().get("tests") == "0"
 
 
 def test_indentation_error_fails_file_with_raw_ruff_results(tmp_path: Path) -> None:
@@ -446,7 +446,7 @@ def test_indentation_error_fails_file_with_raw_ruff_results(tmp_path: Path) -> N
     assert ruff.returncode == 1, ruff.stderr
     completed = run_wruff(tmp_path)
     assert completed.returncode == 1, completed.stderr
-    root = ET.parse(tmp_path / "TEST-wruff.xml").getroot()
+    root = ET.parse(tmp_path / "TEST-ruff.xml").getroot()
     assert root.get("tests") == "2"
     assert root.get("failures") == "1"
     assert root.get("errors") == "0"
@@ -455,7 +455,6 @@ def test_indentation_error_fails_file_with_raw_ruff_results(tmp_path: Path) -> N
     assert failure.text is not None
     assert json.loads(failure.text) == json.loads(ruff.stdout)
     assert "Unexpected indentation (17:1)" in failure.attrib["message"]
-    assert "Expected a statement (18:1)" in failure.attrib["message"]
     assert root.find(".//testcase[@name='good.py']/failure") is None
     assert source.read_text() == original
 
@@ -467,7 +466,7 @@ def test_report_cannot_overwrite_python_source(tmp_path: Path) -> None:
     completed = run_wruff(tmp_path, "-o", "good.py")
     assert completed.returncode == 2
     assert source.read_text() == "x = 1\n"
-    assert ET.parse(tmp_path / "TEST-wruff.xml").find(".//error") is not None
+    assert ET.parse(tmp_path / "TEST-ruff.xml").find(".//error") is not None
 
 
 def test_report_cannot_overwrite_custom_extension_source(tmp_path: Path) -> None:

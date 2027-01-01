@@ -17,13 +17,13 @@ uv run wjson config/ settings.json
 uv run wjson --fail-on-duplicate-keys
 uv run wjson --duplicate-keys allow
 uv run wjson -o reports/TEST-json.xml config/
-uv run devdull --check wjson
+uv run devdull-python --check wjson
 ```
 
 Requires Python 3.11–3.14. By default, the current directory is searched
 recursively for `.json` files (case-insensitive). Git metadata, virtual
 environments and Terraform's downloaded-module cache are excluded. Explicit file
-paths and directories are supported. The default report is `TEST-wjson.xml`.
+paths and directories are supported. The default report is `TEST-json.xml`.
 
 For a directory of generated JSON, pass the directory once so Wjson validates
 the files in one process and writes a single per-file report. Clean JSON is
@@ -77,6 +77,11 @@ Incomplete scans mark unchecked files skipped and add a tooling-error testcase.
 [Samples](tests/failures/README.md) · [Controller guide](docs/dull.md) · [Workspace setup](WORKSPACE.md) · [MIT License](LICENSE)
 
 ## Change Log
+
+### 1.0.0-rc.2
+
+- Updated package identities, native Git hooks, and release automation.
+- Refreshed backend compatibility and release verification.
 
 ### 1.0.0-rc.1
 

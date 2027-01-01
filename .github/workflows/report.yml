@@ -1,0 +1,53 @@
+---
+name: Pipeline report
+
+"on":
+  workflow_call:
+    inputs:
+      python_versions:
+        type: string
+        required: true
+      stage_results:
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: pwsh
+
+jobs:
+  report:
+    name: Publish consolidated results
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Summarize pipeline stages
+        env:
+          STAGE_RESULTS: ${{ inputs.stage_results }}
+        run: |
+          $stages = $env:STAGE_RESULTS | ConvertFrom-Json -AsHashtable
+          $summary = @('## Pipeline stages', '', '| Stage | Result |', '| --- | --- |')
+          $summary += $stages.GetEnumerator() | ForEach-Object { "| $($_.Key) | $($_.Value.result) |" }
+          Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value ($summary + '') -Encoding utf8
+      - uses: actions/checkout@v7.0.1
+        if: always()
+      - name: Download all Python test reports
+        if: always()
+        uses: actions/download-artifact@v6.0.0
+        with:
+          pattern: results-python-*
+          path: test-results
+          merge-multiple: false
+      - name: Publish the combined test summary
+        if: always()
+        env:
+          PYTHON_VERSIONS: ${{ inputs.python_versions }}
+        run: |
+          $versions = @()
+          if ($env:PYTHON_VERSIONS) {
+            $versions = @($env:PYTHON_VERSIONS | ConvertFrom-Json)
+          }
+          & ./.github/scripts/Write-TestSummary.ps1 -ReportsRoot 'test-results' -PythonVersions $versions

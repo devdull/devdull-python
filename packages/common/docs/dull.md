@@ -13,41 +13,41 @@ Requires Python 3.11–3.14. From this repository's root:
 
 ```sh
 uv sync --all-packages --all-groups
-uv run devdull --version
-uv run devdull --pre-commit
-uv run devdull --list
-uv run devdull --list --verbose
-uv run devdull --list --json
-uv run devdull --check
-uv run devdull --check wruff wyamllint
-uv run devdull --check --jobs 1
-uv run devdull --check --fail-fast
-uv run devdull --check --output-dir ../devdull-reports
-uv run devdull --check --summary-markdown ../devdull-reports/summary.md
+uv run devdull-python --version
+uv run devdull-python --pre-commit
+uv run devdull-python --list
+uv run devdull-python --list --verbose
+uv run devdull-python --list --json
+uv run devdull-python --check
+uv run devdull-python --check wruff wyamllint
+uv run devdull-python --check --jobs 1
+uv run devdull-python --check --fail-fast
+uv run devdull-python --check --output-dir ../devdull-reports
+uv run devdull-python --check --summary-markdown ../devdull-reports/summary.md
 ```
 
 Installing the controller alone does not install any wrappers. Install the
-wrappers you want into the same Python environment. `devdull --list` shows a compact
+wrappers you want into the same Python environment. `devdull-python --list` shows a compact
 table of tool names, versions, readiness and descriptions, followed by any
 missing-dependency reasons. Add `--verbose` (or `-v`) for package locations,
-the Python interpreter and executable paths. Use `devdull --list --json` for structured
+the Python interpreter and executable paths. Use `devdull-python --list --json` for structured
 output containing all capability details and readiness counts, suitable for
 scripts or PowerShell's `ConvertFrom-Json`. Listing does not run scans.
 
-`devdull --version` emits a JSON document with the controller version and a
+`devdull-python --version` emits a JSON document with the controller version and a
 `tools` array. Each bundled wrapper also emits JSON from its own `--version`
 command, with its version and a `backends` object. Backend versions that could
 not be detected are `null`. For wrappers that return plain text, the controller
 uses the installed package version. Query failures go to stderr.
 
-`devdull --outdated` compares the backend versions reported by the selected
+`devdull-python --outdated` compares the backend versions reported by the selected
 wrappers with the newest releases allowed by their constraints. For tools
 launched through `PATH`, the version probe uses the same executable as the scan.
 
 ```sh
-devdull --outdated
-devdull --outdated wterraform wruff
-devdull --outdated --json
+devdull-python --outdated
+devdull-python --outdated wterraform wruff
+devdull-python --outdated --json
 ```
 
 The command reads HTTPS release metadata and leaves the environment untouched.
@@ -78,7 +78,7 @@ does not use an installer's lockfile or need an installer such as uv. It returns
 `0` when checks complete, including when an update is available, and `2` when
 a backend version or its release metadata is unavailable.
 
-`devdull --check` selects all installed registrations alphabetically, or the named
+`devdull-python --check` selects all installed registrations alphabetically, or the named
 tools in the supplied order. It runs up to the number of available CPUs at
 once; use `--jobs N` (or `-j N`) to set the limit, or `--jobs 1` for sequential
 execution. Each runs in a child process using the controller's Python
@@ -100,8 +100,8 @@ An empty tool set or unknown tool name also returns 2. The terminal summary
 lists each selected tool on one line and marks any tool bypassed by
 `--fail-fast` as `SKIPPED`. No combined JUnit file is generated.
 
-`devdull --pre-commit` is a focused, sequential mode. It selects `HEAD` dependency
-and source files, runs only wrappers that advertise the matching file types,
+`devdull-python --pre-commit` is a focused, sequential mode. It selects staged dependency
+and source files. It prints a deduplicated Git-style status line for every eligible file, then runs only wrappers that advertise the matching file types,
 suppresses per-file diagnostic blocks, and prints one checker-first row with
 elapsed time plus JUnit-derived file counts. It always continues after findings
 so the aggregate contains all selected wrappers. Standalone wrapper commands
@@ -111,7 +111,7 @@ Use `--output-dir PATH` to create a directory and write each selected tool's
 separate JUnit report there. Otherwise each wrapper uses its default report path.
 The controller passes only the report option when this directory is supplied;
 scan paths and lint settings keep their defaults. Registered report filenames
-must be unique. See the [container guide](../../containers/README.md) for a
+must be unique. See the [container guide](../../../containers/README.md) for a
 prebuilt suite with read-only project and writable report mounts.
 
 Use `--summary-markdown PATH.md` to export the controller's summary, including
@@ -167,7 +167,7 @@ the settings from outermost to innermost and stops at the repository boundary.
 Run from the package directory or select it from the workspace root:
 
 ```sh
-devdull --check --package packages/wruff
+devdull-python --check --package packages/wruff
 ```
 
 The package directory becomes the working directory for the scan. Paths
@@ -176,7 +176,7 @@ invoke the controller.
 
 ## Register another tool
 
-Follow the [custom checker guide](../../CUSTOM_CHECKER.md) to package a
+Follow the [custom checker guide](../../../CUSTOM_CHECKER.md) to package a
 checker, wire up the shared reporting, and register it with `devdull`.
 
 Each wrapper's integration suite includes a prerequisite test based on its
@@ -186,9 +186,14 @@ For example, Wterraform checks both `terraform` and `tflint`. API-only backends
 such as PyMarkdown and stdlib JSON use their Python environment. Unit tests
 remain independent of installed external tools.
 
-[Workspace setup](../../README.md) · [Shared contract](../common/README.md) · [MIT License](../../LICENSE)
+[Workspace setup](../../../README.md) · [Shared contract](../../common/README.md) · [MIT License](../../../LICENSE)
 
 ## Change Log
+
+### 1.0.0-rc.2
+
+- Updated package identities, native Git hooks, and release automation.
+- Refreshed backend compatibility and release verification.
 
 ### 1.0.0-rc.1
 

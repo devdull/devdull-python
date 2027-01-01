@@ -90,7 +90,7 @@ versions and timings depend on the environment.
 
 <!-- pyml disable line-length -->
 ```text
-$ wruff . -o <reports>/TEST-wruff.xml
+$ wruff . -o <reports>/TEST-ruff.xml
 ============================= Wruff session starts =============================
 platform darwin -- Python 3.14.6, wruff-0.1.0, ruff 0.15.1 -- <repo>/.venv/bin/python
 rootdir: <repo>
@@ -98,7 +98,7 @@ configfile: automatic per-file discovery by Ruff
 testpaths: resolved by Ruff from arguments
 ruff args: .
 mode: read-only
-report: JUnit XML -- <reports>/TEST-wruff.xml
+report: JUnit XML -- <reports>/TEST-ruff.xml
 discovered testpaths: <repo>, ...
 ruff [show files] (0.0 s): <repo>/.venv/bin/ruff check . --no-fix --no-fix-only --show-files
 ruff [json] (0.0 s): <repo>/.venv/bin/ruff check . --no-fix --no-fix-only --output-format json
@@ -135,7 +135,7 @@ FAILED <repo>/packages/wruff/tests/failures/multiple_violations.py
   F841: Local variable `unused_result` is assigned to but never used (8:5)
   F821: Undefined name `missing_value` (9:12)
 ...
- generated JUnit XML file: <reports>/TEST-wruff.xml
+ generated JUnit XML file: <reports>/TEST-ruff.xml
 ========== 11 failed, 116 passed in 0.11s (127 files, 15 diagnostics) ==========
 Ruff fix guidance (run fix options with ruff check; Wruff is read-only):
 [*] 4 fixable with the `ruff check --fix` option (2 hidden fixes can be enabled with the `ruff check --fix --unsafe-fixes` option).
@@ -158,10 +158,10 @@ POSIX shell, check `$?`.
 
 ## Controller output
 
-`devdull --check` uses the same session layout with tools as its reporting unit.
+`devdull-python --check` uses the same session layout with tools as its reporting unit.
 The session header lists the environment, project root, selected tools and
 versions, concurrency, platform folders when applicable, and report location.
-The `devdull [--check ...]` lines show the worker commands. Each wrapper prints its
+The `devdull-python [--check ...]` lines show the worker commands. Each wrapper prints its
 own file or project rows, backend commands, diagnostics and fix guidance.
 
 The `short test summary info [devdull]` section lists every selected tool on
@@ -172,17 +172,17 @@ line shows the tool totals, elapsed time and controller exit code. Any tool
 with a `FAILED` result makes the controller exit `1`, even if another tool
 reports an error.
 
-`devdull --pre-commit` uses the same worker and report pipeline but prints one
+`devdull-python --pre-commit` uses the same worker and report pipeline but prints one
 checker-first row. Each completed row includes elapsed time, coverage from the
 fresh report, and passed/failed/skipped/error/warning/diagnostic counts. The
 final line aggregates those report counts across all selected wrappers. Verify
 the aggregate by reading each temporary `TEST-*.xml`; do not infer it from the
 terminal file rows.
 
-`devdull --pre-commit` selects `HEAD` paths and supported suffixes. PySentry is the
+`devdull-python --pre-commit` selects staged paths and supported suffixes. PySentry is the
 exception to file-level filtering: it selects affected projects and preserves
 workspace lock scoping. If all members of one uv workspace are selected, it
-collapses to one root workspace scan, matching normal `devdull --check` work.
+collapses to one root workspace scan, matching normal `devdull-python --check` work.
 
 ## How each wrapper identifies files
 

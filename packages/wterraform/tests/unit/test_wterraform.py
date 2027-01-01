@@ -75,7 +75,7 @@ def test_combines_formatting_and_lint_findings_in_one_file_case(
     responses["lint"] = {"issues": [issue()], "errors": []}
     responses["lint_status"] = 2
     assert main([]) == 1
-    root = ET.parse("TEST-wterraform.xml").getroot()
+    root = ET.parse("TEST-terraform.xml").getroot()
     case = root.find(".//testcase[@name='main.tf']")
     assert case is not None
     assert len(case.findall("failure")) == 1
@@ -110,7 +110,7 @@ def test_explicit_file_includes_context_and_checks_variable_scenarios(
     config = tmp_path / "custom.hcl"
     config.write_text("config {}\n")
     assert main([str(module / "main.tf"), "-c", str(config)]) == 0
-    assert ET.parse("TEST-wterraform.xml").getroot().get("tests") == "4"
+    assert ET.parse("TEST-terraform.xml").getroot().get("tests") == "4"
     lint_calls = [(args, options) for args, options in calls if args[0] == "tflint"]
     assert len(lint_calls) == 3
     assert all(f"--config={config}" in args for args, _ in lint_calls)
@@ -175,7 +175,7 @@ def test_incomplete_lint_results_are_tool_errors_and_unchecked_files_skipped(
     (tmp_path / "main.tf").write_text("value = 1\n")
     responses["lint"] = payload
     assert main([]) == 2
-    root = ET.parse("TEST-wterraform.xml").getroot()
+    root = ET.parse("TEST-terraform.xml").getroot()
     assert root.get("errors") == "1"
     assert root.find(".//testcase[@name='main.tf']/skipped") is not None
 
@@ -192,7 +192,7 @@ def test_source_syntax_errors_are_file_failures_from_both_tools(
     responses["lint"] = {"issues": [], "errors": [error]}
     responses["lint_status"] = 1
     assert main([]) == 1
-    root = ET.parse("TEST-wterraform.xml").getroot()
+    root = ET.parse("TEST-terraform.xml").getroot()
     assert root.get("errors") == "0"
     diagnostics = json.loads(root.findtext(".//failure", ""))
     assert {item["code"] for item in diagnostics} == {
@@ -213,7 +213,7 @@ def test_missing_binary_keeps_the_inventory_in_the_error_report(  # pylint: disa
         lambda name: None if name == missing else name,
     )
     assert main([]) == 2
-    root = ET.parse("TEST-wterraform.xml").getroot()
+    root = ET.parse("TEST-terraform.xml").getroot()
     assert root.get("skipped") == "1"
     assert missing in root.findtext(".//error", "")
 
@@ -226,7 +226,7 @@ def test_unknown_native_failure_is_not_marked_as_a_source_violation(
     (tmp_path / "main.tf").write_text("value = 1\n")
     responses["fmt"] = (2, "", "Failed to read file")
     assert main([]) == 2
-    assert ET.parse("TEST-wterraform.xml").getroot().get("failures") == "0"
+    assert ET.parse("TEST-terraform.xml").getroot().get("failures") == "0"
 
 
 def test_json_inputs_are_audited_without_terraform_fmt(
@@ -238,7 +238,7 @@ def test_json_inputs_are_audited_without_terraform_fmt(
     (tmp_path / "example.tfvars.json").write_text("{}\n")
     assert main([]) == 0
     assert all(args[0] == "tflint" for args, _ in calls)
-    assert ET.parse("TEST-wterraform.xml").getroot().get("tests") == "2"
+    assert ET.parse("TEST-terraform.xml").getroot().get("tests") == "2"
 
 
 @pytest.mark.usefixtures("tmp_path")
@@ -247,7 +247,7 @@ def test_empty_scan_and_unsupported_or_missing_paths(commands: Commands) -> None
     calls, _ = commands
     assert main([]) == 0
     assert not calls
-    assert ET.parse("TEST-wterraform.xml").getroot().get("tests") == "0"
+    assert ET.parse("TEST-terraform.xml").getroot().get("tests") == "0"
     assert main(["not-found.tf"]) == 2
 
 
@@ -257,4 +257,4 @@ def test_missing_configuration_keeps_file_inventory(  # pylint: disable=unused-a
     """Test that missing configuration files result in skipped inventory entries."""
     (tmp_path / "main.tf").write_text("value = 1\n")
     assert main(["-c", "missing.hcl"]) == 2
-    assert ET.parse("TEST-wterraform.xml").getroot().get("skipped") == "1"
+    assert ET.parse("TEST-terraform.xml").getroot().get("skipped") == "1"

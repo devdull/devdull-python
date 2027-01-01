@@ -72,5 +72,5 @@ RUN python -c "from devdull.orchestrator.discovery import discover; tools = disc
     && checkov --version
 WORKDIR /workspace
 USER 65532:65532
-ENTRYPOINT ["devdull"]
+ENTRYPOINT ["devdull-python"]
 CMD ["--check", "--output-dir", "/reports"]

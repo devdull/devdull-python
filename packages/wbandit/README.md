@@ -17,7 +17,7 @@ wbandit --include-virtualenvs .
 wbandit --version
 ```
 
-The default report is `TEST-wbandit.xml`. Wbandit automatically uses a
+The default report is `TEST-bandit.xml`. Wbandit automatically uses a
 `[tool.bandit]` table in the working directory's `pyproject.toml`.
 Use `--config` to select a different INI, YAML or TOML file. Scans are read-only.
 Any Bandit finding marks its source file as failed. Files Bandit cannot analyze are reported as
@@ -34,10 +34,15 @@ reliably scan on Python 3.14.
 ## Optional orchestration
 
 Run this wrapper with its defaults alongside other installed tools using
-`devdull --check wbandit`. See the [controller guide](docs/dull.md) for
+`devdull-python --check wbandit`. See the [controller guide](docs/dull.md) for
 discovery, tool selection and execution.
 
 ## Change Log
+
+### 1.0.0-rc.2
+
+- Updated package identities, native Git hooks, and release automation.
+- Refreshed backend compatibility and release verification.
 
 ### 1.0.0-rc.1
 

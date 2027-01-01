@@ -4,14 +4,14 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "devdull.wjson"
-version = "1.0.0-rc.1"
+version = "1.0.0-rc.2"
 description = "Read-only JSON validation and duplicate-key auditing"
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.11,<3.15"
 dependencies = [
-    "devdull.common>=1.0.0rc1,<2",
-    "devdull.pytest>=1.0.0rc1,<2",
+    "devdull.common>=1.0.0rc2,<2",
+    "devdull.pytest>=1.0.0rc2,<2",
 ]
 classifiers = [
     "Programming Language :: Python :: 3.11",

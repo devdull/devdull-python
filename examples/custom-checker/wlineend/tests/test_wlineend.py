@@ -57,7 +57,7 @@ def test_main_writes_one_case_per_file(
     """Test main writes one case per file."""
     (tmp_path / "good.txt").write_text("ready\n", encoding="utf-8")
     (tmp_path / "bad.txt").write_text("missing newline", encoding="utf-8")
-    output = tmp_path / "results" / "TEST-wlineend.xml"
+    output = tmp_path / "results" / "TEST-lineend.xml"
     monkeypatch.chdir(tmp_path)
 
     assert main(["--output", str(output)]) == 1

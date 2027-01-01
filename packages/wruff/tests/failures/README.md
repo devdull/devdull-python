@@ -9,7 +9,7 @@ existing `invalid_syntax.py` sample is preserved.
 Run from the repository root using a working installed Wruff:
 
 ```sh
-wruff packages/wruff/tests/failures -o TEST-wruff-examples.xml -- --isolated
+wruff packages/wruff/tests/failures -o TEST-ruff-examples.xml -- --isolated
 ```
 
 Expected with Ruff 0.15.1: exit code **1**, **13** file testcases, **11** failures
@@ -41,7 +41,7 @@ Enable the optional line-length check:
 
 <!-- pyml disable line-length -->
 ```sh
-wruff packages/wruff/tests/failures -o TEST-wruff-examples.xml -- --isolated --extend-select E501
+wruff packages/wruff/tests/failures -o TEST-ruff-examples.xml -- --isolated --extend-select E501
 ```
 <!-- pyml enable line-length -->
 
@@ -52,14 +52,14 @@ Verify caller-owned exclusions:
 
 <!-- pyml disable line-length -->
 ```sh
-wruff packages/wruff/tests/failures -o TEST-wruff-examples.xml -- --isolated --exclude invalid_syntax.py
+wruff packages/wruff/tests/failures -o TEST-ruff-examples.xml -- --isolated --exclude invalid_syntax.py
 ```
 <!-- pyml enable line-length -->
 
 The excluded file should have no testcase. Verify fix prevention with:
 
 ```sh
-wruff packages/wruff/tests/failures -o TEST-wruff-examples.xml -- --isolated --fix
+wruff packages/wruff/tests/failures -o TEST-ruff-examples.xml -- --isolated --fix
 ```
 
 Expected: exit code **2**, all **13** files marked skipped, plus one tooling-error

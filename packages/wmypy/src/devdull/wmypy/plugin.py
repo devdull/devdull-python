@@ -5,7 +5,7 @@
 
 from devdull.common import Tool
 
-DEFAULT_REPORT = "TEST-wmypy.xml"
+DEFAULT_REPORT = "TEST-mypy.xml"
 
 tool = Tool(
     name="wmypy",

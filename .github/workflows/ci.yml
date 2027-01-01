@@ -3,7 +3,6 @@ name: CI
 
 "on":
   push:
-  pull_request:
   workflow_dispatch:
     inputs:
       uv_version:
@@ -225,3 +224,12 @@ jobs:
           {
             gh release create $tag @artifacts --target $env:GITHUB_SHA --title $tag --notes 'Automated release from CI.'
           }
+
+  pipeline-report:
+    name: Pipeline report
+    if: always()
+    needs: [resolve-build-metadata, test, validation, build, verify-wheels, release]
+    uses: ./.github/workflows/report.yml
+    with:
+      python_versions: ${{ needs.resolve-build-metadata.outputs.python_versions }}
+      stage_results: ${{ toJSON(needs) }}

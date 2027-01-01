@@ -12,7 +12,7 @@ wpysentry -o reports/TEST-dependencies.xml path/to/project
 wpysentry --version
 ```
 
-The default report is `TEST-wpysentry.xml`. Each `pyproject.toml` found under
+The default report is `TEST-pysentry.xml`. Each `pyproject.toml` found under
 the requested directory gets a separate terminal result and JUnit testcase.
 Pass a specific project directory to limit discovery to that subtree. When a
 workspace already has a shared `uv.lock`, Wpysentry reads the lockfile directly
@@ -46,7 +46,7 @@ the minimum for the JSON partial-scan and failure-policy fields used here.
 ## Optional orchestration
 
 Run this wrapper with its defaults alongside other installed tools using
-`devdull --check wpysentry`. See the [controller guide](docs/dull.md) for
+`devdull-python --check wpysentry`. See the [controller guide](docs/dull.md) for
 discovery, tool selection and execution.
 
 PySentry warnings and findings below the configured failure threshold remain
@@ -54,6 +54,11 @@ non-failing, but are shown in the warnings summary and retained with the native
 audit in the project testcase's JUnit `system-out`.
 
 ## Change Log
+
+### 1.0.0-rc.2
+
+- Updated package identities, native Git hooks, and release automation.
+- Refreshed backend compatibility and release verification.
 
 ### 1.0.0-rc.1
 

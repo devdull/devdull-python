@@ -36,7 +36,7 @@ def test_session_header_reports_inputs_without_guessing_configuration(
     """Test session reports inputs without guessing configuration."""
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr("devdull.wruff.session.ruff_version", lambda: "ruff 0.15.1")
-    print_start(arguments, Path("reports/TEST-wruff.xml"))
+    print_start(arguments, Path("reports/TEST-ruff.xml"))
     output = capsys.readouterr().out
     assert "Wruff session starts" in output
     assert "Python " in output
@@ -45,7 +45,7 @@ def test_session_header_reports_inputs_without_guessing_configuration(
     assert f"configfile: {expected_config}" in output
     assert "testpaths: resolved by Ruff from arguments" in output
     assert "mode: read-only" in output
-    assert f"report: JUnit XML -- {tmp_path / 'reports/TEST-wruff.xml'}" in output
+    assert f"report: JUnit XML -- {tmp_path / 'reports/TEST-ruff.xml'}" in output
 
 
 def test_discovery_reports_unique_files_and_timed_commands(
@@ -82,7 +82,7 @@ def test_session_handles_missing_ruff_and_no_discovered_files(
     """Test session handles missing ruff and no discovered files."""
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr("devdull.wruff.session.ruff_version", lambda: None)
-    print_start([], Path("TEST-wruff.xml"))
+    print_start([], Path("TEST-ruff.xml"))
     print_discovery(Scan())
     output = capsys.readouterr().out
     assert "ruff unavailable" in output

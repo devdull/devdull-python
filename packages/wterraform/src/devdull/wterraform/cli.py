@@ -24,7 +24,7 @@ from devdull.wterraform.plugin import tool
 from devdull.wterraform.reporting import WterraformJUnitReport
 from devdull.wterraform.runner import backend_versions, scan, tool_versions
 
-DEFAULT_REPORT = "TEST-wterraform.xml"
+DEFAULT_REPORT = "TEST-terraform.xml"
 
 
 def main(argv: list[str] | None = None) -> int:

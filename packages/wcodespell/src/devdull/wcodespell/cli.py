@@ -24,7 +24,7 @@ from devdull.wcodespell.plugin import tool
 from devdull.wcodespell.reporting import WcodespellJUnitReport
 from devdull.wcodespell.runner import codespell_version, scan
 
-DEFAULT_REPORT = "TEST-wcodespell.xml"
+DEFAULT_REPORT = "TEST-codespell.xml"
 
 
 def main(argv: list[str] | None = None) -> int:

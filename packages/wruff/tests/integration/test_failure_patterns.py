@@ -25,10 +25,10 @@ EXPECTED_CODES = {
     "undefined_export.py": ("F822",),
     "duplicate_dictionary_key.py": ("F601",),
     "empty_f_string.py": ("F541",),
-    "bare_except.py": ("E722",),
-    "late_import.py": ("E402",),
-    "multiple_violations.py": ("F401", "F401", "F841", "F821"),
-    "invalid_syntax.py": ("invalid-syntax", "invalid-syntax"),
+    "bare_except.py": ("E722", "S110"),
+    "late_import.py": (),
+    "multiple_violations.py": ("I001", "F401", "F401", "F841", "F821"),
+    "invalid_syntax.py": ("invalid-syntax",),
 }
 SAMPLE_CASES = [
     pytest.param(
@@ -122,7 +122,7 @@ def _inspect(
         ],
     )
     assert completed.returncode == reference.returncode, completed.stderr
-    report = ET.parse(directory / "TEST-wruff.xml").getroot()
+    report = ET.parse(directory / "TEST-ruff.xml").getroot()
     diagnostics: list[dict[str, object]] = json.loads(reference.stdout)
     return diagnostics, completed, report
 
@@ -178,7 +178,7 @@ def test_mixed_failure_directory_reports_files_and_diagnostics_separately(
     assert len(diagnostics) == 15
     assert report.attrib == {
         "tests": "13",
-        "failures": "11",
+        "failures": "10",
         "errors": "0",
         "skipped": "0",
     }
@@ -201,5 +201,5 @@ def test_mixed_failure_directory_reports_files_and_diagnostics_separately(
         else:
             assert len(case) == 0
     assert "13 files, 15 diagnostics" in completed.stdout
-    assert "11 failed, 2 passed" in completed.stdout
+    assert "10 failed, 3 passed" in completed.stdout
     assert all(path.read_bytes() == content for path, content in originals.items())

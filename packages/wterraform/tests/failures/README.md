@@ -13,7 +13,7 @@ uv run wterraform packages/wterraform/tests/failures
 - `lint`: an unused variable reported by TFLint.
 - `syntax`: an unclosed configuration block reported as a file failure.
 
-Every input file has one JUnit testcase in `TEST-wterraform.xml`. Multiple
+Every input file has one JUnit testcase in `TEST-terraform.xml`. Multiple
 formatting/lint/syntax diagnostics remain grouped under that file. Rule selection
 and tool versions can change the lint findings. All source bytes must remain
 unchanged.

@@ -28,7 +28,7 @@ def test_reports_pass_and_failure(
     tmp_path: Path, samples: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """Test reports pass and failure."""
-    report = tmp_path / "TEST-wbandit.xml"
+    report = tmp_path / "TEST-bandit.xml"
     assert main(["-o", str(report), str(samples)]) == 1
     output = capsys.readouterr().out
     assert "Wbandit session starts" in output
@@ -66,7 +66,7 @@ def test_configuration_changes_findings(
     """Test configuration changes findings."""
     config = tmp_path / filename
     config.write_text(content)
-    report = tmp_path / "TEST-wbandit.xml"
+    report = tmp_path / "TEST-bandit.xml"
     assert main(["-c", str(config), "-o", str(report), str(samples)]) == 0
     assert ET.parse(report).getroot().attrib["failures"] == "0"
 
@@ -77,7 +77,7 @@ def test_invalid_python_reports_error_not_pass(
     """Test invalid python reports error not pass."""
     source = tmp_path / "bad.py"
     source.write_text("def broken(:\n")
-    report = tmp_path / "TEST-wbandit.xml"
+    report = tmp_path / "TEST-bandit.xml"
     assert main(["-o", str(report), str(source)]) == 2
     captured = capsys.readouterr()
     assert " ERRORS " in captured.out
@@ -97,7 +97,7 @@ def test_virtual_environments_are_excluded_but_can_be_explicitly_included(
         environment = tmp_path / "nested" / dirname
         environment.mkdir(parents=True)
         (environment / "issue.py").write_text("assert True\n")
-    report = tmp_path / "TEST-wbandit.xml"
+    report = tmp_path / "TEST-bandit.xml"
 
     assert main(["-o", str(report), str(tmp_path)]) == 0
     cases = ET.parse(report).getroot().findall(".//testcase")
@@ -117,7 +117,7 @@ def test_ini_exclusions_are_preserved(tmp_path: Path, automatic: bool) -> None:
     (excluded / "issue.py").write_text("assert True\n")
     source = tmp_path / "source.py"
     source.write_text("value = 1\n")
-    report = tmp_path / "TEST-wbandit.xml"
+    report = tmp_path / "TEST-bandit.xml"
     options = [] if automatic else ["--config", str(config)]
 
     assert main([*options, "-o", str(report), str(tmp_path)]) == 0
@@ -132,7 +132,7 @@ def test_recursive_scan_skips_build_copies(tmp_path: Path) -> None:
     generated = tmp_path / "nested" / "build"
     generated.mkdir(parents=True)
     (generated / "copy.py").write_text("assert True\n")
-    report = tmp_path / "TEST-wbandit.xml"
+    report = tmp_path / "TEST-bandit.xml"
 
     assert main(["-o", str(report), str(tmp_path)]) == 0
     assert [case.get("file") for case in ET.parse(report).findall(".//testcase")] == [

@@ -53,7 +53,7 @@ def test_audit_lists_all_selected_files(
     assert "good config.toml PASSED" in output
     assert "broken.toml FAILED" in output
     assert "not-scanned.toml" not in output
-    cases = ET.parse("TEST-wtomllint.xml").findall(".//testcase")
+    cases = ET.parse("TEST-tomllint.xml").findall(".//testcase")
     assert {case.get("file") for case in cases} == {
         "good config.toml",
         "broken.toml",
@@ -83,8 +83,8 @@ def test_controller_runs_tomllint_with_custom_report_directory(tmp_path: Path) -
         check=False,
     )
     assert result.returncode == 0, result.stdout + result.stderr
-    assert "wtomllint PASSED" in result.stdout
-    root = ET.parse(tmp_path / "reports/TEST-wtomllint.xml").getroot()
+    assert "tomllint PASSED" in result.stdout
+    root = ET.parse(tmp_path / "reports/TEST-tomllint.xml").getroot()
     assert root.attrib == {"tests": "1", "failures": "0", "errors": "0", "skipped": "0"}
 
 
@@ -101,7 +101,7 @@ def test_unreadable_target_is_a_tooling_error(
         ),
     )
     assert main([]) == 2
-    root = ET.parse("TEST-wtomllint.xml").getroot()
+    root = ET.parse("TEST-tomllint.xml").getroot()
     assert root.attrib == {"tests": "2", "failures": "0", "errors": "1", "skipped": "1"}
     error = root.find(".//error")
     assert error is not None

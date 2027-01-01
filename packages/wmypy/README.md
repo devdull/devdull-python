@@ -14,8 +14,8 @@ module name.
 ```sh
 wmypy --version
 wmypy
-wmypy --strict src -o TEST-wmypy.xml
-devdull --check wmypy
+wmypy --strict src -o TEST-mypy.xml
+devdull-python --check wmypy
 ```
 
 `--version` emits JSON with the installed mypy version. Other options include
@@ -25,6 +25,11 @@ for the terminal and JUnit contract. The exit codes are `0` for a clean scan,
 `1` for findings, and `2` if analysis or report generation could not complete.
 
 ## Change Log
+
+### 1.0.0-rc.2
+
+- Updated package identities, native Git hooks, and release automation.
+- Refreshed backend compatibility and release verification.
 
 ### 1.0.0-rc.1
 

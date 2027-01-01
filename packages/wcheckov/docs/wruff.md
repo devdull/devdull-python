@@ -28,7 +28,7 @@ uv run wruff --version
 ```
 
 The distribution is `devdull.wruff`; the command is `wruff`. It depends on the
-sibling [common](../common/README.md) and [reporting](../pytest/README.md)
+sibling [common](../../common/README.md) and [reporting](../../devdull-pytest/README.md)
 packages. Ruff is installed as a dependency and must be available on `PATH`.
 
 ## Use
@@ -41,7 +41,7 @@ wruff                                  # Scan the current directory
 wruff src tests                        # Choose paths in your project
 wruff src --ignore F841                 # Pass Ruff options directly
 wruff src --config ruff.toml            # Choose Ruff configuration
-wruff src -o reports/TEST-wruff.xml       # Choose the JUnit destination
+wruff src -o reports/TEST-ruff.xml       # Choose the JUnit destination
 wruff --version                        # Show Wruff and Ruff versions
 ```
 
@@ -50,7 +50,7 @@ options such as `--select`, `--ignore`, `--exclude` and `--config` just as with
 `ruff check`. No `--` separator is needed. Wruff handles `-o` / `--output`,
 `--help` and `--version` itself; Ruff validates the remaining arguments.
 
-The default report is `TEST-wruff.xml`. Each failed file contains all its Ruff
+The default report is `TEST-ruff.xml`. Each failed file contains all its Ruff
 diagnostics. Incomplete scans report a tooling error and mark unchecked files
 as skipped. Options that modify source files or conflict with Wruff's reporting
 are rejected.
@@ -66,12 +66,12 @@ Exit codes:
 Use Wruff's exit code to fail validation and collect its JUnit report even when
 lint fails. Ready-to-adapt examples:
 
-- [GitHub Actions](../../examples/ci/github-actions.yml)
-- [Azure DevOps](../../examples/ci/azure-pipelines.yml)
-- [GitLab CI](../../examples/ci/gitlab-ci.yml)
+- [GitHub Actions](../../../examples/ci/github-actions.yml)
+- [Azure DevOps](../../../examples/ci/azure-pipelines.yml)
+- [GitLab CI](../../../examples/ci/gitlab-ci.yml)
 
 For this repository's validation, build and release process, see the
-[workspace README](../../README.md#ci-and-builds).
+[workspace README](../../../README.md#ci-and-builds).
 
 ## Tests and samples
 
@@ -84,19 +84,24 @@ uv run wruff packages/wruff/src/devdull/wruff packages/wruff/tests/unit packages
 ```
 <!-- pyml enable line-length -->
 
-The deliberately failing [samples](tests/failures/README.md) can be inspected
+The deliberately failing [samples](../../wruff/tests/failures/README.md) can be inspected
 with `uv run wruff packages/wruff/tests/failures`. These are excluded from normal
 CI lint scans and exercised by integration tests.
 
-[Workspace setup and development](../../README.md) · [MIT License](../../LICENSE)
+[Workspace setup and development](../../../README.md) · [MIT License](../../../LICENSE)
 
 ## Optional orchestration
 
 Run this wrapper with its defaults alongside other installed tools using
-`devdull --check wruff`. See the [controller guide](../dull/README.md) for
+`devdull-python --check wruff`. See the [controller guide](../../devdull-python/README.md) for
 discovery, tool selection and execution.
 
 ## Change Log
+
+### 1.0.0-rc.2
+
+- Updated package identities, native Git hooks, and release automation.
+- Refreshed backend compatibility and release verification.
 
 ### 1.0.0-rc.1
 

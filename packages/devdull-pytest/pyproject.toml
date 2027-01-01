@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools==84.2.1"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "devdull.pytest"
+version = "1.0.0-rc.2"
+description = "Per-file JUnit reporting utilities for /dev/dull tools"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.11,<3.15"
+dependencies = ["devdull.common>=1.0.0rc2,<2"]
+classifiers = [
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Operating System :: OS Independent",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["devdull.pytest*"]
+exclude = ["tests", "tests.*"]
+namespaces = true
+
+[tool.setuptools.exclude-package-data]
+"*" = ["tests", "tests/*"]

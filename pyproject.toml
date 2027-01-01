@@ -1,6 +1,6 @@
 [project]
-name = "devdull.python"
-version = "1.0.0-rc.1"
+name = "devdull-python-workspace"
+version = "1.0.0-rc.2"
 description = "/dev/dull python reporting wrappers"
 readme = "README.md"
 license = "MIT"
@@ -17,11 +17,11 @@ classifiers = [
 [tool.uv.workspace]
 members = [
     "packages/wjson",
-    "packages/dull",
+    "packages/devdull-python",
     "packages/wterraform",
     "packages/wcheckov",
     "packages/common",
-    "packages/pytest",
+    "packages/devdull-pytest",
     "packages/wyamllint",
     "packages/wtomllint",
     "packages/wbandit",
@@ -37,7 +37,7 @@ members = [
 "devdull.wjson" = { workspace = true }
 "devdull.wterraform" = { workspace = true }
 "devdull.wcheckov" = { workspace = true }
-"devdull" = { workspace = true }
+"devdull-python" = { workspace = true }
 "devdull.common" = { workspace = true }
 "devdull.pytest" = { workspace = true }
 "devdull.wyamllint" = { workspace = true }
@@ -61,7 +61,6 @@ dev = [
     "pymarkdownlnt==0.9.43",
     "pysentry-rs==0.5.1",
     "checkov==3.1.47",
-    "pre-commit==4.7.0",
 ]
 [tool.pytest.ini_options]
 norecursedirs = [
@@ -71,8 +70,8 @@ testpaths = [
     "packages/wjson/tests",
     "packages/wterraform/tests",
     "packages/wcheckov/tests",
-    "packages/dull/tests",
-    "packages/pytest/tests",
+    "packages/devdull-python/tests",
+    "packages/devdull-pytest/tests",
     "packages/wyamllint/tests",
     "packages/wtomllint/tests",
     "packages/wbandit/tests",
@@ -109,7 +108,7 @@ addopts = [
 
 [tool.mypy]
 files = ["packages", "examples/custom-checker/wlineend"]
-mypy_path = "$MYPY_CONFIG_FILE_DIR/packages/wjson/src,$MYPY_CONFIG_FILE_DIR/packages/wterraform/src,$MYPY_CONFIG_FILE_DIR/packages/wcheckov/src,$MYPY_CONFIG_FILE_DIR/packages/dull/src,$MYPY_CONFIG_FILE_DIR/packages/wruff/src,$MYPY_CONFIG_FILE_DIR/packages/common/src,$MYPY_CONFIG_FILE_DIR/packages/pytest/src,$MYPY_CONFIG_FILE_DIR/packages/wyamllint/src,$MYPY_CONFIG_FILE_DIR/packages/wtomllint/src,$MYPY_CONFIG_FILE_DIR/packages/wbandit/src,$MYPY_CONFIG_FILE_DIR/packages/wpylint/src,$MYPY_CONFIG_FILE_DIR/packages/wmypy/src,$MYPY_CONFIG_FILE_DIR/packages/wcodespell/src,$MYPY_CONFIG_FILE_DIR/packages/wpymarkdown/src,$MYPY_CONFIG_FILE_DIR/packages/wpysentry/src,$MYPY_CONFIG_FILE_DIR/examples/custom-checker/wlineend/src"
+mypy_path = "$MYPY_CONFIG_FILE_DIR/packages/wjson/src,$MYPY_CONFIG_FILE_DIR/packages/wterraform/src,$MYPY_CONFIG_FILE_DIR/packages/wcheckov/src,$MYPY_CONFIG_FILE_DIR/packages/devdull-python/src,$MYPY_CONFIG_FILE_DIR/packages/wruff/src,$MYPY_CONFIG_FILE_DIR/packages/common/src,$MYPY_CONFIG_FILE_DIR/packages/devdull-pytest/src,$MYPY_CONFIG_FILE_DIR/packages/wyamllint/src,$MYPY_CONFIG_FILE_DIR/packages/wtomllint/src,$MYPY_CONFIG_FILE_DIR/packages/wbandit/src,$MYPY_CONFIG_FILE_DIR/packages/wpylint/src,$MYPY_CONFIG_FILE_DIR/packages/wmypy/src,$MYPY_CONFIG_FILE_DIR/packages/wcodespell/src,$MYPY_CONFIG_FILE_DIR/packages/wpymarkdown/src,$MYPY_CONFIG_FILE_DIR/packages/wpysentry/src,$MYPY_CONFIG_FILE_DIR/examples/custom-checker/wlineend/src"
 explicit_package_bases = true
 strict = true
 exclude = '(^|[/\\])(?:build|dist|tests[/\\]failures)([/\\]|$)|(^|[/\\])TEST-[^/\\]*\.xml$'
@@ -121,10 +120,10 @@ source-roots = [
     "packages/wjson/src",
     "packages/wterraform/src",
     "packages/wcheckov/src",
-    "packages/dull/src",
+    "packages/devdull-python/src",
     "packages/wruff/src",
     "packages/common/src",
-    "packages/pytest/src",
+    "packages/devdull-pytest/src",
     "packages/wyamllint/src",
     "packages/wtomllint/src",
     "packages/wbandit/src",
@@ -194,7 +193,7 @@ exclude_dirs = [
 
 [tool.codespell]
 ignore-words-list = "astroid"
-skip = '*/TEST-*.xml,*/tests/integration*,TEST-*.xml,*/TEST-*.xml,dull-output.txt,*/dull-output.txt,*\dull-output.txt,*/tests/failures/*,*\tests\failures\*,packages/wcodespell/tests/integration/test_wcodespell.py,packages/dull/tests/integration/test_controller.py'
+skip = '*/TEST-*.xml,*/tests/integration*,TEST-*.xml,*/TEST-*.xml,dull-output.txt,*/dull-output.txt,*\dull-output.txt,*/tests/failures/*,*\tests\failures\*,packages/wcodespell/tests/integration/test_wcodespell.py,packages/devdull-python/tests/integration/test_controller.py'
 
 [tool.devdull.discovery]
 # Extra dot-prefixed folder names to scan alongside the common defaults.

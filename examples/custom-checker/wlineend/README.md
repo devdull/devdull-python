@@ -40,16 +40,16 @@ cd /tmp/wlineend-demo
 printf 'ready\n' > good.txt
 printf 'missing newline' > bad.txt
 wlineend
-devdull --check wlineend --output-dir ./reports
+devdull-python --check wlineend --output-dir ./reports
 ```
 
 The command exits `1` because `bad.txt` has a finding. Both files appear in the
-terminal output and in `TEST-wlineend.xml` (or the report under `reports/`).
+terminal output and in `TEST-lineend.xml` (or the report under `reports/`).
 After adding the missing newline, the command exits `0`.
 
 It also supports `wlineend --pre-commit` and declares
 `supports_pre_commit=True` plus `pre_commit_suffixes=(".txt",)` in its plugin
-descriptor. The CLI reads that descriptor, so `devdull --pre-commit` and the
+descriptor. The CLI reads that descriptor, so `devdull-python --pre-commit` and the
 standalone command use one file-selection policy. Add package-specific
 `pre_commit_excludes` and `supports_line_length` only when applicable.
 
@@ -67,6 +67,11 @@ uv run python -m mypy \
 ```
 
 ## Change Log
+
+### 1.0.0-rc.2
+
+- Updated package identities, native Git hooks, and release automation.
+- Refreshed backend compatibility and release verification.
 
 ### 1.0.0-rc.1
 

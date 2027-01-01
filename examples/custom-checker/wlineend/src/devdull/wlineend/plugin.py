@@ -3,7 +3,7 @@
 from devdull.common import Tool
 
 TOOL_NAME = "wlineend"
-DEFAULT_REPORT = "TEST-wlineend.xml"
+DEFAULT_REPORT = "TEST-lineend.xml"
 
 tool = Tool(
     name=TOOL_NAME,

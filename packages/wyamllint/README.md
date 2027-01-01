@@ -14,7 +14,7 @@ wyamllint -o reports/TEST-yaml.xml src/
 wyamllint --version
 ```
 
-The default report is `TEST-wyamllint.xml`. `--config` selects a yamllint
+The default report is `TEST-yamllint.xml`. `--config` selects a yamllint
 configuration file. Otherwise, Wyamllint uses the nearest `[tool.yamllint]`
 table from the working directory through the Git repository root, if present.
 When it finds no table, yamllint uses its native configuration lookup. The
@@ -31,10 +31,15 @@ linter will scan.
 ## Optional orchestration
 
 Run this wrapper with its defaults alongside other installed tools using
-`devdull --check wyamllint`. See the [controller guide](docs/dull.md) for
+`devdull-python --check wyamllint`. See the [controller guide](docs/dull.md) for
 discovery, tool selection and execution.
 
 ## Change Log
+
+### 1.0.0-rc.2
+
+- Updated package identities, native Git hooks, and release automation.
+- Refreshed backend compatibility and release verification.
 
 ### 1.0.0-rc.1
 
