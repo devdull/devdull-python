@@ -10,8 +10,7 @@ $env:UV_PROJECT_ENVIRONMENT = Join-Path $repository '.venv'
 uv sync `
   --python $python `
   --all-packages `
-  --all-groups `
-  --no-editable
+  --all-groups
 
 $activateScript = @(
   (Join-Path $repository '.venv/Scripts/Activate.ps1'),
@@ -24,3 +23,4 @@ if (-not $activateScript) {
 
 . $activateScript
 uv run --active --no-sync devdull-python --pre-commit
+uv run --active --no-sync python -m pytest -m unit

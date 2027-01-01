@@ -15,8 +15,7 @@ export UV_PROJECT_ENVIRONMENT
 uv sync \
   --python "$python" \
   --all-packages \
-  --all-groups \
-  --no-editable
+  --all-groups
 
 if [ -f ".venv/bin/activate" ]; then
   . ".venv/bin/activate"
@@ -28,3 +27,4 @@ else
 fi
 
 uv run --active --no-sync devdull-python --pre-commit
+uv run --active --no-sync python -m pytest -m unit
