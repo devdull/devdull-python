@@ -9,4 +9,4 @@ if command -v pwsh >/dev/null 2>&1; then
 fi
 
 devdull-python --pre-commit
-python -m pytest -m unit
+python -m pytest -m unit || [ "$?" -eq 5 ]

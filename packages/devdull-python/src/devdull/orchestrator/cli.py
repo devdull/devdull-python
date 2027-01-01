@@ -27,7 +27,11 @@ from devdull.common.discovery import (
     add_platform_argument,
     resolve_platform_scan,
 )
-from devdull.common.precommit import StagedInventory, staged_inventory
+from devdull.common.precommit import (
+    PRE_COMMIT_PATHS_ENV,
+    StagedInventory,
+    staged_inventory,
+)
 from devdull.common.tool_modes import ToolMode, load_tool_modes
 from devdull.common.tools import Tool
 from devdull.common.versions import ToolVersion, parse_tool_version
@@ -520,10 +524,11 @@ def _invoke(
             f"devdull-python: {capability.name}: {capability.problem}\n",
         )
     try:
-        arguments = _worker_arguments(
-            capability.tool, output_dir, pre_commit, pre_commit_paths
-        )
+        arguments = _worker_arguments(capability.tool, output_dir, pre_commit)
         environment = os.environ.copy()
+        environment.pop(PRE_COMMIT_PATHS_ENV, None)
+        if pre_commit_paths is not None:
+            environment[PRE_COMMIT_PATHS_ENV] = json.dumps(pre_commit_paths)
         if scope is not None and capability.tool.accepts_platform_scope:
             environment.update(scope.worker_environment())
         command = _worker_command(capability.tool, *arguments)
@@ -547,21 +552,15 @@ def _worker_arguments(
     tool: Tool,
     output_dir: Path | None,
     pre_commit: bool,
-    pre_commit_paths: list[str] | None = None,
 ) -> list[str]:
     """Build wrapper options owned by the controller."""
-    arguments = []
+    arguments = ["--pre-commit"] if pre_commit else []
     if tool.supports_line_length:
         arguments.append(f"--line-length={MAX_LINE_LENGTH}")
     if output_dir is not None:
         if tool.report_filename is None:
             raise ValueError("No JUnit report filename registered")
         arguments.extend([tool.report_option, str(output_dir / tool.report_filename)])
-    if pre_commit:
-        if pre_commit_paths is None:
-            arguments.append("--pre-commit")
-        else:
-            arguments.extend(pre_commit_paths)
     return arguments
 
 

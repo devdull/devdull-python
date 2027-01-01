@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Protocol
 
 import pytest
+from devdull.common.precommit import PRE_COMMIT_PATHS_ENV
 from devdull.wpysentry.cli import _selected_projects, main
 from devdull.wpysentry.workspace import (
     project_directories,
@@ -332,15 +333,15 @@ def test_precommit_member_path_resolves_to_workspace_scope(
         return subprocess.CompletedProcess(arguments, 0, stdout="", stderr="")
 
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr(
-        "devdull.common.precommit.staged_paths",
-        lambda **_kw: [str(manifest)],
+    monkeypatch.setenv(
+        PRE_COMMIT_PATHS_ENV,
+        json.dumps([str(manifest), str(tmp_path / "pyproject.toml")]),
     )
     monkeypatch.setattr("devdull.pytest.pytest.subprocess.run", run)
     output = tmp_path / "TEST-pysentry.xml"
 
     assert main(["--pre-commit", "-o", str(output)]) == 0
-    assert observed == [(member, True)]
+    assert observed == [(tmp_path, True), (member, True)]
 
 
 def test_precommit_projects_keep_workspace_root_first(tmp_path: Path) -> None:

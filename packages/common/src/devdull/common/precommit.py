@@ -1,6 +1,8 @@
 """Select existing staged files from the Git index for focused checks."""
 
 import argparse
+import json
+import os
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -9,6 +11,7 @@ from git import InvalidGitRepositoryError, NoSuchPathError, Repo
 from git.exc import GitCommandError
 
 _EXCLUDED_PATH_PARTS = (("tests", "failures"),)
+PRE_COMMIT_PATHS_ENV = "DEVDULL_PRE_COMMIT_PATHS"
 
 
 @dataclass(frozen=True)
@@ -190,6 +193,18 @@ def resolve_scan_paths(
         return paths
     if paths:
         raise ValueError("--pre-commit cannot be combined with explicit paths.")
+    if encoded_paths := os.environ.get(PRE_COMMIT_PATHS_ENV):
+        try:
+            selected = json.loads(encoded_paths)
+        except json.JSONDecodeError as exc:
+            raise ValueError(f"Invalid {PRE_COMMIT_PATHS_ENV} value: {exc}") from exc
+        if not isinstance(selected, list) or not all(
+            isinstance(path, str) for path in selected
+        ):
+            raise ValueError(
+                f"{PRE_COMMIT_PATHS_ENV} must contain a JSON array of paths."
+            )
+        return selected
     return staged_paths(suffixes=suffixes, excludes=excludes)
 
 

@@ -1,5 +1,6 @@
 """Test staged-file selection and controller global flags."""
 
+import json
 import tomllib
 from argparse import Namespace
 from collections.abc import Callable
@@ -9,6 +10,7 @@ import pytest
 from devdull.common import MAX_LINE_LENGTH
 from devdull.common.discovery import is_project_excluded
 from devdull.common.precommit import (
+    PRE_COMMIT_PATHS_ENV,
     StagedInventory,
     resolve_scan_paths,
     staged_changes,
@@ -262,7 +264,9 @@ def test_precommit_global_flag_runs_only_capable_tools(  # pylint: disable=too-m
     assert " M changed.py" in output
 
 
-def test_precommit_worker_receives_exact_staged_paths(tmp_path: Path) -> None:
+def test_precommit_worker_receives_exact_staged_paths(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """Pass validated staged paths to workers instead of rescanning Git."""
     tool = Tool(
         name="example",
@@ -275,11 +279,12 @@ def test_precommit_worker_receives_exact_staged_paths(tmp_path: Path) -> None:
     paths = [str(tmp_path / "one.py"), str(tmp_path / "two.py")]
 
     arguments = cli._worker_arguments(  # pylint: disable=protected-access
-        tool, None, True, paths
+        tool, None, True
     )
 
-    assert arguments == paths
-    assert "--pre-commit" not in arguments
+    assert arguments == ["--pre-commit"]
+    monkeypatch.setenv(PRE_COMMIT_PATHS_ENV, json.dumps(paths))
+    assert resolve_scan_paths([], True) == paths
 
 
 def test_precommit_global_flag_passes_when_head_has_no_owned_files(

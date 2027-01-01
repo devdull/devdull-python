@@ -1,7 +1,7 @@
 # Run /dev/dull from a Git hook
 
-Copy [`.githooks`](.githooks) into a repository that already has `devdull-python`
-and the desired wrappers installed, then configure Git:
+Copy [`.githooks`](.githooks) into a repository that already has `devdull-python`,
+the desired wrappers, and `pytest` installed, then configure Git:
 
 ```sh
 git config core.hooksPath .githooks
@@ -16,7 +16,11 @@ The hook launches:
 
 ```sh
 devdull-python --pre-commit
+python -m pytest -m unit
 ```
+
+The pytest run enforces unit tests where they exist. Pytest's "no tests
+collected" result is accepted so teams can adopt the hook before adding tests.
 
 This selects files added, copied, modified, or renamed in the staged Git
 index. If a selected file also has unstaged changes, the hook stops and lets

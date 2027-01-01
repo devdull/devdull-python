@@ -27,4 +27,4 @@ else
 fi
 
 uv run --active --no-sync devdull-python --pre-commit
-uv run --active --no-sync python -m pytest -m unit
+uv run --active --no-sync python -m pytest -m unit || [ "$?" -eq 5 ]
