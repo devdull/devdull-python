@@ -9,8 +9,10 @@ import pytest
 from devdull.common import MAX_LINE_LENGTH
 from devdull.common.discovery import is_project_excluded
 from devdull.common.precommit import (
+    StagedInventory,
     resolve_scan_paths,
     staged_changes,
+    staged_inventory,
     staged_paths,
 )
 from devdull.common.tools import Tool
@@ -185,7 +187,7 @@ def test_generated_test_reports_are_excluded(
     assert not is_project_excluded(source)
 
 
-def test_precommit_global_flag_runs_only_capable_tools(
+def test_precommit_global_flag_runs_only_capable_tools(  # pylint: disable=too-many-locals
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
@@ -218,6 +220,16 @@ def test_precommit_global_flag_runs_only_capable_tools(
     (tmp_path / "changed.py").write_text("value = 2\n", encoding="utf-8")
     repository.index.add(["changed.py"])
     monkeypatch.setattr(cli, "discover", lambda: capabilities)
+    inventory_calls = 0
+    original_staged_inventory = staged_inventory
+
+    def count_staged_inventory() -> StagedInventory:
+        """Count controller-level Git inventory reads."""
+        nonlocal inventory_calls
+        inventory_calls += 1
+        return original_staged_inventory()
+
+    monkeypatch.setattr(cli, "staged_inventory", count_staged_inventory)
     monkeypatch.setattr(
         cli,
         "ProjectCoverage",
@@ -243,10 +255,31 @@ def test_precommit_global_flag_runs_only_capable_tools(
     selected, pre_commit, output_dir = observed[0]
     assert [item.name for item in selected] == ["capable"]
     assert pre_commit is True
+    assert inventory_calls == 1
     assert output_dir.name.startswith("devdull-pre-commit-")
     output = capsys.readouterr().out
     assert "staged files checked:" in output
     assert " M changed.py" in output
+
+
+def test_precommit_worker_receives_exact_staged_paths(tmp_path: Path) -> None:
+    """Pass validated staged paths to workers instead of rescanning Git."""
+    tool = Tool(
+        name="example",
+        description="supports staged files",
+        entry_point="example:main",
+        report_filename="TEST-example.xml",
+        supports_pre_commit=True,
+        pre_commit_suffixes=(".py",),
+    )
+    paths = [str(tmp_path / "one.py"), str(tmp_path / "two.py")]
+
+    arguments = cli._worker_arguments(  # pylint: disable=protected-access
+        tool, None, True, paths
+    )
+
+    assert arguments == paths
+    assert "--pre-commit" not in arguments
 
 
 def test_precommit_global_flag_passes_when_head_has_no_owned_files(

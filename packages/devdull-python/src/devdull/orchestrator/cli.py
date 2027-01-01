@@ -1,5 +1,7 @@
 """List installed capabilities or run wrappers with their defaults."""
 
+# pylint: disable=too-many-lines
+
 import argparse
 import json
 import os
@@ -25,6 +27,7 @@ from devdull.common.discovery import (
     add_platform_argument,
     resolve_platform_scan,
 )
+from devdull.common.precommit import StagedInventory, staged_inventory
 from devdull.common.tool_modes import ToolMode, load_tool_modes
 from devdull.common.tools import Tool
 from devdull.common.versions import ToolVersion, parse_tool_version
@@ -35,6 +38,7 @@ from devdull.orchestrator.outdated import show_outdated
 from devdull.orchestrator.precommit import (
     capable_with_files,
     print_selected_changes,
+    selected_paths,
 )
 from devdull.orchestrator.warnings import write_warnings
 
@@ -238,10 +242,12 @@ def _dispatch(args: argparse.Namespace) -> int:
         print("No enabled tools.")
         return 0
     if args.pre_commit:
-        selected = capable_with_files(selected)
+        inventory = staged_inventory()
+        selected = capable_with_files(selected, inventory)
         if not selected:
             print("No installed tool has staged files to inspect.")
             return 0
+        args.pre_commit_paths = selected_paths(selected, inventory)
     scope = (
         resolve_platform_scan(args.platform)
         if any(
@@ -257,7 +263,7 @@ def _dispatch(args: argparse.Namespace) -> int:
     output_dir = _prepare_reports(selected, args.output_dir)
     coverage = ProjectCoverage.create(selected, output_dir, args.summary_markdown)
     if args.pre_commit:
-        return _run_precommit(selected, args, scope)
+        return _run_precommit(selected, args, scope, inventory)
     return _run(selected, args, coverage, scope)
 
 
@@ -294,10 +300,13 @@ def _configure_workflow(prog: str, args: argparse.Namespace) -> argparse.Namespa
 
 
 def _run_precommit(
-    selected: list[Capability], args: argparse.Namespace, scope: PlatformScan | None
+    selected: list[Capability],
+    args: argparse.Namespace,
+    scope: PlatformScan | None,
+    inventory: StagedInventory,
 ) -> int:
     """Run a staged-file check without leaving per-tool reports in the tree."""
-    print_selected_changes(selected)
+    print_selected_changes(selected, inventory)
     with tempfile.TemporaryDirectory(prefix="devdull-pre-commit-") as directory:
         args.output_dir = Path(directory)
         output_dir = _prepare_reports(selected, args.output_dir)
@@ -501,6 +510,7 @@ def _invoke(
     output_dir: Path | None,
     scope: PlatformScan | None,
     pre_commit: bool = False,
+    pre_commit_paths: list[str] | None = None,
 ) -> tuple[int, _RunStatus, str, str]:
     if capability.problem or capability.tool is None:
         return (
@@ -510,7 +520,9 @@ def _invoke(
             f"devdull-python: {capability.name}: {capability.problem}\n",
         )
     try:
-        arguments = _worker_arguments(capability.tool, output_dir, pre_commit)
+        arguments = _worker_arguments(
+            capability.tool, output_dir, pre_commit, pre_commit_paths
+        )
         environment = os.environ.copy()
         if scope is not None and capability.tool.accepts_platform_scope:
             environment.update(scope.worker_environment())
@@ -532,16 +544,24 @@ def _invoke(
 
 
 def _worker_arguments(
-    tool: Tool, output_dir: Path | None, pre_commit: bool
+    tool: Tool,
+    output_dir: Path | None,
+    pre_commit: bool,
+    pre_commit_paths: list[str] | None = None,
 ) -> list[str]:
     """Build wrapper options owned by the controller."""
-    arguments = ["--pre-commit"] if pre_commit else []
+    arguments = []
     if tool.supports_line_length:
         arguments.append(f"--line-length={MAX_LINE_LENGTH}")
     if output_dir is not None:
         if tool.report_filename is None:
             raise ValueError("No JUnit report filename registered")
         arguments.extend([tool.report_option, str(output_dir / tool.report_filename)])
+    if pre_commit:
+        if pre_commit_paths is None:
+            arguments.append("--pre-commit")
+        else:
+            arguments.extend(pre_commit_paths)
     return arguments
 
 
@@ -690,6 +710,9 @@ def _run(
                         coverage.output_dir,
                         scope,
                         args.pre_commit,
+                        getattr(args, "pre_commit_paths", {}).get(
+                            capabilities[index].name
+                        ),
                     )
                 ] = (
                     index,

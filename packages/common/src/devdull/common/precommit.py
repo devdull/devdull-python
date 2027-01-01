@@ -1,6 +1,7 @@
 """Select existing staged files from the Git index for focused checks."""
 
 import argparse
+from dataclasses import dataclass
 from pathlib import Path
 
 from devdull.common.tools import Tool
@@ -8,6 +9,23 @@ from git import InvalidGitRepositoryError, NoSuchPathError, Repo
 from git.exc import GitCommandError
 
 _EXCLUDED_PATH_PARTS = (("tests", "failures"),)
+
+
+@dataclass(frozen=True)
+class StagedChange:
+    """One eligible staged change and its repository paths."""
+
+    status: str
+    path: Path
+    relative: Path
+
+
+@dataclass(frozen=True)
+class StagedInventory:
+    """A snapshot of staged changes and paths modified outside the index."""
+
+    changes: tuple[StagedChange, ...]
+    unstaged: frozenset[Path]
 
 
 def add_precommit_argument(parser: argparse.ArgumentParser) -> None:
@@ -26,8 +44,10 @@ def staged_paths(
 ) -> list[str]:
     """Return staged regular files that match the supplied filters."""
     return [
-        str(path)
-        for _, path, _relative in _staged_records(suffixes, excludes)
+        str(change.path)
+        for change in selected_staged_changes(
+            staged_inventory(), suffixes=suffixes, excludes=excludes
+        )
     ]
 
 
@@ -38,16 +58,15 @@ def staged_changes(
 ) -> list[tuple[str, str]]:
     """Return Git-style status codes and repository-relative changed paths."""
     return [
-        (status, relative.as_posix())
-        for status, _path, relative in _staged_records(suffixes, excludes)
+        (change.status, change.relative.as_posix())
+        for change in selected_staged_changes(
+            staged_inventory(), suffixes=suffixes, excludes=excludes
+        )
     ]
 
 
-def _staged_records(
-    suffixes: tuple[str, ...],
-    excludes: tuple[str, ...],
-) -> list[tuple[str, Path, Path]]:
-    """Return filtered staged records with absolute and relative paths."""
+def staged_inventory() -> StagedInventory:
+    """Read one snapshot of staged and unstaged Git changes."""
     try:
         repository = Repo(Path.cwd(), search_parent_directories=True)
     except (InvalidGitRepositoryError, NoSuchPathError) as exc:
@@ -65,32 +84,42 @@ def _staged_records(
         )
     except GitCommandError as exc:
         raise ValueError(f"Unable to inspect staged Git changes: {exc}") from exc
-    suffix_set = {suffix.casefold() for suffix in suffixes}
-    selected = {
-        Path(relative): status
-        for status, relative in _parse_staged_diff(output)
-        if _eligible_path(Path(relative), suffix_set, excludes)
-    }
-    if selected:
-        _reject_unstaged_changes(repository, selected)
-    return [
-        (selected[relative], root / relative, relative)
-        for relative in sorted(selected)
-        if (root / relative).is_file() and not (root / relative).is_symlink()
-    ]
-
-
-def _reject_unstaged_changes(repository: Repo, selected: dict[Path, str]) -> None:
-    """Require the selected index paths to match the working tree before scanning."""
     try:
-        output = repository.git.diff(
+        unstaged_output = repository.git.diff(
             "--name-only", "--no-renames", "--no-ext-diff", "--no-textconv", "-z"
         )
     except GitCommandError as exc:
         raise ValueError(
             f"Unable to compare the working tree with the index: {exc}"
         ) from exc
-    changed = selected.keys() & {Path(name) for name in output.split("\0") if name}
+    changes = tuple(
+        StagedChange(status, root / relative, Path(relative))
+        for status, relative in sorted(
+            _parse_staged_diff(output), key=lambda item: Path(item[1])
+        )
+    )
+    return StagedInventory(
+        changes=changes,
+        unstaged=frozenset(
+            Path(name) for name in unstaged_output.split("\0") if name
+        ),
+    )
+
+
+def selected_staged_changes(
+    inventory: StagedInventory,
+    *,
+    suffixes: tuple[str, ...] = (),
+    excludes: tuple[str, ...] = (),
+) -> list[StagedChange]:
+    """Filter an inventory and reject partially staged selected files."""
+    suffix_set = {suffix.casefold() for suffix in suffixes}
+    selected = [
+        change
+        for change in inventory.changes
+        if _eligible_path(change.relative, suffix_set, excludes)
+    ]
+    changed = inventory.unstaged & {change.relative for change in selected}
     if changed:
         names = ", ".join(repr(path.as_posix()) for path in sorted(changed))
         raise ValueError(
@@ -98,6 +127,11 @@ def _reject_unstaged_changes(repository: Repo, selected: dict[Path, str]) -> Non
             "Stage the intended contents or set aside the unstaged edits before "
             "running --pre-commit."
         )
+    return [
+        change
+        for change in selected
+        if change.path.is_file() and not change.path.is_symlink()
+    ]
 
 
 def _parse_staged_diff(output: str) -> list[tuple[str, str]]:
